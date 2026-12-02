@@ -65,12 +65,12 @@ from .settings import MAX_LIFETIME
 from .settings import PKCE_METHODS
 from .settings import PROMPT_VALUES
 from .settings import REQUEST_OBJECT_ALGORITHMS
+from .settings import RESPONSE_MODES
 from .settings import RESPONSE_TYPES
 from .settings import SUBJECT_TYPES
 from .settings import UI_LOCALES
 from .settings import USERINFO_ALGORITHMS
 from .settings import is_oidc_enabled
-from .settings import response_types_for
 
 # The render_kw keys that field_wrapper reads, and that are not HTML attributes.
 WRAPPER_DEFAULTS = {"group_with": None, "hidden": False, "param": None}
@@ -171,6 +171,21 @@ class ServerForm(BaseForm):
         _("Grant types"),
         choices=[SelectChoice(grant, grant) for grant in GRANT_TYPES],
         render_kw={"param": "grant_types_supported"},
+    )
+    response_types_supported = MultiCheckboxField(
+        _("Response types"),
+        choices=[SelectChoice(value, value) for value in RESPONSE_TYPES],
+        description=_(
+            "Each response type needs its grant types. "
+            "The id_token types need OpenID Connect."
+        ),
+        render_kw={"param": "response_types_supported"},
+    )
+    response_modes_supported = MultiCheckboxField(
+        _("Response modes"),
+        choices=[SelectChoice(value, value) for value in RESPONSE_MODES],
+        description=_("The form_post page needs JavaScript in the browser."),
+        render_kw={"param": "response_modes_supported"},
     )
     token_endpoint_auth_methods_supported = MultiCheckboxField(
         _("Client authentication methods"),
@@ -325,7 +340,6 @@ class ServerForm(BaseForm):
 
         The token mode gets a new initial access token if it has none.
         """
-        grant_types = self.grant_types_supported.data
         settings = {name: self[name].data for name in self.SETTINGS}
         if settings["registration"] == "token" and not initial_access_token:
             initial_access_token = secrets.token_urlsafe(32)
@@ -336,8 +350,9 @@ class ServerForm(BaseForm):
             "metadata": {
                 "issuer": self.issuer.data or None,
                 "scopes_supported": (self.scopes_supported.data or "").split(),
-                "response_types_supported": response_types_for(grant_types),
-                "grant_types_supported": grant_types,
+                "response_types_supported": self.response_types_supported.data,
+                "response_modes_supported": self.response_modes_supported.data,
+                "grant_types_supported": self.grant_types_supported.data,
                 "token_endpoint_auth_methods_supported": (
                     self.token_endpoint_auth_methods_supported.data
                 ),
@@ -609,11 +624,10 @@ class ClientForm(BaseForm):
             with_stored(GRANT_TYPES, stored.get("grant_types", [])),
             metadata["grant_types_supported"],
         )
+        supported_types = metadata["response_types_supported"]
         self.response_types.choices = marked_choices(
-            with_stored(
-                list(RESPONSE_TYPES.values()), stored.get("response_types", [])
-            ),
-            metadata["response_types_supported"],
+            with_stored(supported_types, stored.get("response_types", [])),
+            supported_types,
         )
         methods = with_stored(
             AUTH_METHODS, [client.token_endpoint_auth_method] if client else []

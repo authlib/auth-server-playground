@@ -1,6 +1,8 @@
 import pytest
 
 from auth_server_playground import keys
+from auth_server_playground.forms import ServerForm
+from auth_server_playground.settings import default_document
 from auth_server_playground.store import current_document
 from auth_server_playground.store import settings_row
 
@@ -52,13 +54,16 @@ def test_save_server_settings(app, testapp):
     before = revision(app)
     form = testapp.get("/en/server").forms["server"]
     form["grant_types_supported"] = ["authorization_code", "implicit"]
+    form["response_types_supported"] = ["code", "token", "id_token"]
+    form["response_modes_supported"] = ["query", "fragment"]
     form["access_token_lifetime"] = "60"
     res = form.submit().follow()
     assert 'data-type="success"' in res
     assert revision(app) == before + 1
-    metadata = testapp.get("/.well-known/oauth-authorization-server").json
+    metadata = testapp.get("/.well-known/openid-configuration").json
     assert metadata["grant_types_supported"] == ["authorization_code", "implicit"]
-    assert metadata["response_types_supported"] == ["code", "token"]
+    assert metadata["response_types_supported"] == ["code", "token", "id_token"]
+    assert metadata["response_modes_supported"] == ["query", "fragment"]
 
 
 def test_server_form_shows_the_stored_settings(testapp, configure):
@@ -141,13 +146,21 @@ def test_restore_defaults(testapp, configure):
     assert form["access_token_lifetime"].value == "3600"
 
 
-def test_document_error_without_a_field_goes_on_top(testapp):
-    """Authlib refuses an empty response_types_supported, see RFC 8414 §2."""
+def test_document_error_without_a_field_goes_on_top(app):
+    with app.test_request_context():
+        form = ServerForm.from_document(default_document())
+        form.add_document_errors({"unknown": "An error without a field."})
+        assert form.form_errors == ["An error without a field."]
+
+
+def test_response_type_without_its_grant(testapp):
     form = testapp.get("/en/server").forms["server"]
     form["grant_types_supported"] = ["client_credentials"]
     form["scopes_supported"] = "profile"
     res = form.submit()
-    assert "response_types_supported" in text(res, "#server")
+    assert "code needs the authorization_code grant." in text(
+        res, "#wrap-response_types_supported"
+    )
 
 
 def test_copy_fields_have_a_label(testapp, client):

@@ -7,6 +7,7 @@ document.
 import copy
 import secrets
 
+from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc8414 import AuthorizationServerMetadata
 from authlib.oidc.core import UserInfo
 from authlib.oidc.discovery import OpenIDProviderMetadata
@@ -18,7 +19,18 @@ GRANT_TYPES = [
     "client_credentials",
     "refresh_token",
 ]
-RESPONSE_TYPES = {"authorization_code": "code", "implicit": "token"}
+#: The grant types that each response type needs, per OIDC Registration §2
+#: and RFC 7591 §2.1. The keys are normalized: their values are sorted.
+RESPONSE_TYPES = {
+    "code": ["authorization_code"],
+    "token": ["implicit"],
+    "id_token": ["implicit"],
+    "id_token token": ["implicit"],
+    "code id_token": ["authorization_code", "implicit"],
+    "code token": ["authorization_code", "implicit"],
+    "code id_token token": ["authorization_code", "implicit"],
+}
+RESPONSE_MODES = ["query", "fragment", "form_post"]
 AUTH_METHODS = [
     "client_secret_basic",
     "client_secret_post",
@@ -89,6 +101,7 @@ DEFAULT_DOCUMENT = {
         "issuer": None,
         "scopes_supported": ["openid", "profile", "email", "address", "phone"],
         "response_types_supported": ["code"],
+        "response_modes_supported": list(RESPONSE_MODES),
         "grant_types_supported": [
             "authorization_code",
             "refresh_token",
@@ -126,7 +139,8 @@ DEFAULT_DOCUMENT = {
 
 LIST_CHOICES = {
     "grant_types_supported": GRANT_TYPES,
-    "response_types_supported": list(RESPONSE_TYPES.values()),
+    "response_types_supported": list(RESPONSE_TYPES),
+    "response_modes_supported": RESPONSE_MODES,
     "token_endpoint_auth_methods_supported": AUTH_METHODS,
     "token_endpoint_auth_signing_alg_values_supported": CLIENT_JWT_ALGORITHMS,
     "code_challenge_methods_supported": PKCE_METHODS,
@@ -155,13 +169,23 @@ def default_document():
     return document
 
 
-def response_types_for(grant_types):
-    """Return the response types of the grants, in a stable order."""
-    return [
-        RESPONSE_TYPES[grant]
-        for grant in GRANT_TYPES
-        if grant in grant_types and grant in RESPONSE_TYPES
-    ]
+def grant_types_of(response_type):
+    """Return the grant types that a response type needs, or None if it is unknown."""
+    return RESPONSE_TYPES.get(normalize_response_type(response_type))
+
+
+def default_response_mode(response_type):
+    """Return the response mode of a response type without response_mode.
+
+    Per RFC 6749 §4.1.2 and §4.2.2, and OIDC Core §3.2.2.5 and §3.3.2.5.
+    """
+    return "query" if response_type == "code" else "fragment"
+
+
+def missing_grants_message(response_type, missing):
+    """Return the error of a response type without some of its grant types."""
+    noun = "grants" if len(missing) > 1 else "grant"
+    return f"{response_type} needs the {' and '.join(missing)} {noun}."
 
 
 def signing_algorithms(document):
@@ -271,11 +295,35 @@ def validate_document(document):
     if errors:
         raise InvalidDocument(errors)
 
-    expected = response_types_for(metadata["grant_types_supported"])
-    if metadata["response_types_supported"] != expected:
-        raise InvalidDocument(
-            {"response_types_supported": f"The grants give {expected}."}
-        )
+    grant_types = metadata["grant_types_supported"]
+    for response_type in metadata["response_types_supported"]:
+        missing = [
+            grant for grant in RESPONSE_TYPES[response_type] if grant not in grant_types
+        ]
+        if missing:
+            raise InvalidDocument(
+                {
+                    "response_types_supported": missing_grants_message(
+                        response_type, missing
+                    )
+                }
+            )
+
+        if "id_token" in response_type.split() and not is_oidc_enabled(document):
+            raise InvalidDocument(
+                {"response_types_supported": f"{response_type} needs OpenID Connect."}
+            )
+
+        # Authlib always accepts the default response mode of a grant.
+        mode = default_response_mode(response_type)
+        if mode not in metadata["response_modes_supported"]:
+            raise InvalidDocument(
+                {
+                    "response_modes_supported": (
+                        f"{response_type} answers with {mode} by default."
+                    )
+                }
+            )
 
     # Per RFC 8414 §2, an omitted list would mean client_secret_basic.
     token_grants = set(metadata["grant_types_supported"]) - {"implicit"}

@@ -4,13 +4,15 @@ from auth_server_playground.i18n import available_language_codes
 from auth_server_playground.settings import CLIENT_JWT_ALGORITHMS
 from auth_server_playground.settings import MAX_LIFETIME
 from auth_server_playground.settings import REQUEST_OBJECT_ALGORITHMS
+from auth_server_playground.settings import RESPONSE_TYPES
 from auth_server_playground.settings import UI_LOCALES
 from auth_server_playground.settings import InvalidDocument
 from auth_server_playground.settings import claims_supported
 from auth_server_playground.settings import default_document
+from auth_server_playground.settings import default_response_mode
+from auth_server_playground.settings import grant_types_of
 from auth_server_playground.settings import is_oidc_enabled
 from auth_server_playground.settings import published_metadata
-from auth_server_playground.settings import response_types_for
 from auth_server_playground.settings import signing_algorithms
 from auth_server_playground.settings import unsupported_values
 from auth_server_playground.settings import validate_document
@@ -69,15 +71,96 @@ def test_default_document_is_a_copy():
     assert "admin" not in default_document()["metadata"]["scopes_supported"]
 
 
-def test_response_types_follow_the_grants():
-    grant_types = ["refresh_token", "implicit", "authorization_code"]
-    assert response_types_for(grant_types) == ["code", "token"]
-    assert response_types_for(["client_credentials"]) == []
+def test_grant_types_of_a_response_type():
+    assert grant_types_of("code") == ["authorization_code"]
+    assert grant_types_of("token id_token") == ["implicit"]
+    assert grant_types_of("id_token code") == ["authorization_code", "implicit"]
+    assert grant_types_of("device") is None
 
 
-def test_response_types_must_match_the_grants():
+def test_default_response_mode():
+    assert default_response_mode("code") == "query"
+    assert default_response_mode("token") == "fragment"
+    assert default_response_mode("code id_token") == "fragment"
+
+
+def test_response_modes_default():
+    metadata = default_document()["metadata"]
+    assert metadata["response_modes_supported"] == ["query", "fragment", "form_post"]
+
+
+def test_response_type_needs_its_grant():
     document = changed(metadata={"response_types_supported": ["code", "token"]})
-    assert "response_types_supported" in errors_of(document)
+    assert errors_of(document) == {
+        "response_types_supported": "token needs the implicit grant."
+    }
+
+
+def test_hybrid_response_type_needs_the_code_grant():
+    document = changed(
+        metadata={
+            "grant_types_supported": ["implicit", "client_credentials"],
+            "response_types_supported": ["code id_token"],
+            "scopes_supported": ["openid"],
+        }
+    )
+    assert errors_of(document) == {
+        "response_types_supported": (
+            "code id_token needs the authorization_code grant."
+        )
+    }
+
+
+def test_id_token_response_type_needs_openid():
+    document = changed(
+        metadata={
+            "grant_types_supported": ["authorization_code", "implicit"],
+            "response_types_supported": ["code", "id_token"],
+            "scopes_supported": ["profile"],
+        }
+    )
+    assert errors_of(document) == {
+        "response_types_supported": "id_token needs OpenID Connect."
+    }
+
+
+def test_every_response_type_with_its_grants():
+    document = changed(
+        metadata={
+            "grant_types_supported": ["authorization_code", "implicit"],
+            "response_types_supported": list(RESPONSE_TYPES),
+        }
+    )
+    validate_document(document)
+
+
+def test_response_type_needs_its_default_response_mode():
+    document = changed(metadata={"response_modes_supported": ["fragment"]})
+    assert errors_of(document) == {
+        "response_modes_supported": "code answers with query by default."
+    }
+
+
+def test_unknown_response_mode():
+    document = changed(metadata={"response_modes_supported": ["query", "jwt"]})
+    assert "response_modes_supported" in errors_of(document)
+
+
+def test_empty_response_modes_without_response_types():
+    document = changed(
+        metadata={
+            "grant_types_supported": ["client_credentials"],
+            "response_types_supported": [],
+            "response_modes_supported": [],
+        }
+    )
+    metadata = published_metadata(document, "https://server.test", URLS)
+    assert "response_modes_supported" not in metadata
+
+
+def test_response_modes_are_published():
+    metadata = published_metadata(default_document(), "https://server.test", URLS)
+    assert metadata["response_modes_supported"] == ["query", "fragment", "form_post"]
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,7 @@ It does not explain how to build a server with Authlib: for that, read the [Auth
 
 The web interface has five sections:
 
-- **Server**: the published metadata, the grants, the client authentication methods, PKCE, the token lifetimes, the scopes, the ID token and UserInfo algorithms, the subject types and the request object settings. The defaults follow RFC 9700.
+- **Server**: the published metadata, the grants, the response types and modes, the client authentication methods, PKCE, the token lifetimes, the scopes, the ID token and UserInfo algorithms, the subject types and the request object settings. The defaults follow RFC 9700.
 - **Keys**: the keys that sign the ID tokens and the UserInfo responses, one active key per algorithm. A rotation creates a new active key. The old key stays in the JWKS until it is deleted, so clients can still verify the tokens it signed.
 - **Clients**: create and edit the clients by hand, and see the clients that registered themselves. A client can have keys, as a key set or a key set URL. The form marks the values that the server does not support.
 - **Personas**: the users of the server. The server checks no password: at the authorization endpoint, pick the persona to act as. Each persona has the standard claims of OpenID Connect. The persona page lists the consents of the persona, and revokes them.
@@ -31,6 +31,11 @@ The server supports these grants and endpoints:
 - Client authentication with `client_secret_basic`, `client_secret_post`, `private_key_jwt` and `client_secret_jwt` (RFC 7523 §2.2, OpenID Connect Core §9), and public clients with `none`.
 - Authorization server metadata (RFC 8414), at `/.well-known/oauth-authorization-server`.
 - A protected resource, `/api/resource`, that returns the scope, the client ID and the `sub` of the persona of the access token.
+
+The **Server** page sets the response types and the response modes:
+
+- **Response types**: each response type needs its grant types. `code` needs `authorization_code`, `token` needs `implicit`, and the hybrid types such as `code id_token` need both. The `id_token` types need `openid` in the scopes.
+- **Response modes**: `query`, `fragment` and `form_post`. Each response type needs its default mode: `query` for `code`, `fragment` for the others.
 
 OpenID Connect is on when the scopes of the server hold `openid`, as in the default configuration.
 The server then supports:
