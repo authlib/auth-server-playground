@@ -38,8 +38,16 @@ def test_fetch_headers(monkeypatch):
     ["ftp://client.test/jwks.json", "file:///etc/passwd", "not a url", "http://[::1"],
 )
 def test_fetch_refuses_other_schemes(outbound_urls, url):
-    with pytest.raises(OutboundError, match="http and https"):
+    with pytest.raises(OutboundError, match="only https"):
         fetch(url)
+
+    assert outbound_urls.requested == []
+
+
+def test_fetch_refuses_http_without_insecure_transport(outbound_urls, monkeypatch):
+    monkeypatch.delenv("AUTHLIB_INSECURE_TRANSPORT", raising=False)
+    with pytest.raises(OutboundError, match="only https"):
+        fetch("http://client.test/jwks.json")
 
     assert outbound_urls.requested == []
 
@@ -187,13 +195,15 @@ def test_backend_reports_resolution_errors(monkeypatch, connections):
         PublicAddressBackend().connect_tcp("client.test", 443)
 
 
-def test_private_addresses_refused_end_to_end():
+def test_private_addresses_refused_end_to_end(monkeypatch):
+    monkeypatch.setenv("AUTHLIB_INSECURE_TRANSPORT", "1")
     # 127.0.0.1 resolves without network, and the check stops before connecting.
     with pytest.raises(OutboundError, match="127.0.0.1 is not public"):
         fetch("http://127.0.0.1:9/", allow_private_addresses=False)
 
 
-def test_private_addresses_allowed_end_to_end():
+def test_private_addresses_allowed_end_to_end(monkeypatch):
+    monkeypatch.setenv("AUTHLIB_INSECURE_TRANSPORT", "1")
     # Nothing listens on port 9 (discard). The error comes from the connection.
     with pytest.raises(OutboundError) as error:
         fetch("http://127.0.0.1:9/", allow_private_addresses=True)

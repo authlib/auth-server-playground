@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 import httpcore2
 import httpx2
+from authlib.common.security import is_secure_transport
 
 #: Seconds for each network operation.
 TIMEOUT = 5.0
@@ -79,15 +80,30 @@ def make_transport(allow_private_addresses):
     return PublicAddressTransport()
 
 
+def is_web_url(url):
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
+
+
+def is_fetchable_url(url):
+    """Tell if the server may fetch the URL.
+
+    It must be https, with no loopback exception. AUTHLIB_INSECURE_TRANSPORT
+    also allows http.
+    """
+    return is_web_url(url) and is_secure_transport(url, allow_loopback=False)
+
+
 def fetch(url, *, allow_private_addresses=True):
     """Return the body of a GET request to the URL."""
-    try:
-        scheme = urlsplit(url).scheme
-    except ValueError:
-        scheme = None
-
-    if scheme not in ("http", "https"):
-        raise OutboundError("only http and https URLs are fetched")
+    # The URL was checked when it was stored. AUTHLIB_INSECURE_TRANSPORT
+    # may have been removed since.
+    if not is_fetchable_url(url):
+        raise OutboundError("only https URLs are fetched")
 
     deadline = time.monotonic() + DEADLINE
     body = bytearray()

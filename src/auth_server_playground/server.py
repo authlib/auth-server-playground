@@ -29,7 +29,6 @@ from sqlalchemy.exc import IntegrityError
 from .client_keys import ClientKeysError
 from .client_keys import public_keys
 from .client_keys import secret_key
-from .client_metadata import is_fetchable_url
 from .keys import active_key_set
 from .keys import active_kid
 from .keys import private_key_set
@@ -41,6 +40,7 @@ from .models import Token
 from .models import db
 from .outbound import OutboundError
 from .outbound import fetch
+from .outbound import is_fetchable_url
 from .personas import find_by_username
 from .personas import user_info
 from .registration import ConfigurationEndpoint

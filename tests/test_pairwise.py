@@ -99,3 +99,13 @@ def test_id_token_hint_of_a_pairwise_client(app, logged_in, pairwise_server):
     id_token = exchange_code(logged_in, client, code).json["id_token"]
     res = logged_in.get(oidc_url(client, prompt="none", id_token_hint=id_token))
     assert "code" in callback_params(res)
+
+
+def test_no_pairwise_sub_without_openid(app, logged_in, pairwise_server, configure):
+    client = pairwise_client(app, "pairwise-client", scope="profile")
+    configure(metadata={"scopes_supported": ["profile"]})
+    url = oidc_url(client, scope="profile", nonce=None)
+    code = callback_params(consent(logged_in, url))["code"]
+    token = exchange_code(logged_in, client, code).json["access_token"]
+    res = logged_in.get("/api/resource", headers=bearer(token))
+    assert res.json["sub"] == COMPLETE_SUB

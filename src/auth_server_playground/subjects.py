@@ -4,9 +4,11 @@ import base64
 import hashlib
 from urllib.parse import urlsplit
 
+from .client_metadata import subject_type_of
 from .models import SETTINGS_ID
 from .models import Settings
 from .models import db
+from .settings import is_oidc_enabled
 
 
 class ClientPersona:
@@ -39,20 +41,16 @@ def pairwise_sub(sector, sub, salt):
 
 
 def subject_for(persona, client):
-    """Return the sub of the persona for the client.
-
-    Per OIDC Registration §2, the server picks the subject type of a client
-    without one: pairwise when the server does not list public.
-    """
+    """Return the sub of the persona for the client."""
     if client is None:
         return persona.sub
 
     document = db.session.get(Settings, SETTINGS_ID).document
-    subject_type = client.client_metadata.get("subject_type")
-    if subject_type is None:
-        listed = document["metadata"]["subject_types_supported"]
-        subject_type = "public" if "public" in listed else "pairwise"
+    # Pairwise subjects belong to OpenID Connect (OIDC Core §8).
+    if not is_oidc_enabled(document):
+        return persona.sub
 
+    subject_type = subject_type_of(client.client_metadata, document["metadata"])
     if subject_type != "pairwise":
         return persona.sub
 

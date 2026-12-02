@@ -276,14 +276,17 @@ To enable them:
 
 The ID token, the UserInfo response and `/api/resource` give the same pairwise `sub`.
 The `sub` is the base64url encoding of the SHA-256 hash of the sector, the persona `sub` and a salt of the server.
+When **Subject types** holds `pairwise` only, a client without a subject type is a pairwise client.
 The sector is the host of **Sector identifier URI**, or the host of the redirect URIs when the field is empty.
 Without a sector identifier URI, all the redirect URIs of a pairwise client need the same host.
 Clients of one sector get the same `sub` for a persona.
-When **Subject types** holds `pairwise` only, a client without a subject type gets a pairwise `sub`.
+A snapshot import checks a client without subject type as a public client, whatever the subject types of the snapshot.
+Without OpenID Connect, every `sub` is public.
 
 The sector identifier URI is a URL that returns a JSON array of strings.
 Per OIDC Registration §5, the array lists every redirect URI of the client.
 The server fetches the URL when it registers a client, creates one, or saves one whose sector identifier URI or redirect URIs changed. It refuses the client when the fetch fails or the array misses a redirect URI.
+The same redirect URIs in another order are not a change.
 The URL is `https`, or `http` when `AUTHLIB_INSECURE_TRANSPORT` is set.
 A loopback URL such as `http://127.0.0.1` follows the same rule.
 
@@ -355,6 +358,8 @@ The workers share the key stored in the database, so several workers need no `SE
 
 A client has keys when its metadata holds `jwks` (a JWK Set with public keys) or `jwks_uri` (the URL of a JWK Set).
 The two exclude each other.
+The `jwks_uri` is `https`, or `http` when `AUTHLIB_INSECURE_TRANSPORT` is set.
+A loopback URL such as `http://127.0.0.1` follows the same rule.
 The server reads the keys to verify the JWTs of the client.
 With several keys, the JWT header needs a `kid`. With one key, it can omit it.
 
@@ -381,7 +386,9 @@ An algorithm that the server does not support gives `invalid_request`.
 ### Private addresses
 
 The server fetches `jwks_uri` when it verifies a JWT, `sector_identifier_uri` when a client is saved or registered, and the `request_uri` of an authorization request.
-The fetch accepts `http` and `https` only, follows no redirect, waits 5 seconds for each operation and 10 seconds in total, and reads 64 KiB at most.
+The fetch accepts `https` only, or `http` when `AUTHLIB_INSECURE_TRANSPORT` is set.
+The server checks the URL again at each fetch: a URL stored with the variable fails once it is removed.
+The fetch follows no redirect, waits 5 seconds for each operation and 10 seconds in total, and reads 64 KiB at most.
 The **Fetch client URLs at private addresses** setting of **Server** controls the addresses.
 It is off by default: the server refuses URLs that resolve to private, loopback or link-local addresses.
 Switch it on to let a client on `localhost` work.

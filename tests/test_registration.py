@@ -350,3 +350,19 @@ def test_pairwise_client_on_two_hosts_needs_a_sector(testapp, pairwise_server):
 def test_public_client_on_two_hosts_registers(testapp, pairwise_server):
     metadata = {**REGISTRATION, "redirect_uris": [REDIRECT_URI, "http://other.test/"]}
     register(testapp, metadata)
+
+
+def test_client_on_two_hosts_of_a_pairwise_only_server_needs_a_sector(
+    testapp, configure
+):
+    configure(metadata={"subject_types_supported": ["pairwise"]})
+    metadata = {**REGISTRATION, "redirect_uris": [REDIRECT_URI, "http://other.test/"]}
+    res = register(testapp, metadata, status=400)
+    assert res.json["error"] == "invalid_client_metadata"
+
+
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_http_jwks_uri_is_refused(testapp):
+    metadata = {**REGISTRATION, "jwks_uri": "http://client.test/jwks.json"}
+    res = register(testapp, metadata, status=400)
+    assert res.json["error"] == "invalid_client_metadata"

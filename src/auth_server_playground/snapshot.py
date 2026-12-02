@@ -282,7 +282,9 @@ def check_client_metadata(client):
 
     # After the claims: Authlib refuses the values of the wrong type.
     check_key_values(client["client_id"], metadata)
-    if errors := client_metadata_errors(metadata):
+    # Without server options too: a client without subject_type is checked as
+    # public, so the export of a server always imports again.
+    if errors := client_metadata_errors(metadata, {}):
         raise SnapshotError(
             f"Client {client['client_id']!r}: {' '.join(errors.values())}"
         )

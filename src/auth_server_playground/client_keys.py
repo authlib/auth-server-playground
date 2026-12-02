@@ -8,6 +8,7 @@ from joserfc.jwk import OctKey
 
 from .outbound import OutboundError
 from .outbound import fetch
+from .outbound import is_fetchable_url
 from .settings import JWT_AUTH_METHODS
 
 
@@ -65,6 +66,9 @@ def client_key_errors(metadata):
         metadata.get("jwks") or metadata.get("jwks_uri")
     ):
         errors["jwks"] = "private_key_jwt needs jwks or jwks_uri."
+
+    if (jwks_uri := metadata.get("jwks_uri")) and not is_fetchable_url(jwks_uri):
+        errors["jwks_uri"] = "jwks_uri holds an https URL."
 
     alg = metadata.get("token_endpoint_auth_signing_alg")
     algorithms = JWT_AUTH_METHODS.get(method)

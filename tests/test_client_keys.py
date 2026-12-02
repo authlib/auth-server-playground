@@ -114,3 +114,16 @@ def test_secret_key_needs_a_secret():
 )
 def test_client_key_errors(metadata, keys):
     assert set(client_key_errors(metadata)) == keys
+
+
+@pytest.mark.parametrize(
+    "uri", ["http://client.test/jwks", "http://localhost/jwks", "not a url"]
+)
+def test_jwks_uri_must_be_https(monkeypatch, uri):
+    monkeypatch.delenv("AUTHLIB_INSECURE_TRANSPORT", raising=False)
+    assert set(client_key_errors({"jwks_uri": uri})) == {"jwks_uri"}
+
+
+def test_http_jwks_uri_with_insecure_transport(monkeypatch):
+    monkeypatch.setenv("AUTHLIB_INSECURE_TRANSPORT", "1")
+    assert client_key_errors({"jwks_uri": "http://client.test/jwks"}) == {}

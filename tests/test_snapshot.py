@@ -628,6 +628,27 @@ def test_pairwise_client_on_two_hosts_without_a_sector_is_refused(app):
         check_snapshot(data)
 
 
+def test_client_on_two_hosts_of_a_pairwise_only_server_is_imported(app):
+    with app.app_context():
+        data = export_snapshot()
+
+    data["configuration"]["metadata"]["subject_types_supported"] = ["pairwise"]
+    data["clients"] = [
+        snapshot_with(redirect_uris=["https://a.test/cb", "https://b.test/cb"])
+    ]
+    check_snapshot(data)
+
+
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_http_jwks_uri_is_refused(app):
+    with app.app_context():
+        data = export_snapshot()
+
+    data["clients"] = [snapshot_with(jwks_uri="http://client.test/jwks.json")]
+    with pytest.raises(SnapshotError, match="jwks_uri"):
+        check_snapshot(data)
+
+
 @pytest.mark.parametrize("key", ["redirect_uris", "request_uris"])
 def test_null_uri_lists_are_accepted(app, key):
     with app.app_context():

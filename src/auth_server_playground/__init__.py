@@ -11,13 +11,13 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from . import admin
 from . import endpoints
 from . import interaction
-from .client_metadata import is_web_url
 from .csrf import setup_csrf
 from .highlighting import highlight
 from .highlighting import stylesheet
 from .i18n import preferred_language
 from .i18n import setup_i18n
 from .models import db
+from .outbound import is_web_url
 from .store import init_database
 
 

@@ -3,31 +3,25 @@
 import json
 from urllib.parse import urlsplit
 
-from authlib.common.security import is_secure_transport
-
 from .outbound import OutboundError
 from .outbound import fetch
+from .outbound import is_fetchable_url
 
 
-def is_web_url(url):
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return False
+def subject_type_of(metadata, server_metadata):
+    """Return the subject type of the client.
 
-    return parts.scheme in ("http", "https") and bool(parts.hostname)
-
-
-def is_fetchable_url(url):
-    """Tell if the server may fetch the URL.
-
-    It must be https, with no loopback exception. AUTHLIB_INSECURE_TRANSPORT
-    also allows http.
+    Per OIDC Registration §2, the server picks the subject type of a client
+    without one: pairwise when the server does not list public.
     """
-    return is_web_url(url) and is_secure_transport(url, allow_loopback=False)
+    if subject_type := metadata.get("subject_type"):
+        return subject_type
+
+    listed = server_metadata.get("subject_types_supported") or ["public"]
+    return "public" if "public" in listed else "pairwise"
 
 
-def client_metadata_errors(metadata):
+def client_metadata_errors(metadata, server_metadata):
     """Return the errors of the client metadata, by metadata key.
 
     These rules need no network request.
@@ -42,7 +36,8 @@ def client_metadata_errors(metadata):
         errors["sector_identifier_uri"] = "sector_identifier_uri holds an https URL."
 
     # Per OIDC Core §8.1, the redirect URIs then give the sector.
-    if metadata.get("subject_type") == "pairwise" and not sector_uri:
+    pairwise = subject_type_of(metadata, server_metadata) == "pairwise"
+    if pairwise and not sector_uri:
         hosts = {urlsplit(uri).hostname for uri in metadata.get("redirect_uris") or []}
         if len(hosts) > 1:
             errors["redirect_uris"] = (
@@ -64,9 +59,12 @@ def sector_errors(metadata, *, allow_private_addresses, previous=None):
     if not uri:
         return {}
 
-    if previous is not None and all(
-        previous.get(key) == metadata.get(key)
-        for key in ("sector_identifier_uri", "redirect_uris")
+    # The order of the redirect URIs does not change the sector.
+    if (
+        previous is not None
+        and previous.get("sector_identifier_uri") == uri
+        and set(previous.get("redirect_uris") or [])
+        == set(metadata.get("redirect_uris") or [])
     ):
         return {}
 

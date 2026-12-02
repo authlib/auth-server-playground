@@ -663,6 +663,39 @@ def test_pairwise_client_on_two_hosts_needs_a_sector(testapp, pairwise_server):
     )
 
 
+def test_client_on_two_hosts_of_a_pairwise_only_server_needs_a_sector(
+    testapp, configure
+):
+    configure(metadata={"subject_types_supported": ["pairwise"]})
+    form = new_client_form(
+        testapp, redirect_uris="https://a.test/cb\nhttps://b.test/cb"
+    )
+    res = form.submit()
+    assert "needs all its redirect URIs on one host" in text(
+        res, "#redirect_uris-error"
+    )
+
+
+@pytest.mark.parametrize(
+    ("subject_types", "label"),
+    [
+        (["public", "pairwise"], "Default (public)"),
+        (["pairwise"], "Default (pairwise)"),
+    ],
+)
+def test_default_subject_type_label(testapp, configure, subject_types, label):
+    configure(metadata={"subject_types_supported": subject_types})
+    res = testapp.get("/en/clients/new")
+    assert text(res, '#subject_type option[value=""]') == label
+
+
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_jwks_uri_must_be_https(testapp):
+    form = new_client_form(testapp, jwks_uri="http://client.test/jwks.json")
+    res = form.submit()
+    assert "Use an https URL." in text(res, "#jwks_uri-error")
+
+
 @pytest.mark.parametrize("insecure_transport", [False])
 def test_sector_identifier_uri_must_be_https(testapp, pairwise_server):
     form = new_client_form(

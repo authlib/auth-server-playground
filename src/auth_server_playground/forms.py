@@ -42,12 +42,13 @@ from wtforms.widgets import ListWidget
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
-from .client_metadata import is_web_url
 from .client_metadata import sector_errors
+from .client_metadata import subject_type_of
 from .models import Client
 from .models import Persona
 from .models import db
 from .models import is_valid_client_id
+from .outbound import is_web_url
 from .personas import ADDRESS_FIELDS
 from .personas import RANDOM_LOCALES
 from .personas import STANDARD_CLAIMS
@@ -568,6 +569,7 @@ class ClientForm(BaseForm):
     #: The messages of the errors that client_key_errors returns.
     KEY_ERRORS = {
         "jwks": _("private_key_jwt needs keys: fill the keys or the key set URL."),
+        "jwks_uri": _("Use an https URL."),
         "token_endpoint_auth_signing_alg": _(
             "This algorithm does not fit the authentication method."
         ),
@@ -659,7 +661,9 @@ class ClientForm(BaseForm):
         subject_types = metadata["subject_types_supported"]
         subject_type = stored.get("subject_type")
         self.subject_type.choices = [
-            SelectChoice("", _("Default (public)")),
+            SelectChoice(
+                "", _("Default (%(type)s)", type=subject_type_of({}, metadata))
+            ),
             *marked_options(
                 with_stored(subject_types, [subject_type] if subject_type else []),
                 subject_types,
@@ -717,7 +721,11 @@ class ClientForm(BaseForm):
         # The rules of client_metadata_errors apply to OpenID Connect keys, and
         # the form hides their fields without OpenID Connect. The sector
         # identifier URI is fetched only with OpenID Connect.
-        rule_errors = client_metadata_errors(metadata) if self.oidc else {}
+        rule_errors = (
+            client_metadata_errors(metadata, self.document["metadata"])
+            if self.oidc
+            else {}
+        )
         for key in rule_errors:
             self[key].errors.append(self.RULE_ERRORS[key])
 

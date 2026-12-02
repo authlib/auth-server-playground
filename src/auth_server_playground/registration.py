@@ -72,7 +72,10 @@ def checked_metadata(metadata, server_metadata, allow_private_addresses, previou
     ):
         raise InvalidClientMetadataError("The server does not sign UserInfo responses.")
 
-    if errors := {**client_key_errors(metadata), **client_metadata_errors(metadata)}:
+    if errors := {
+        **client_key_errors(metadata),
+        **client_metadata_errors(metadata, server_metadata),
+    }:
         raise InvalidClientMetadataError(" ".join(errors.values()))
 
     # After the other rules: it makes a request.
