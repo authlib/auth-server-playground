@@ -63,9 +63,10 @@ done
 
 # The suite nginx certificate has no SAN, so the playground cannot fetch
 # the suite URLs (jwks_uri, sector_identifier_uri, request_uri). Each run
-# makes a new certificate. The playground trusts it with SSL_CERT_FILE.
+# makes a new certificate. It lasts 30 days, so a stack kept with --keep
+# still works the next days. The playground trusts it with SSL_CERT_FILE.
 mkdir -p tls
-if ! output=$(openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+if ! output=$(openssl req -x509 -newkey rsa:2048 -nodes -days 30 \
     -subj "/CN=localhost.emobix.co.uk" \
     -addext "subjectAltName=DNS:localhost.emobix.co.uk" \
     -keyout tls/suite.key -out tls/suite.crt 2>&1); then
