@@ -9,6 +9,7 @@ from authlib.integrations.sqla_oauth2 import create_bearer_token_validator
 from authlib.integrations.sqla_oauth2 import create_query_client_func
 from authlib.integrations.sqla_oauth2 import create_revocation_endpoint
 from authlib.oauth2.rfc6749 import InvalidClientError
+from authlib.oauth2.rfc6749 import InvalidGrantError
 from authlib.oauth2.rfc6749 import grants
 from authlib.oauth2.rfc7523 import JWTBearerClientAssertion
 from authlib.oauth2.rfc7636 import CodeChallenge
@@ -257,8 +258,26 @@ class PlaygroundPromptValues(PromptValues):
 
 class PasswordGrant(grants.ResourceOwnerPasswordCredentialsGrant):
     def authenticate_user(self, username, password):
-        # The playground does not check passwords.
-        return find_by_username(username)
+        """Return the persona. The playground does not check passwords.
+
+        Authlib answers invalid_request when no user is found. Per RFC 6749
+        §5.2, invalid resource owner credentials give invalid_grant.
+        """
+        persona = find_by_username(username)
+        if persona is None:
+            raise InvalidGrantError("Invalid 'username' or 'password' in request.")
+
+        return persona
+
+    def generate_token(self, *args, include_refresh_token=True, **kwargs):
+        """Issue a refresh token only to a client that may use the refresh_token grant.
+
+        Authlib issues one to any client here. The code grant checks the client.
+        """
+        allowed = self.request.client.check_grant_type("refresh_token")
+        return super().generate_token(
+            *args, include_refresh_token=include_refresh_token and allowed, **kwargs
+        )
 
 
 class RefreshTokenGrant(grants.RefreshTokenGrant):
