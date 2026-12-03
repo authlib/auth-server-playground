@@ -1,0 +1,44 @@
+[
+  {
+    "test-name": "oidcc-ensure-redirect-uri-in-authorization-request",
+    "variant": {
+      "client_auth_type": "private_key_jwt",
+      "server_metadata": "discovery",
+      "response_type": "code id_token",
+      "client_registration": "dynamic_client",
+      "response_mode": "default"
+    },
+    "configuration-filename": "dynamic.json",
+    "current-block": "",
+    "condition": "WebRunner",
+    "expected-result": "failure",
+    "comment": "Authlib accepts an OpenID request without redirect_uri (Authlib #712). Per OIDC Core §3.1.2.1, it is REQUIRED. The browser never sees the expected error page."
+  },
+  {
+    "test-name": "oidcc-ensure-redirect-uri-in-authorization-request",
+    "variant": {
+      "client_auth_type": "private_key_jwt",
+      "server_metadata": "discovery",
+      "response_type": "code id_token",
+      "client_registration": "dynamic_client",
+      "response_mode": "default"
+    },
+    "configuration-filename": "dynamic.json",
+    "current-block": "",
+    "condition": "oidcc-ensure-redirect-uri-in-authorization-request",
+    "expected-result": "failure",
+    "comment": "Authlib accepts an OpenID request without redirect_uri (Authlib #712). Per OIDC Core §3.1.2.1, it is REQUIRED."
+  },
+  {
+    "test-name": "oidcc-server-rotate-keys",
+    "variant": {
+      "server_metadata": "discovery",
+      "response_type": "code id_token"
+    },
+    "configuration-filename": "dynamic.json",
+    "current-block": "",
+    "condition": "VerifyNewJwksHasNewSigningKey",
+    "expected-result": "failure",
+    "comment": "The module needs a key rotation before it starts, and the runner starts it at once. The suite's own CI expects this failure."
+  }
+]

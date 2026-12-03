@@ -24,7 +24,7 @@ Give plan names to run only some plans:
 conformance/run.sh basic dynamic
 ```
 
-The plans are `config`, `basic`, `dynamic`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit` and `formpost-hybrid`.
+The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit` and `formpost-hybrid`.
 Without a name, the script runs all of them, in this order.
 An unknown name prints the usage and exits with 2.
 
@@ -38,6 +38,8 @@ The script does these steps:
    `config` is the Config plan.
    `basic` is the Basic plan with discovery and static clients.
    `dynamic` is the Dynamic plan with the `code` response type.
+   The five `dynamic-<response type>` plans are the Dynamic plan with another response type: `id_token`, `id_token token`, `code id_token`, `code token` and `code id_token token`.
+   A hyphen replaces the space in their short names.
    `implicit` and `hybrid` are the Implicit and Hybrid plans, with discovery and static clients.
    `formpost-basic`, `formpost-implicit` and `formpost-hybrid` are the Form Post plans of the same three flows.
 6. Compare the results with the expected files of the plans that ran.
@@ -101,7 +103,7 @@ Some modules need a screenshot that a person reviews for a certification.
 The browser commands of `config.json` and `dynamic.json` capture the page, and these modules end with `REVIEW`.
 The runner counts `REVIEW` as passed.
 
-The Dynamic plan has five of them.
+Each Dynamic plan has five of them.
 A person must check their screenshots for a certification:
 
 - `oidcc-redirect-uri-query-mismatch` and `oidcc-redirect-uri-query-added`: the playground shows an error page.
@@ -164,7 +166,8 @@ When an Authlib release fixes a finding:
 3. Remove these entries from the files of `expected-failures/`.
 4. Run `conformance/run.sh` again. It exits with 0.
 
-The Dynamic plan has these expected failures:
+Each Dynamic plan has these expected failures.
+The files `dynamic.json` and `dynamic-<response type>.json` hold the same entries, with the `response_type` of the plan:
 
 - `oidcc-ensure-redirect-uri-in-authorization-request`, two entries: Authlib accepts an OpenID request without `redirect_uri` (Authlib #712).
   The browser never sees the expected error page.

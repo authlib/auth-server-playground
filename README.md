@@ -340,7 +340,7 @@ An error before the server knows the redirect URI, such as an unregistered `requ
 
 ### Conformance results
 
-The server passes the Config, Basic, Dynamic, Implicit, Hybrid and Form Post plans of the OpenID Foundation conformance suite, with a few failures and warnings.
+The server passes the Config, Basic, Dynamic (with each response type), Implicit, Hybrid and Form Post plans of the OpenID Foundation conformance suite, with a few failures and warnings.
 The files of `conformance/expected-failures/` list them, with their reasons.
 [`conformance/README.md`](conformance/README.md) explains how to run the suite against the server.
 

@@ -10,13 +10,19 @@ cd "$(dirname "$0")"
 
 STATIC="[server_metadata=discovery][client_registration=static_client]"
 PLAN_ORDER=(
-    config basic dynamic implicit hybrid
+    config basic dynamic dynamic-id_token dynamic-id_token-token dynamic-code-id_token dynamic-code-token dynamic-code-id_token-token
+    implicit hybrid
     formpost-basic formpost-implicit formpost-hybrid
 )
 declare -A PLANS=(
     [config]="oidcc-config-certification-test-plan"
     [basic]="oidcc-basic-certification-test-plan$STATIC"
     [dynamic]="oidcc-dynamic-certification-test-plan[response_type=code]"
+    [dynamic-id_token]="oidcc-dynamic-certification-test-plan[response_type=id_token]"
+    [dynamic-id_token-token]="oidcc-dynamic-certification-test-plan[response_type=id_token token]"
+    [dynamic-code-id_token]="oidcc-dynamic-certification-test-plan[response_type=code id_token]"
+    [dynamic-code-token]="oidcc-dynamic-certification-test-plan[response_type=code token]"
+    [dynamic-code-id_token-token]="oidcc-dynamic-certification-test-plan[response_type=code id_token token]"
     [implicit]="oidcc-implicit-certification-test-plan$STATIC"
     [hybrid]="oidcc-hybrid-certification-test-plan$STATIC"
     [formpost-basic]="oidcc-formpost-basic-certification-test-plan$STATIC"
@@ -27,6 +33,11 @@ declare -A CONFIGS=(
     [config]=config.json
     [basic]=config.json
     [dynamic]=dynamic.json
+    [dynamic-id_token]=dynamic.json
+    [dynamic-id_token-token]=dynamic.json
+    [dynamic-code-id_token]=dynamic.json
+    [dynamic-code-token]=dynamic.json
+    [dynamic-code-id_token-token]=dynamic.json
     [implicit]=config.json
     [hybrid]=config.json
     [formpost-basic]=config.json

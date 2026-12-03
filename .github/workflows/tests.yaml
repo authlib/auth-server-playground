@@ -198,6 +198,11 @@ jobs:
           - config
           - basic
           - dynamic
+          - dynamic-id_token
+          - dynamic-id_token-token
+          - dynamic-code-id_token
+          - dynamic-code-token
+          - dynamic-code-id_token-token
           - implicit
           - hybrid
           - formpost-basic
