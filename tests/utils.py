@@ -97,6 +97,21 @@ def oidc_url(client, **params):
     )
 
 
+def implicit_url(client, **params):
+    """Build an implicit flow authorization URL. None leaves a parameter out."""
+    return authorize_url(
+        **{
+            "response_type": "id_token token",
+            "client_id": client["client_id"],
+            "redirect_uri": REDIRECT_URI,
+            "scope": "openid profile",
+            "state": "xyz",
+            "nonce": generate_token(16),
+            **params,
+        }
+    )
+
+
 def exchange_code(testapp, client, code, *, status=200):
     return testapp.post(
         "/oauth/token",

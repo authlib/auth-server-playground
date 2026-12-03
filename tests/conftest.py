@@ -121,6 +121,22 @@ def oidc_flows(configure):
 
 
 @pytest.fixture
+def implicit_client(app, oidc_flows):
+    """Public client of the OpenID Connect implicit flow."""
+    return make_client(
+        app,
+        client_id="implicit-client",
+        client_secret="",
+        metadata={
+            "scope": "openid profile email",
+            "grant_types": ["implicit"],
+            "response_types": ["id_token", "id_token token"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+
+
+@pytest.fixture
 def legacy_grants(configure):
     """Enable the implicit and password grants, off by default per RFC 9700."""
     configure(

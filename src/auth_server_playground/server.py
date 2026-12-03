@@ -17,6 +17,7 @@ from authlib.oauth2.rfc7523 import JWTBearerClientAssertion
 from authlib.oauth2.rfc7636 import CodeChallenge
 from authlib.oidc.core import ClaimsParameter
 from authlib.oidc.core import OpenIDCode
+from authlib.oidc.core import OpenIDImplicitGrant
 from authlib.oidc.core import OpenIDJWTAuthenticationRequest
 from authlib.oidc.core import UserInfoEndpoint
 from authlib.oidc.prompt_create import PromptValues
@@ -143,6 +144,15 @@ class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
             {"access_token_revoked_at": now, "refresh_token_revoked_at": now}
         )
         db.session.commit()
+
+
+class PlaygroundOpenIDImplicitGrant(IDTokenHooks, OpenIDImplicitGrant):
+    def exists_nonce(self, nonce, request):
+        """Accept every nonce. The server stores nothing in the implicit flow.
+
+        Per OIDC Core §15.5.2, the client checks the nonce.
+        """
+        return False
 
 
 class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
@@ -477,7 +487,8 @@ def claims_request_of(request):
     if refresh_token := getattr(request, "refresh_token", None):
         return refresh_token.claims_request
 
-    return None
+    # A token from the authorization endpoint.
+    return getattr(request, "claims_request", None)
 
 
 def token_saver(refresh_token_lifetime):
@@ -504,9 +515,9 @@ def token_saver(refresh_token_lifetime):
 def configured(cls, **attributes):
     """Return a subclass of cls with the given class attributes.
 
-    Authlib grants and endpoints read their client authentication methods
-    from class attributes, not from the server metadata. Each build makes
-    its own classes.
+    Authlib grants and endpoints read their client authentication methods,
+    their response types and their ID token settings from class attributes,
+    not from the server metadata. Each build makes its own classes.
     """
     return type(cls.__name__, (cls,), attributes)
 
@@ -534,8 +545,19 @@ def build_server(document):
         }
     )
 
+    listed = set(metadata["response_types_supported"])
+    pkce = (
+        PlaygroundCodeChallenge(pkce_methods, settings["pkce_required"])
+        if pkce_methods
+        else None
+    )
     for grant_type in grant_types:
         attributes = {}
+        if grant_type in ("authorization_code", "implicit"):
+            # An empty set keeps the code grant for the token endpoint.
+            # The hybrid flow needs it.
+            attributes["RESPONSE_TYPES"] = GRANTS[grant_type].RESPONSE_TYPES & listed
+
         if grant_type != "implicit":
             attributes["TOKEN_ENDPOINT_AUTH_METHODS"] = [
                 method
@@ -548,10 +570,8 @@ def build_server(document):
             attributes["INCLUDE_NEW_REFRESH_TOKEN"] = settings["refresh_token_rotation"]
 
         extensions = []
-        if grant_type == "authorization_code" and pkce_methods:
-            extensions.append(
-                PlaygroundCodeChallenge(pkce_methods, settings["pkce_required"])
-            )
+        if grant_type == "authorization_code" and pkce:
+            extensions.append(pkce)
 
         if grant_type == "authorization_code" and is_oidc_enabled(document):
             extensions.append(
@@ -559,6 +579,18 @@ def build_server(document):
             )
 
         server.register_grant(configured(GRANTS[grant_type], **attributes), extensions)
+
+    if is_oidc_enabled(document):
+        for cls, extensions in ((PlaygroundOpenIDImplicitGrant, []),):
+            server.register_grant(
+                configured(
+                    cls,
+                    RESPONSE_TYPES=cls.RESPONSE_TYPES & listed,
+                    issuer=metadata["issuer"],
+                    DEFAULT_EXPIRES_IN=settings["id_token_lifetime"],
+                ),
+                extensions,
+            )
 
     # OAuth 2.0 Multiple Response Type Encoding Practices and Form Post
     # Response Mode apply to every flow of the authorization endpoint.
