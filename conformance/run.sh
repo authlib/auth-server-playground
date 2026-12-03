@@ -9,16 +9,29 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 STATIC="[server_metadata=discovery][client_registration=static_client]"
-PLAN_ORDER=(config basic dynamic)
+PLAN_ORDER=(
+    config basic dynamic implicit hybrid
+    formpost-basic formpost-implicit formpost-hybrid
+)
 declare -A PLANS=(
     [config]="oidcc-config-certification-test-plan"
     [basic]="oidcc-basic-certification-test-plan$STATIC"
     [dynamic]="oidcc-dynamic-certification-test-plan[response_type=code]"
+    [implicit]="oidcc-implicit-certification-test-plan$STATIC"
+    [hybrid]="oidcc-hybrid-certification-test-plan$STATIC"
+    [formpost-basic]="oidcc-formpost-basic-certification-test-plan$STATIC"
+    [formpost-implicit]="oidcc-formpost-implicit-certification-test-plan$STATIC"
+    [formpost-hybrid]="oidcc-formpost-hybrid-certification-test-plan$STATIC"
 )
 declare -A CONFIGS=(
     [config]=config.json
     [basic]=config.json
     [dynamic]=dynamic.json
+    [implicit]=config.json
+    [hybrid]=config.json
+    [formpost-basic]=config.json
+    [formpost-implicit]=config.json
+    [formpost-hybrid]=config.json
 )
 USAGE="Usage: conformance/run.sh [--keep] [plan...]
 Plans: ${PLAN_ORDER[*]}"

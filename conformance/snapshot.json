@@ -12,7 +12,13 @@
         "offline_access"
       ],
       "response_types_supported": [
-        "code"
+        "code",
+        "token",
+        "id_token",
+        "id_token token",
+        "code id_token",
+        "code token",
+        "code id_token token"
       ],
       "response_modes_supported": [
         "query",
@@ -21,6 +27,7 @@
       ],
       "grant_types_supported": [
         "authorization_code",
+        "implicit",
         "refresh_token",
         "client_credentials"
       ],
@@ -142,10 +149,16 @@
         ],
         "grant_types": [
           "authorization_code",
+          "implicit",
           "refresh_token"
         ],
         "response_types": [
-          "code"
+          "code",
+          "id_token",
+          "id_token token",
+          "code id_token",
+          "code token",
+          "code id_token token"
         ],
         "scope": "openid profile email address phone offline_access",
         "token_endpoint_auth_method": "client_secret_basic"
@@ -163,10 +176,16 @@
         ],
         "grant_types": [
           "authorization_code",
+          "implicit",
           "refresh_token"
         ],
         "response_types": [
-          "code"
+          "code",
+          "id_token",
+          "id_token token",
+          "code id_token",
+          "code token",
+          "code id_token token"
         ],
         "scope": "openid profile email address phone offline_access",
         "token_endpoint_auth_method": "client_secret_basic"
@@ -184,10 +203,16 @@
         ],
         "grant_types": [
           "authorization_code",
+          "implicit",
           "refresh_token"
         ],
         "response_types": [
-          "code"
+          "code",
+          "id_token",
+          "id_token token",
+          "code id_token",
+          "code token",
+          "code id_token token"
         ],
         "scope": "openid profile email address phone offline_access",
         "token_endpoint_auth_method": "client_secret_post"

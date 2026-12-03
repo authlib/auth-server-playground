@@ -1,0 +1,119 @@
+[
+  {
+    "test-name": "oidcc-ensure-request-without-nonce-succeeds-for-code-flow",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "CheckIfAuthorizationEndpointError",
+    "expected-result": "failure",
+    "comment": "OpenIDHybridGrant requires a nonce for every hybrid response type. Per OIDC Core §3.3.2.1, it is REQUIRED only when an ID token is returned from the authorization endpoint, so code token must accept a request without it. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-userinfo-post-body",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code id_token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "",
+    "condition": "UserInfoEndpointWithAccessTokenInBodyNotSupported",
+    "expected-result": "warning",
+    "comment": "Authlib reads the access token from the Authorization header only (RFC 6750 §2.2). Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-scope-email",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code id_token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "expected-result": "warning",
+    "comment": "The playground follows the documented example of OpenIDCode.generate_user_info in Authlib. The example filters the claims by the token scope, so the ID token gets the email claims. Per OIDC Core §5.4, they belong to the userinfo response when an access token is issued. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-alternate-happy-flow",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code id_token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "expected-result": "warning",
+    "comment": "The playground follows the documented example of OpenIDCode.generate_user_info in Authlib. The example filters the claims by the token scope, so the ID token gets the email claims. Per OIDC Core §5.4, they belong to the userinfo response when an access token is issued. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-userinfo-post-body",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "",
+    "condition": "UserInfoEndpointWithAccessTokenInBodyNotSupported",
+    "expected-result": "warning",
+    "comment": "Authlib reads the access token from the Authorization header only (RFC 6750 §2.2). Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-scope-email",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "expected-result": "warning",
+    "comment": "The playground follows the documented example of OpenIDCode.generate_user_info in Authlib. The example filters the claims by the token scope, so the ID token gets the email claims. Per OIDC Core §5.4, they belong to the userinfo response when an access token is issued. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-userinfo-post-body",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code id_token token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "",
+    "condition": "UserInfoEndpointWithAccessTokenInBodyNotSupported",
+    "expected-result": "warning",
+    "comment": "Authlib reads the access token from the Authorization header only (RFC 6750 §2.2). Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-scope-email",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code id_token token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "expected-result": "warning",
+    "comment": "The playground follows the documented example of OpenIDCode.generate_user_info in Authlib. The example filters the claims by the token scope, so the ID token gets the email claims. Per OIDC Core §5.4, they belong to the userinfo response when an access token is issued. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-scope-email",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "code id_token token",
+      "response_mode": "default"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "expected-result": "warning",
+    "comment": "The playground follows the documented example of OpenIDCode.generate_user_info in Authlib. The example filters the claims by the token scope, so the ID token gets the email claims. Per OIDC Core §5.4, they belong to the userinfo response when an access token is issued. Reported to Authlib."
+  }
+]

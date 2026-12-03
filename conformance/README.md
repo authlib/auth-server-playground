@@ -24,7 +24,7 @@ Give plan names to run only some plans:
 conformance/run.sh basic dynamic
 ```
 
-The plans are `config`, `basic` and `dynamic`.
+The plans are `config`, `basic`, `dynamic`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit` and `formpost-hybrid`.
 Without a name, the script runs all of them, in this order.
 An unknown name prints the usage and exits with 2.
 
@@ -38,6 +38,8 @@ The script does these steps:
    `config` is the Config plan.
    `basic` is the Basic plan with discovery and static clients.
    `dynamic` is the Dynamic plan with the `code` response type.
+   `implicit` and `hybrid` are the Implicit and Hybrid plans, with discovery and static clients.
+   `formpost-basic`, `formpost-implicit` and `formpost-hybrid` are the Form Post plans of the same three flows.
 6. Compare the results with the expected files of the plans that ran.
 7. Stop and remove the containers.
 
@@ -131,15 +133,26 @@ Remove the folder to free the space.
 ## Update the expected results
 
 `expected-failures/<plan>.json` lists the known failures and warnings of a plan, in the format of the suite runner.
-`<plan>` is the short name of the plan: `basic` or `dynamic`.
+`<plan>` is the short name of the plan, such as `basic` or `formpost-hybrid`.
 A plan with no entry has no file.
 `run.sh` merges the files of the plans it runs.
 The runner fails on an entry that no test of the run matches, so each entry goes in the file of the plan that runs its module.
 If several plans run the module, copy the entry into each file.
 Each entry gives the test module, its variant, the block, the condition and the expected result.
 Its `comment` says why the result happens.
-It only lists Authlib gaps, limits of the bench, and the features that the playground does not support yet, such as the implicit flow.
+It only lists Authlib gaps, limits of the bench, and the features that the playground does not support yet.
 Any other failure that comes from the playground gets a fix, not an entry.
+
+The Implicit, Hybrid and Form Post plans have these entries:
+
+- `oidcc-userinfo-post-body`: Authlib reads the access token from the Authorization header only.
+  This is a warning in every plan that issues an access token.
+- `oidcc-scope-email` and `oidcc-alternate-happy-flow`: the ID token holds the email claims when an access token is issued.
+  This is a warning in the plans with the `token` response type, and in the Hybrid plans.
+- `oidcc-ensure-request-without-nonce-succeeds-for-code-flow` with `code token`: `OpenIDHybridGrant` requires a nonce for every response type.
+  The Hybrid and `formpost-hybrid` plans fail on it.
+- `oidcc-ensure-request-without-nonce-fails` with `form_post`: Authlib sends the error in the default response mode, not in `form_post`.
+  The `formpost-implicit` and `formpost-hybrid` plans fail on it.
 
 When an Authlib release fixes a finding:
 
@@ -151,8 +164,6 @@ When an Authlib release fixes a finding:
 
 The Dynamic plan has these expected failures:
 
-- `oidcc-discovery-endpoint-verification`, two conditions: the Dynamic profile requires the `id_token` and `token id_token` response types and the implicit grant.
-  The playground does not support the implicit flow yet.
 - `oidcc-ensure-redirect-uri-in-authorization-request`, two entries: Authlib accepts an OpenID request without `redirect_uri` (Authlib #712).
   The browser never sees the expected error page.
 - `oidcc-server-rotate-keys`: the module needs a key rotation before it starts, and the runner starts it at once.

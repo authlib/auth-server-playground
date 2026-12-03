@@ -1,31 +1,5 @@
 [
   {
-    "test-name": "oidcc-discovery-endpoint-verification",
-    "variant": {
-      "server_metadata": "discovery",
-      "response_type": "code",
-      "client_registration": "dynamic_client"
-    },
-    "configuration-filename": "dynamic.json",
-    "current-block": "",
-    "condition": "OIDCCCheckDiscEndpointResponseTypesSupportedDynamic",
-    "expected-result": "failure",
-    "comment": "The Dynamic profile requires the id_token and token id_token response types. The playground does not support the implicit flow yet."
-  },
-  {
-    "test-name": "oidcc-discovery-endpoint-verification",
-    "variant": {
-      "server_metadata": "discovery",
-      "response_type": "code",
-      "client_registration": "dynamic_client"
-    },
-    "configuration-filename": "dynamic.json",
-    "current-block": "",
-    "condition": "OIDCCCheckDiscEndpointGrantTypesSupportedDynamic",
-    "expected-result": "failure",
-    "comment": "The Dynamic profile requires the implicit grant. The playground does not support the implicit flow yet."
-  },
-  {
     "test-name": "oidcc-ensure-redirect-uri-in-authorization-request",
     "variant": {
       "client_auth_type": "private_key_jwt",

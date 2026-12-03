@@ -1,0 +1,119 @@
+[
+  {
+    "test-name": "oidcc-ensure-request-without-nonce-fails",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "CheckCallbackHttpMethodIsPost",
+    "expected-result": "failure",
+    "comment": "Authlib sends the error of a request without nonce in the default response mode. MultipleResponseTypes sets the requested response mode after validate_authorization_request, which raises the error. Per OAuth 2.0 Form Post Response Mode §2, the error must use form_post. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-ensure-request-without-nonce-fails",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "CheckCallbackContentTypeIsFormUrlEncoded",
+    "expected-result": "failure",
+    "comment": "Authlib sends the error of a request without nonce in the default response mode. MultipleResponseTypes sets the requested response mode after validate_authorization_request, which raises the error. Per OAuth 2.0 Form Post Response Mode §2, the error must use form_post. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-ensure-request-without-nonce-fails",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "CheckStateInAuthorizationResponse",
+    "expected-result": "failure",
+    "comment": "Authlib sends the error of a request without nonce in the default response mode. MultipleResponseTypes sets the requested response mode after validate_authorization_request, which raises the error. Per OAuth 2.0 Form Post Response Mode §2, the error must use form_post. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-ensure-request-without-nonce-fails",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "CheckCallbackHttpMethodIsPost",
+    "expected-result": "failure",
+    "comment": "Authlib sends the error of a request without nonce in the default response mode. MultipleResponseTypes sets the requested response mode after validate_authorization_request, which raises the error. Per OAuth 2.0 Form Post Response Mode §2, the error must use form_post. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-ensure-request-without-nonce-fails",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "CheckCallbackContentTypeIsFormUrlEncoded",
+    "expected-result": "failure",
+    "comment": "Authlib sends the error of a request without nonce in the default response mode. MultipleResponseTypes sets the requested response mode after validate_authorization_request, which raises the error. Per OAuth 2.0 Form Post Response Mode §2, the error must use form_post. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-ensure-request-without-nonce-fails",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "CheckStateInAuthorizationResponse",
+    "expected-result": "failure",
+    "comment": "Authlib sends the error of a request without nonce in the default response mode. MultipleResponseTypes sets the requested response mode after validate_authorization_request, which raises the error. Per OAuth 2.0 Form Post Response Mode §2, the error must use form_post. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-scope-email",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "expected-result": "warning",
+    "comment": "The playground follows the documented example of OpenIDCode.generate_user_info in Authlib. The example filters the claims by the token scope, so the ID token gets the email claims. Per OIDC Core §5.4, they belong to the userinfo response when an access token is issued. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-alternate-happy-flow",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "Verify authorization endpoint response",
+    "condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+    "expected-result": "warning",
+    "comment": "The playground follows the documented example of OpenIDCode.generate_user_info in Authlib. The example filters the claims by the token scope, so the ID token gets the email claims. Per OIDC Core §5.4, they belong to the userinfo response when an access token is issued. Reported to Authlib."
+  },
+  {
+    "test-name": "oidcc-userinfo-post-body",
+    "variant": {
+      "client_auth_type": "client_secret_basic",
+      "response_type": "id_token token",
+      "response_mode": "form_post"
+    },
+    "configuration-filename": "config.json",
+    "current-block": "",
+    "condition": "UserInfoEndpointWithAccessTokenInBodyNotSupported",
+    "expected-result": "warning",
+    "comment": "Authlib reads the access token from the Authorization header only (RFC 6750 §2.2). Reported to Authlib."
+  }
+]
