@@ -58,6 +58,7 @@ The server then supports:
 - Pairwise subject identifiers (OIDC Core §8.1), for the clients that ask for them. The default configuration lists `public` only.
 - The `offline_access` scope, as any other scope: it is published when the **Scopes** setting holds it. The server does not apply OIDC Core §11 to it: the scope changes neither the consent nor the refresh tokens.
 - Registration of the OpenID Connect client metadata (OpenID Connect Registration).
+- OpenID Connect RP-Initiated Logout, with a confirmation page when the request has no valid ID token hint, or one for another persona.
 - The client logo and links (`logo_uri`, `client_uri`, `policy_uri`, `tos_uri`) on the persona and consent pages. Only `http` and `https` URLs show.
 
 ## Run the server
@@ -340,7 +341,7 @@ An error before the server knows the redirect URI, such as an unregistered `requ
 
 ### Conformance results
 
-The server passes the Config, Basic, Dynamic (with each response type), Implicit, Hybrid and Form Post plans of the OpenID Foundation conformance suite, with a few failures and warnings.
+The server passes the Config, Basic, Dynamic (with each response type), Implicit, Hybrid, Form Post and RP-Initiated Logout plans of the OpenID Foundation conformance suite, with a few failures and warnings.
 The files of `conformance/expected-failures/` list them, with their reasons.
 [`conformance/README.md`](conformance/README.md) explains how to run the suite against the server.
 
@@ -433,6 +434,53 @@ Here is the page for `response_type=id_token token`, with the tokens removed:
 
 The page submits the form with JavaScript, so it does not work in a browser without JavaScript.
 The redirect URI must accept a POST request.
+
+## Try RP-Initiated Logout
+
+A client sends the browser to the end session endpoint to log the persona out of the server.
+This section uses the `demo` client and the tokens of [Try OpenID Connect](#try-openid-connect).
+
+Register the post-logout redirect URI of the client:
+
+1. Open **Clients**, then `demo`.
+2. Add `http://127.0.0.1:8000/logged-out` to **Post-logout redirect URIs**.
+3. Click **Save**.
+
+Get an ID token with the authorization code flow of [Try OpenID Connect](#try-openid-connect), so that `token.json` holds it.
+Print the logout URL:
+
+```bash
+URL="http://127.0.0.1:3000/oauth/end-session?id_token_hint=$(jq -r .id_token token.json)&post_logout_redirect_uri=http://127.0.0.1:8000/logged-out&state=xyz"
+echo "$URL"
+```
+
+Open the URL in the browser that holds the persona.
+The server logs the persona out and redirects the browser to `http://127.0.0.1:8000/logged-out?state=xyz`.
+To see the redirection without a browser, print the `Location` header:
+
+```console
+$ curl -si "$URL" | grep -i ^location
+Location: http://127.0.0.1:8000/logged-out?state=xyz
+```
+
+curl has no persona in its session, so this logs nothing out.
+
+The server redirects only when the `id_token_hint` is valid and the URI is one of the registered URIs.
+With a valid hint and no URI, or an unregistered one, the server logs the persona out and shows the **You are logged out** page.
+An invalid hint gets an HTTP 400 response with `invalid_request`.
+Per RP-Initiated Logout §3, a server must not redirect without a valid `id_token_hint`, unless it has other means to trust the URI.
+This server has none.
+
+Pick a persona again with the authorization URL of [Try OpenID Connect](#try-openid-connect), then open `http://127.0.0.1:3000/oauth/end-session` with no parameters:
+
+1. The server shows the page **A request asks to log you out**, with the persona.
+2. Click **Log out** to log the persona out, or **Stay logged in** to keep the session.
+3. After **Log out**, the page **You are logged out** shows.
+
+With no persona in the session, the server shows the **You are logged out** page at once.
+The server also asks for a confirmation when the `id_token_hint` is valid but belongs to another persona than the one in the session.
+
+The **End session endpoint** switch of the **Server** page turns the endpoint off.
 
 ## Configuration
 
