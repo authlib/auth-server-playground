@@ -138,6 +138,8 @@ A plan with no entry has no file.
 `run.sh` merges the files of the plans it runs.
 The runner fails on an entry that no test of the run matches, so each entry goes in the file of the plan that runs its module.
 If several plans run the module, copy the entry into each file.
+Keep every key of the variant that the script prints, such as `response_mode`.
+An entry with fewer keys also matches the modules of other plans, and a run of these plans then reports the other entry as unused.
 Each entry gives the test module, its variant, the block, the condition and the expected result.
 Its `comment` says why the result happens.
 It only lists Authlib gaps, limits of the bench, and the features that the playground does not support yet.

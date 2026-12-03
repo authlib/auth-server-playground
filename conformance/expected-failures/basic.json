@@ -3,7 +3,8 @@
     "test-name": "oidcc-userinfo-post-body",
     "variant": {
       "client_auth_type": "client_secret_basic",
-      "response_type": "code"
+      "response_type": "code",
+      "response_mode": "default"
     },
     "configuration-filename": "config.json",
     "current-block": "",
@@ -15,7 +16,8 @@
     "test-name": "oidcc-scope-email",
     "variant": {
       "client_auth_type": "client_secret_basic",
-      "response_type": "code"
+      "response_type": "code",
+      "response_mode": "default"
     },
     "configuration-filename": "config.json",
     "current-block": "Verify authorization endpoint response",
@@ -27,7 +29,8 @@
     "test-name": "oidcc-alternate-happy-flow",
     "variant": {
       "client_auth_type": "client_secret_basic",
-      "response_type": "code"
+      "response_type": "code",
+      "response_mode": "default"
     },
     "configuration-filename": "config.json",
     "current-block": "Verify authorization endpoint response",
