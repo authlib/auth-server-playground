@@ -2,11 +2,12 @@
 
 This folder runs the [OpenID Foundation conformance suite](https://gitlab.com/openid/conformance-suite) against the playground built from this repository.
 The CI runs it on pushes and pull requests, in the `conformance` job of `.github/workflows/tests.yaml`.
-The `check` job needs it, so a failed run blocks a merge.
+The job has one run for each plan.
+The `check` job needs the job, so a failed plan blocks a merge.
 
 This page is for the maintainers of the playground.
 It explains how to run the bench, read its results, and update the suite version and the expected results.
-It assumes Docker with Compose, [uv](https://docs.astral.sh/uv/), OpenSSL 1.1.1 or later, and basic knowledge of OpenID Connect.
+It assumes Docker with Compose, [uv](https://docs.astral.sh/uv/), OpenSSL 1.1.1 or later, jq, and basic knowledge of OpenID Connect.
 It does not explain the test modules: see the [suite documentation](https://gitlab.com/openid/conformance-suite/-/wikis/home).
 
 ## Run the bench
@@ -17,22 +18,35 @@ Run the script from the root of the repository:
 conformance/run.sh
 ```
 
+Give plan names to run only some plans:
+
+```bash
+conformance/run.sh basic dynamic
+```
+
+The plans are `config`, `basic` and `dynamic`.
+Without a name, the script runs all of them, in this order.
+An unknown name prints the usage and exits with 2.
+
 The script does these steps:
 
 1. Download the suite runner, `run-test-plan.py` and its two modules, into `conformance/.cache/`.
 2. Make a TLS certificate for the suite nginx, into `conformance/tls/`.
 3. Build the playground image from the `Dockerfile`, and start the suite, its database, its nginx proxy, the playground and Caddy.
 4. Wait for the suite.
-5. Run the Config plan, the Basic plan with discovery and static clients, and the Dynamic plan with the `code` response type.
-6. Compare the results with `expected-failures.json` and `expected-skips.json`.
+5. Run the plans you chose, or all of them.
+   `config` is the Config plan.
+   `basic` is the Basic plan with discovery and static clients.
+   `dynamic` is the Dynamic plan with the `code` response type.
+6. Compare the results with the expected files of the plans that ran.
 7. Stop and remove the containers.
 
 The script refuses to start when the containers of a previous run still exist, for example after `--keep`.
 It prints the command that stops them.
 
 The script exits with 0 only when the results match the expected files.
-A failure or a warning that is not in `expected-failures.json` fails the run.
-An entry of `expected-failures.json` that no longer happens also fails the run.
+A failure or a warning that is not in the expected failures of the plan fails the run.
+An entry that no longer happens also fails the run.
 With the images in the Docker cache, a run takes one to three minutes.
 The first run also pulls about 1.5 GB of suite images and builds the playground image.
 
@@ -59,12 +73,13 @@ No private key is committed: `conformance/tls/` is ignored by git.
 ## Read the results
 
 The script prints one line for each test module, then the unexpected results.
-For each unexpected result, it prints a template entry for `expected-failures.json`.
+For each unexpected result, it prints a template entry for the expected failures of the plan.
 
 The script also exports the result of each plan to a zip file in `conformance/results/`.
 Each run removes the previous files.
 When the run fails, the script also saves the logs of the playground, Caddy and the suite to `conformance/results/compose.log`.
-In the CI, the job keeps this folder as the `conformance-results` artifact when it fails.
+In the CI, each plan runs in its own job.
+When a job fails, it keeps this folder as the `conformance-results-<plan>` artifact.
 
 To read the logs in the suite interface, keep the containers after the run:
 
@@ -115,7 +130,12 @@ Remove the folder to free the space.
 
 ## Update the expected results
 
-`expected-failures.json` lists the known failures and warnings, in the format of the suite runner.
+`expected-failures/<plan>.json` lists the known failures and warnings of a plan, in the format of the suite runner.
+`<plan>` is the short name of the plan: `basic` or `dynamic`.
+A plan with no entry has no file.
+`run.sh` merges the files of the plans it runs.
+The runner fails on an entry that no test of the run matches, so each entry goes in the file of the plan that runs its module.
+If several plans run the module, copy the entry into each file.
 Each entry gives the test module, its variant, the block, the condition and the expected result.
 Its `comment` says why the result happens.
 It only lists Authlib gaps, limits of the bench, and the features that the playground does not support yet, such as the implicit flow.
@@ -126,7 +146,7 @@ When an Authlib release fixes a finding:
 1. Update Authlib in `uv.lock`.
 2. Run `conformance/run.sh`.
    The runner reports each fixed entry as `Expected failure did not happen` or `Expected warning did not happen`.
-3. Remove these entries from `expected-failures.json`.
+3. Remove these entries from the files of `expected-failures/`.
 4. Run `conformance/run.sh` again. It exits with 0.
 
 The Dynamic plan has these expected failures:
@@ -138,9 +158,11 @@ The Dynamic plan has these expected failures:
 - `oidcc-server-rotate-keys`: the module needs a key rotation before it starts, and the runner starts it at once.
   The suite's own CI expects this failure.
 
-To add an entry, copy the template that the script prints, and replace its `comment`.
+To add an entry, copy the template that the script prints into the file of the plan, and replace its `comment`.
+To add a file, create `expected-failures/<plan>.json` with a JSON list.
 
-`expected-skips.json` lists the modules that the suite is expected to skip, in the same format.
+`expected-skips/<plan>.json` lists the modules that the suite is expected to skip, in the same format and with the same rules.
+No plan has one today.
 
 ## Test values
 

@@ -188,9 +188,16 @@ jobs:
           docker rm test-app
 
   conformance:
-    name: OpenID Foundation conformance
+    name: OpenID Foundation conformance (${{ matrix.plan }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        plan:
+          - config
+          - basic
+          - dynamic
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -200,12 +207,14 @@ jobs:
         with:
           enable-cache: true
       - name: Run the conformance suite
-        run: conformance/run.sh
+        run: conformance/run.sh "$PLAN"
+        env:
+          PLAN: ${{ matrix.plan }}
       - name: Keep the results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: conformance-results
+          name: conformance-results-${{ matrix.plan }}
           path: conformance/results/
 
   check:

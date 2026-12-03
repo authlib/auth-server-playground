@@ -341,7 +341,7 @@ An error before the server knows the redirect URI, such as an unregistered `requ
 ### Conformance results
 
 The server passes the Config, Basic and Dynamic plans of the OpenID Foundation conformance suite, with a few failures and warnings.
-`conformance/expected-failures.json` lists them, with their reasons.
+The files of `conformance/expected-failures/` list them, with their reasons.
 [`conformance/README.md`](conformance/README.md) explains how to run the suite against the server.
 
 ## Configuration
