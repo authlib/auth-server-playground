@@ -9,6 +9,7 @@ from authlib.oauth2.rfc7591 import InvalidClientMetadataError
 from authlib.oauth2.rfc7592 import ClientConfigurationEndpoint
 from authlib.oauth2.rfc9101 import ClientMetadataClaims as RequestObjectClaims
 from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
+from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from flask import request as flask_request
 from flask import url_for
 
@@ -41,7 +42,7 @@ class DefaultScopeClaims(ClientMetadataClaims):
 
 def claims_classes(oidc, base=ClientMetadataClaims):
     if oidc:
-        return [base, OIDCClientMetadataClaims, RequestObjectClaims]
+        return [base, OIDCClientMetadataClaims, RequestObjectClaims, EndSessionClaims]
 
     return [base]
 

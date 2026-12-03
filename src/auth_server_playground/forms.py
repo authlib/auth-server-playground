@@ -10,6 +10,7 @@ import zoneinfo
 from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
+from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from babel import localedata
 from flask import current_app
 from flask_babel import lazy_gettext as _
@@ -452,6 +453,26 @@ def unsigned_id_token_error(metadata):
     return False
 
 
+def post_logout_uri_error(metadata):
+    """Tell whether Authlib refuses the post-logout redirect URIs of the client.
+
+    Per RP-Initiated §3.1, a public client uses https only.
+    """
+    claims = EndSessionClaims(
+        {
+            "post_logout_redirect_uris": metadata.get("post_logout_redirect_uris"),
+            "token_endpoint_auth_method": metadata.get("token_endpoint_auth_method"),
+        },
+        {},
+    )
+    try:
+        claims.validate()
+    except JoseError:
+        return True
+
+    return False
+
+
 def check_url(form, field):
     if field.data and not is_web_url(field.data):
         raise ValidationError(_("This is not an http or https URL."))
@@ -604,6 +625,14 @@ class ClientForm(BaseForm):
         description=_("One per line. The URLs of the request objects."),
         render_kw={"param": "request_uris", "rows": 2},
     )
+    post_logout_redirect_uris = TextAreaField(
+        _("Post-logout redirect URIs"),
+        validators=[check_urls],
+        description=_(
+            "One per line. The end session endpoint redirects only to these URIs."
+        ),
+        render_kw={"param": "post_logout_redirect_uris", "rows": 2},
+    )
     save = SubmitField(_("Save"))
 
     OIDC_METADATA = (
@@ -660,6 +689,9 @@ class ClientForm(BaseForm):
             data["redirect_uris"] = "\n".join(data.get("redirect_uris", []))
             data["contacts"] = "\n".join(data.get("contacts", []))
             data["request_uris"] = "\n".join(data.get("request_uris", []))
+            data["post_logout_redirect_uris"] = "\n".join(
+                data.get("post_logout_redirect_uris", [])
+            )
             data["response_types"] = normalized_types(data.get("response_types", []))
             data["jwks"] = (
                 json.dumps(data["jwks"], indent=2) if data.get("jwks") else ""
@@ -711,6 +743,7 @@ class ClientForm(BaseForm):
             del self.request_object_signing_alg
             del self.require_signed_request_object
             del self.request_uris
+            del self.post_logout_redirect_uris
             return
 
         supported = metadata["id_token_signing_alg_values_supported"]
@@ -813,7 +846,13 @@ class ClientForm(BaseForm):
                 )
             )
 
-        if key_errors or rule_errors or type_errors or alg_error:
+        logout_error = self.oidc and post_logout_uri_error(metadata)
+        if logout_error:
+            self.post_logout_redirect_uris.errors.append(
+                _("Each line must be a valid URL. A public client needs https URLs.")
+            )
+
+        if key_errors or rule_errors or type_errors or alg_error or logout_error:
             return False
 
         if not self.oidc:
@@ -869,6 +908,10 @@ class ClientForm(BaseForm):
         metadata.pop("request_uris", None)
         if uris := lines(self.request_uris.data):
             metadata["request_uris"] = uris
+
+        metadata.pop("post_logout_redirect_uris", None)
+        if uris := lines(self.post_logout_redirect_uris.data):
+            metadata["post_logout_redirect_uris"] = uris
 
         return metadata
 

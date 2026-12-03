@@ -403,3 +403,32 @@ def test_registration_with_an_unused_grant(testapp, oidc_flows):
     assert (
         "implicit needs a response type that uses it." in res.json["error_description"]
     )
+
+
+def test_post_logout_redirect_uris_are_stored(testapp):
+    uris = ["https://client.test/logged-out"]
+    body = register(testapp, {**REGISTRATION, "post_logout_redirect_uris": uris}).json
+    assert body["post_logout_redirect_uris"] == uris
+
+
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_public_client_needs_https_post_logout_uris(testapp):
+    metadata = {
+        **REGISTRATION,
+        "redirect_uris": ["https://client.test/callback"],
+        "token_endpoint_auth_method": "none",
+        "post_logout_redirect_uris": ["http://client.test/logged-out"],
+    }
+    res = register(testapp, metadata, status=400)
+    assert res.json["error"] == "invalid_client_metadata"
+
+
+def test_post_logout_redirect_uris_without_openid(testapp, configure):
+    configure(metadata={"scopes_supported": ["profile"]})
+    metadata = {
+        "redirect_uris": [REDIRECT_URI],
+        "scope": "profile",
+        "post_logout_redirect_uris": ["https://client.test/logged-out"],
+    }
+    body = register(testapp, metadata).json
+    assert "post_logout_redirect_uris" not in body

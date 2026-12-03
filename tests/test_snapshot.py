@@ -526,6 +526,10 @@ def test_dynamic_client_survives_export_and_import(app, dynamic_client):
             "request_uris",
         ),
         (
+            {"client_metadata": {"post_logout_redirect_uris": "https://client.test/a"}},
+            "post_logout_redirect_uris",
+        ),
+        (
             {"client_metadata": {"require_signed_request_object": "yes"}},
             "require_signed_request_object",
         ),
@@ -649,7 +653,9 @@ def test_http_jwks_uri_is_refused(app):
         check_snapshot(data)
 
 
-@pytest.mark.parametrize("key", ["redirect_uris", "request_uris"])
+@pytest.mark.parametrize(
+    "key", ["redirect_uris", "request_uris", "post_logout_redirect_uris"]
+)
 def test_null_uri_lists_are_accepted(app, key):
     with app.app_context():
         data = export_snapshot()

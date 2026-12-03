@@ -3,6 +3,7 @@
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from authlib.oauth2.rfc9101 import ClientMetadataClaims as RequestObjectClaims
 from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
+from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from joserfc.errors import JoseError
 
 from .client_keys import client_key_errors
@@ -278,6 +279,7 @@ def check_client_metadata(client):
         ClientMetadataClaims(metadata, {}).validate()
         OIDCClientMetadataClaims(metadata, {}).validate()
         RequestObjectClaims(metadata, {}).validate()
+        EndSessionClaims(metadata, {}).validate()
     except JoseError as error:
         raise SnapshotError(f"Client {client['client_id']!r}: {error}") from error
 

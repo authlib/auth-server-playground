@@ -830,3 +830,81 @@ def test_stored_response_type_in_another_order(app, testapp, oidc_flows):
     with app.app_context():
         client = Client.query.filter_by(client_id="unordered-client").one()
         assert client.client_metadata["response_types"] == ["id_token token"]
+
+
+def test_post_logout_redirect_uris(app, testapp, client):
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form["post_logout_redirect_uris"] = (
+        "https://client.test/a\n\nhttps://client.test/b\n"
+    )
+    form.submit()
+    assert metadata_of(app, client["client_id"])["post_logout_redirect_uris"] == [
+        "https://client.test/a",
+        "https://client.test/b",
+    ]
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    assert form["post_logout_redirect_uris"].value == (
+        "https://client.test/a\nhttps://client.test/b"
+    )
+    form["post_logout_redirect_uris"] = ""
+    form.submit()
+    assert "post_logout_redirect_uris" not in metadata_of(app, client["client_id"])
+
+
+def test_invalid_post_logout_redirect_uri(testapp):
+    res = new_client_form(
+        testapp, post_logout_redirect_uris="ftp://client.test/a"
+    ).submit()
+    assert res.html.select_one("#post_logout_redirect_uris-error")
+
+
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_public_client_needs_https_post_logout_uris(testapp):
+    res = new_client_form(
+        testapp,
+        redirect_uris="https://client.test/callback",
+        token_endpoint_auth_method="none",
+        post_logout_redirect_uris="http://client.test/a",
+    ).submit()
+    error = res.html.select_one("#post_logout_redirect_uris-error")
+    assert error.get_text(strip=True) == (
+        "Each line must be a valid URL. A public client needs https URLs."
+    )
+
+
+def test_post_logout_redirect_uri_with_userinfo(testapp):
+    res = new_client_form(
+        testapp, post_logout_redirect_uris="https://user@client.test/a"
+    ).submit()
+    error = res.html.select_one("#post_logout_redirect_uris-error")
+    assert error.get_text(strip=True) == (
+        "Each line must be a valid URL. A public client needs https URLs."
+    )
+
+
+def test_stored_post_logout_uris_do_not_block_a_save_without_openid(
+    app, testapp, client, configure
+):
+    with app.app_context():
+        stored = Client.query.filter_by(client_id=client["client_id"]).one()
+        stored.set_client_metadata(
+            {
+                **stored.client_metadata,
+                "token_endpoint_auth_method": "none",
+                "post_logout_redirect_uris": ["http://client.test/a"],
+            }
+        )
+        db.session.commit()
+
+    configure(metadata={"scopes_supported": ["profile"]})
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form.submit().follow()
+    assert metadata_of(app, client["client_id"])["post_logout_redirect_uris"] == [
+        "http://client.test/a"
+    ]
+
+
+def test_no_post_logout_field_without_openid(testapp, configure):
+    configure(metadata={"scopes_supported": ["profile"]})
+    form = testapp.get("/en/clients/new").forms["client"]
+    assert "post_logout_redirect_uris" not in form.fields
