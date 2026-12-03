@@ -8,6 +8,8 @@ from authlib.integrations.flask_oauth2 import ResourceProtector
 from authlib.integrations.sqla_oauth2 import create_bearer_token_validator
 from authlib.integrations.sqla_oauth2 import create_query_client_func
 from authlib.integrations.sqla_oauth2 import create_revocation_endpoint
+from authlib.oauth2.form_post import FormPost
+from authlib.oauth2.multiple_response_types import MultipleResponseTypes
 from authlib.oauth2.rfc6749 import InvalidClientError
 from authlib.oauth2.rfc6749 import InvalidGrantError
 from authlib.oauth2.rfc6749 import grants
@@ -254,6 +256,17 @@ class PlaygroundPromptValues(PromptValues):
 
     def get_server_metadata(self):
         return {"prompt_values_supported": self.values}
+
+
+class PlaygroundResponseModes(MultipleResponseTypes):
+    """Accept the response modes of the configuration document."""
+
+    def __init__(self, response_modes_supported):
+        super().__init__([FormPost()])
+        self.response_modes_supported = response_modes_supported
+
+    def get_server_metadata(self):
+        return {"response_modes_supported": self.response_modes_supported}
 
 
 class PasswordGrant(grants.ResourceOwnerPasswordCredentialsGrant):
@@ -528,6 +541,12 @@ def build_server(document):
             )
 
         server.register_grant(configured(GRANTS[grant_type], **attributes), extensions)
+
+    # OAuth 2.0 Multiple Response Type Encoding Practices and Form Post
+    # Response Mode apply to every flow of the authorization endpoint.
+    server.register_extension(
+        PlaygroundResponseModes(metadata["response_modes_supported"])
+    )
 
     revocation_methods = metadata["revocation_endpoint_auth_methods_supported"]
     jwt_methods = set(auth_methods)

@@ -235,6 +235,10 @@ $ curl -s -u demo:<SECRET> -d grant_type=authorization_code -d code=<CODE> -d re
 {"token_type": "Bearer", "access_token": "BnRYDC5spCh9C4kugcA99yieB5dzFgzDtyTfuBcbk8", "expires_in": 3600, "refresh_token": "Tdh8EtppfPcv7bMcKEQP8FYqz32UrD5Eqos1kCqQQQKnDxzE", "scope": "openid profile", "id_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6ImQ4cnMzM2lqd0IxNHdrWmR6ZWUxbWttZFJNakxtVTJWekN4VlE0RDJzNGsifQ..."}
 ```
 
+The client may add `response_mode=fragment` or `response_mode=form_post` to the authorization URL.
+With `form_post`, the browser gets a page that posts the code to the redirect URI.
+The page needs JavaScript.
+
 The ID token is a JWT, shortened in this output.
 Read some of its claims:
 
