@@ -17,6 +17,7 @@ from authlib.oauth2.rfc7523 import JWTBearerClientAssertion
 from authlib.oauth2.rfc7636 import CodeChallenge
 from authlib.oidc.core import ClaimsParameter
 from authlib.oidc.core import OpenIDCode
+from authlib.oidc.core import OpenIDHybridGrant
 from authlib.oidc.core import OpenIDImplicitGrant
 from authlib.oidc.core import OpenIDJWTAuthenticationRequest
 from authlib.oidc.core import UserInfoEndpoint
@@ -90,6 +91,9 @@ class StoredCodeMixin:
         )
         db.session.add(auth_code)
         db.session.commit()
+        # In the hybrid flow, the tokens of the authorization endpoint come from
+        # this code too: code_of and claims_request_of read it.
+        request.authorization_code = auth_code
         return auth_code
 
 
@@ -153,6 +157,11 @@ class PlaygroundOpenIDImplicitGrant(IDTokenHooks, OpenIDImplicitGrant):
         Per OIDC Core §15.5.2, the client checks the nonce.
         """
         return False
+
+
+class PlaygroundOpenIDHybridGrant(StoredCodeMixin, IDTokenHooks, OpenIDHybridGrant):
+    def exists_nonce(self, nonce, request):
+        return code_nonce_exists(nonce, request)
 
 
 class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
@@ -347,6 +356,21 @@ class PlaygroundCodeChallenge(CodeChallenge):
         # server metadata.
         self.SUPPORTED_CODE_CHALLENGE_METHOD = list(methods)
         self.required_for = required_for
+
+    def __call__(self, grant):
+        if hasattr(grant, "validate_token_request"):
+            super().__call__(grant)
+            return
+
+        # Authlib hooks validate_token_request, which the hybrid grant lacks.
+        # The token endpoint checks the code verifier through the code grant.
+        grant.register_authorization_parameters(
+            {"code_challenge": str, "code_challenge_method": str}
+        )
+        grant.register_hook(
+            self.validate_code_challenge,
+            after=grant.validate_authorization_request_payload,
+        )
 
     def is_code_challenge_required(self, request):
         if self.required_for == "all":
@@ -581,7 +605,10 @@ def build_server(document):
         server.register_grant(configured(GRANTS[grant_type], **attributes), extensions)
 
     if is_oidc_enabled(document):
-        for cls, extensions in ((PlaygroundOpenIDImplicitGrant, []),):
+        for cls, extensions in (
+            (PlaygroundOpenIDImplicitGrant, []),
+            (PlaygroundOpenIDHybridGrant, [pkce] if pkce else []),
+        ):
             server.register_grant(
                 configured(
                     cls,

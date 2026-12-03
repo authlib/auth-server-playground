@@ -137,6 +137,22 @@ def implicit_client(app, oidc_flows):
 
 
 @pytest.fixture
+def hybrid_client(app, oidc_flows):
+    """Confidential client of the hybrid flow."""
+    return make_client(
+        app,
+        client_id="hybrid-client",
+        client_secret="hybrid-secret",
+        metadata={
+            "scope": "openid profile",
+            "grant_types": ["authorization_code", "implicit"],
+            "response_types": ["code id_token", "code token", "code id_token token"],
+            "token_endpoint_auth_method": "client_secret_basic",
+        },
+    )
+
+
+@pytest.fixture
 def legacy_grants(configure):
     """Enable the implicit and password grants, off by default per RFC 9700."""
     configure(
