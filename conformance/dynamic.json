@@ -41,6 +41,27 @@
           ]
         }
       ]
+    },
+    {
+      "match": "https://playground/oauth/end-session*",
+      "tasks": [
+        {
+          "task": "Confirm the logout",
+          "match": "https://playground/oauth/end-session*",
+          "optional": true,
+          "commands": [
+            ["click", "id", "confirm", "optional"]
+          ]
+        },
+        {
+          "task": "Capture the final page",
+          "match": "https://playground/oauth/end-session*",
+          "optional": true,
+          "commands": [
+            ["wait", "xpath", "//*", 10, "You are logged out|invalid_request", "update-image-placeholder"]
+          ]
+        }
+      ]
     }
   ],
   "override": {
@@ -234,6 +255,51 @@
               "match": "https://playground/interaction/persona*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "Choose a persona", "update-image-placeholder"]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "oidcc-rp-initiated-logout-no-id-token-hint": {
+      "browser": [
+        {
+          "match": "https://playground/oauth/authorize*",
+          "tasks": [
+            {
+              "task": "Select the persona",
+              "match": "https://playground/interaction/persona*",
+              "optional": true,
+              "commands": [
+                ["click", "id", "persona-0"],
+                ["click", "id", "select"]
+              ]
+            },
+            {
+              "task": "Accept",
+              "match": "https://playground/oauth/authorize*",
+              "optional": true,
+              "commands": [
+                ["click", "id", "accept"]
+              ]
+            },
+            {
+              "task": "Verify Complete",
+              "match": "https://localhost.emobix.co.uk:8443/test/a/auth-server-playground/callback*",
+              "commands": [
+                ["wait", "id", "submission_complete", 10]
+              ]
+            }
+          ]
+        },
+        {
+          "match": "https://playground/oauth/end-session*",
+          "tasks": [
+            {
+              "task": "Expect the logout confirmation page",
+              "match": "https://playground/oauth/end-session*",
+              "commands": [
+                ["wait", "xpath", "//*", 10, "asks to log you out", "update-image-placeholder"]
               ]
             }
           ]

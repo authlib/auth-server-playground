@@ -24,7 +24,7 @@ Give plan names to run only some plans:
 conformance/run.sh basic dynamic
 ```
 
-The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit` and `formpost-hybrid`.
+The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit`, `formpost-hybrid` and `rp-initiated-logout`.
 Without a name, the script runs all of them, in this order.
 An unknown name prints the usage and exits with 2.
 
@@ -42,6 +42,7 @@ The script does these steps:
    A hyphen replaces the space in their short names.
    `implicit` and `hybrid` are the Implicit and Hybrid plans, with discovery and static clients.
    `formpost-basic`, `formpost-implicit` and `formpost-hybrid` are the Form Post plans of the same three flows.
+   `rp-initiated-logout` is the RP-Initiated Logout plan, with dynamic registration and the `code` response type.
 6. Compare the results with the expected files of the plans that ran.
 7. Stop and remove the containers.
 
@@ -108,6 +109,18 @@ A person must check their screenshots for a certification:
 
 - `oidcc-redirect-uri-query-mismatch` and `oidcc-redirect-uri-query-added`: the playground shows an error page.
 - `oidcc-registration-logo-uri`, `oidcc-registration-policy-uri` and `oidcc-registration-tos-uri`: the persona page shows the client details.
+
+The RP-Initiated Logout plan has eight of them.
+A person must check their screenshots for a certification:
+
+- `oidcc-rp-initiated-logout-bad-id-token-hint` and `oidcc-rp-initiated-logout-modified-id-token-hint`: the playground answers `invalid_request` to the invalid `id_token_hint`.
+- `oidcc-rp-initiated-logout-no-id-token-hint`: the request has no `id_token_hint`, so the playground asks for a confirmation.
+  The screenshot shows the confirmation page.
+  The browser does not confirm.
+- `oidcc-rp-initiated-logout-no-params` and `oidcc-rp-initiated-logout-only-state`: the playground also asks for a confirmation.
+  The browser confirms, and the screenshot shows the logged-out page.
+- `oidcc-rp-initiated-logout-no-post-logout-redirect-uri`, `oidcc-rp-initiated-logout-bad-post-logout-redirect-uri` and `oidcc-rp-initiated-logout-query-added-to-post-logout-redirect-uri`: the `id_token_hint` is valid, but the request has no `post_logout_redirect_uri`, or one that the client did not register.
+  The playground logs out at once and shows the logged-out page, with no redirection.
 
 ## Update the suite version
 
