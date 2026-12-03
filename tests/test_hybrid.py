@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from authlib.oidc.core.grants.util import create_half_hash
 
@@ -183,3 +185,18 @@ def test_request_uri_document_changed(
     serve(outbound_urls, {**claims, "nonce": "another-nonce"})
     params = callback_params(form.submit("accept"), fragment=True)
     assert params["error"] == "invalid_request_uri"
+
+
+def test_claims_parameter_at_userinfo(logged_in, hybrid_client):
+    claims_request = {"userinfo": {"name": None}}
+    params = hybrid_params(
+        logged_in,
+        hybrid_client,
+        "code token",
+        scope="openid",
+        claims=json.dumps(claims_request),
+    )
+    userinfo = logged_in.get(
+        "/oauth/userinfo", headers=bearer(params["access_token"])
+    ).json
+    assert userinfo["name"] == "Alice Martin"

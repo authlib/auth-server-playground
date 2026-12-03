@@ -807,3 +807,26 @@ def test_response_types_choices_follow_the_server(testapp):
     res = testapp.get("/en/clients/new")
     boxes = res.html.select("input[name=response_types]")
     assert [box["value"] for box in boxes] == ["code"]
+
+
+def test_stored_response_type_in_another_order(app, testapp, oidc_flows):
+    make_client(
+        app,
+        client_id="unordered-client",
+        client_secret="s",
+        metadata={
+            "grant_types": ["implicit"],
+            "response_types": ["token id_token"],
+        },
+    )
+    res = testapp.get("/en/clients/unordered-client")
+    boxes = res.html.select("input[name=response_types]")
+    assert [box["value"] for box in boxes].count("id_token token") == 1
+    assert "token id_token" not in [box["value"] for box in boxes]
+    checked = [box["value"] for box in boxes if box.has_attr("checked")]
+    assert checked == ["id_token token"]
+
+    res.forms["client"].submit()
+    with app.app_context():
+        client = Client.query.filter_by(client_id="unordered-client").one()
+        assert client.client_metadata["response_types"] == ["id_token token"]

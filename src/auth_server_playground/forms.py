@@ -7,6 +7,7 @@ import time
 import uuid
 import zoneinfo
 
+from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
 from babel import localedata
@@ -458,6 +459,14 @@ def check_urls(form, field):
             )
 
 
+def normalized_types(response_types):
+    """Return the response types with their values sorted, without duplicates.
+
+    Per RFC 6749 §3.1.1, the order of the values does not matter.
+    """
+    return list(dict.fromkeys(map(normalize_response_type, response_types)))
+
+
 def with_stored(values, stored):
     """Return the known values, followed by the stored values that are unknown."""
     return [*values, *(value for value in stored if value not in values)]
@@ -641,6 +650,7 @@ class ClientForm(BaseForm):
             data["redirect_uris"] = "\n".join(data.get("redirect_uris", []))
             data["contacts"] = "\n".join(data.get("contacts", []))
             data["request_uris"] = "\n".join(data.get("request_uris", []))
+            data["response_types"] = normalized_types(data.get("response_types", []))
             data["jwks"] = (
                 json.dumps(data["jwks"], indent=2) if data.get("jwks") else ""
             )
@@ -661,7 +671,9 @@ class ClientForm(BaseForm):
         )
         supported_types = metadata["response_types_supported"]
         self.response_types.choices = marked_choices(
-            with_stored(supported_types, stored.get("response_types", [])),
+            with_stored(
+                supported_types, normalized_types(stored.get("response_types", []))
+            ),
             supported_types,
         )
         methods = with_stored(

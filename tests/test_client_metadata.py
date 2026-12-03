@@ -112,6 +112,15 @@ def test_grants_from_the_response_types():
     ] == ["authorization_code", "implicit"]
 
 
+def test_empty_grants_give_no_response_type():
+    assert with_default_types({"grant_types": []})["response_types"] == []
+
+
+def test_unknown_response_type_gives_no_grant():
+    """Authlib then refuses the unknown response type at registration."""
+    assert with_default_types({"response_types": ["unknown"]})["grant_types"] == []
+
+
 def test_sent_types_do_not_change():
     metadata = {"grant_types": ["implicit"], "response_types": ["code"]}
     assert with_default_types(metadata) == metadata
