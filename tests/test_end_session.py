@@ -146,6 +146,50 @@ def test_hint_with_two_audiences(app, logged_in, logout_client, persona):
     assert_logged_out(logged_in, logout_client)
 
 
+def test_hint_of_another_persona_asks_for_confirmation(
+    app, logged_in, logout_client, other_persona
+):
+    id_token(logged_in, logout_client)
+    claims = {
+        "iss": "http://localhost",
+        "aud": "logout-client",
+        "sub": other_persona["sub"],
+    }
+    params = {
+        "id_token_hint": signed_hint(app, claims),
+        "post_logout_redirect_uri": LOGOUT_URI,
+        "state": "s",
+    }
+    res = logged_in.get("/oauth/end-session", params, status=200)
+    assert res.forms["end-session"]
+    assert is_logged_in(logged_in, logout_client)
+
+    res = res.forms["end-session"].submit("confirm", status=303)
+    assert res.location == f"{LOGOUT_URI}?state=s"
+    assert_logged_out(logged_in, logout_client)
+
+
+def test_hint_with_a_pairwise_subject(app, logged_in, pairwise_server):
+    pairwise_client = make_client(
+        app,
+        client_id="pairwise-client",
+        client_secret="pairwise-secret",
+        metadata={
+            "scope": "openid",
+            "grant_types": ["authorization_code"],
+            "response_types": ["code"],
+            "token_endpoint_auth_method": "client_secret_basic",
+            "subject_type": "pairwise",
+            "post_logout_redirect_uris": [LOGOUT_URI],
+        },
+    )
+    params = {
+        "id_token_hint": id_token(logged_in, pairwise_client),
+        "post_logout_redirect_uri": LOGOUT_URI,
+    }
+    logged_in.get("/oauth/end-session", params, status=303)
+
+
 def test_hint_of_a_retired_key_is_accepted(app, logged_in, logout_client):
     hint = id_token(logged_in, logout_client)
     with app.app_context():

@@ -274,6 +274,21 @@ def jwks():
     return response
 
 
+def needs_logout_confirmation(end_session_request, persona):
+    """Tell whether the user must confirm the logout of the persona.
+
+    Per RP-Initiated §6, a valid hint for another persona makes the request
+    suspect.
+    """
+    if end_session_request.needs_confirmation:
+        return True
+
+    client = end_session_request.client
+    return end_session_request.id_token_claims.get("sub") != subject_for(
+        persona, client
+    )
+
+
 @bp.route("/oauth/end-session", methods=["GET", "POST"])
 @csrf.exempt
 def end_session():
@@ -293,7 +308,7 @@ def end_session():
         return server.handle_error_response(request, error)
 
     persona = current_persona()
-    if end_session_request.needs_confirmation and persona is not None:
+    if persona is not None and needs_logout_confirmation(end_session_request, persona):
         if request.method != "POST":
             return render_template(
                 "interaction/end_session.html",
