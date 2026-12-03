@@ -58,7 +58,19 @@ from .subjects import ClientPersona
 CACHE_KEY = "auth_server_playground.server"
 
 
-class AuthorizationCodeGrant(grants.AuthorizationCodeGrant):
+def code_nonce_exists(nonce, request):
+    """Tell whether a stored code of the client has this nonce."""
+    return (
+        AuthorizationCode.query.filter_by(
+            client_id=request.payload.client_id, nonce=nonce
+        ).first()
+        is not None
+    )
+
+
+class StoredCodeMixin:
+    """Store the authorization codes of the code and hybrid flows."""
+
     def save_authorization_code(self, code, request):
         auth_code = AuthorizationCode(
             code=code,
@@ -67,7 +79,7 @@ class AuthorizationCodeGrant(grants.AuthorizationCodeGrant):
             scope=request.scope,
             persona_id=request.user.id,
             nonce=request.payload.data.get("nonce"),
-            # Only the OpenIDCode extension sets them.
+            # Only the OpenID Connect grants and extension set them.
             auth_time=getattr(request, "auth_time", None),
             acr=getattr(request, "acr", None),
             # Only the ClaimsParameter extension sets it.
@@ -79,6 +91,37 @@ class AuthorizationCodeGrant(grants.AuthorizationCodeGrant):
         db.session.commit()
         return auth_code
 
+
+class IDTokenHooks:
+    """The ID token hooks of the code, implicit and hybrid flows.
+
+    The class or the instance sets issuer and DEFAULT_EXPIRES_IN.
+    """
+
+    issuer = None
+
+    def get_client_claims(self, client):
+        return {"iss": issuer_for(self.issuer)}
+
+    def resolve_client_private_key(self, client):
+        return private_key_set()
+
+    def get_encode_header(self, client):
+        # Authlib has no separate hook for the keys that verify id_token_hint.
+        # So resolve_client_private_key returns the retired keys too, and joserfc
+        # would sign with a random key of the algorithm. The kid picks the active key.
+        alg = self.get_client_algorithm(client)
+        header = {"alg": alg}
+        if kid := active_kid(alg):
+            header["kid"] = kid
+
+        return header
+
+    def generate_user_info(self, user, scope, claims):
+        return user_info(user.persona, scope, claims, user.client)
+
+
+class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
     def query_authorization_code(self, code, client):
         auth_code = AuthorizationCode.query.filter_by(
             code=code, client_id=client.client_id
@@ -102,7 +145,7 @@ class AuthorizationCodeGrant(grants.AuthorizationCodeGrant):
         db.session.commit()
 
 
-class PlaygroundOpenIDCode(OpenIDCode):
+class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
     def __init__(self, issuer, id_token_lifetime):
         super().__init__(require_nonce=False)
         self.issuer = issuer
@@ -110,32 +153,7 @@ class PlaygroundOpenIDCode(OpenIDCode):
         self.DEFAULT_EXPIRES_IN = id_token_lifetime
 
     def exists_nonce(self, nonce, request):
-        return (
-            AuthorizationCode.query.filter_by(
-                client_id=request.payload.client_id, nonce=nonce
-            ).first()
-            is not None
-        )
-
-    def get_client_claims(self, client):
-        return {"iss": issuer_for(self.issuer)}
-
-    def resolve_client_private_key(self, client):
-        return private_key_set()
-
-    def get_encode_header(self, client):
-        # Authlib has no separate hook for the keys that verify id_token_hint.
-        # So resolve_client_private_key returns the retired keys too, and joserfc
-        # would sign with a random key of the algorithm. The kid picks the active key.
-        alg = self.get_client_algorithm(client)
-        header = {"alg": alg}
-        if kid := active_kid(alg):
-            header["kid"] = kid
-
-        return header
-
-    def generate_user_info(self, user, scope, claims):
-        return user_info(user.persona, scope, claims, user.client)
+        return code_nonce_exists(nonce, request)
 
 
 class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
