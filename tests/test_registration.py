@@ -366,3 +366,40 @@ def test_http_jwks_uri_is_refused(testapp):
     metadata = {**REGISTRATION, "jwks_uri": "http://client.test/jwks.json"}
     res = register(testapp, metadata, status=400)
     assert res.json["error"] == "invalid_client_metadata"
+
+
+def test_registration_without_response_types(testapp):
+    body = register(
+        testapp, {**REGISTRATION, "grant_types": ["client_credentials"]}
+    ).json
+    assert body["response_types"] == []
+
+
+def test_registration_without_grant_types(testapp, oidc_flows):
+    body = register(testapp, {**REGISTRATION, "response_types": ["id_token"]}).json
+    assert body["grant_types"] == ["implicit"]
+
+
+def test_registration_with_a_response_type_without_its_grant(testapp, oidc_flows):
+    res = register(
+        testapp,
+        {**REGISTRATION, "grant_types": ["implicit"], "response_types": ["code"]},
+        status=400,
+    )
+    assert res.json["error"] == "invalid_client_metadata"
+    assert "code needs the authorization_code grant." in res.json["error_description"]
+
+
+def test_registration_with_an_unused_grant(testapp, oidc_flows):
+    res = register(
+        testapp,
+        {
+            **REGISTRATION,
+            "grant_types": ["authorization_code", "implicit"],
+            "response_types": ["code"],
+        },
+        status=400,
+    )
+    assert (
+        "implicit needs a response type that uses it." in res.json["error_description"]
+    )

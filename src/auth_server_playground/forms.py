@@ -8,6 +8,7 @@ import uuid
 import zoneinfo
 
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
+from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
 from babel import localedata
 from flask import current_app
 from flask_babel import lazy_gettext as _
@@ -42,6 +43,7 @@ from wtforms.widgets import ListWidget
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
+from .client_metadata import grant_type_errors
 from .client_metadata import sector_errors
 from .client_metadata import subject_type_of
 from .models import Client
@@ -416,6 +418,29 @@ def lines(text):
     return [line.strip() for line in (text or "").splitlines() if line.strip()]
 
 
+def unsigned_id_token_error(metadata):
+    """Tell whether Authlib refuses the ID token algorithm of the client.
+
+    Per OIDC Registration §2, none only fits a client without ID token from
+    the authorization endpoint. Authlib applies this rule at registration.
+    """
+    claims = OIDCClientMetadataClaims(
+        {
+            "id_token_signed_response_alg": metadata.get(
+                "id_token_signed_response_alg"
+            ),
+            "response_types": metadata.get("response_types", []),
+        },
+        {},
+    )
+    try:
+        claims.validate_id_token_signed_response_alg()
+    except JoseError:
+        return True
+
+    return False
+
+
 def check_url(form, field):
     if field.data and not is_web_url(field.data):
         raise ValidationError(_("This is not an http or https URL."))
@@ -599,6 +624,16 @@ class ClientForm(BaseForm):
             "redirect URIs on one host."
         ),
     }
+    #: The messages of the errors that grant_type_errors returns.
+    GRANT_TYPE_ERRORS = {
+        "response_types": _(
+            "Each response type needs its grants: code needs authorization_code, "
+            "id_token and token need implicit, the hybrid types need both."
+        ),
+        "grant_types": _(
+            "authorization_code and implicit each need a response type that uses them."
+        ),
+    }
 
     def __init__(self, document, client=None, **kwargs):
         if client is not None:
@@ -743,7 +778,20 @@ class ClientForm(BaseForm):
         for key in rule_errors:
             self[key].errors.append(self.RULE_ERRORS[key])
 
-        if key_errors or rule_errors:
+        type_errors = grant_type_errors(metadata)
+        for key in type_errors:
+            self[key].errors.append(self.GRANT_TYPE_ERRORS[key])
+
+        alg_error = self.oidc and unsigned_id_token_error(metadata)
+        if alg_error:
+            self.id_token_signed_response_alg.errors.append(
+                _(
+                    "An ID token from the authorization endpoint is signed: "
+                    "none only fits the code flow."
+                )
+            )
+
+        if key_errors or rule_errors or type_errors or alg_error:
             return False
 
         if not self.oidc:

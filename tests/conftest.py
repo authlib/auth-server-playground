@@ -15,6 +15,7 @@ from auth_server_playground.models import Persona
 from auth_server_playground.models import db
 from auth_server_playground.personas import COMPLETE_SUB
 from auth_server_playground.personas import MINIMAL_SUB
+from auth_server_playground.settings import RESPONSE_TYPES
 from auth_server_playground.store import current_document
 from auth_server_playground.store import save_document
 from tests.utils import REDIRECT_URI
@@ -101,6 +102,22 @@ def configure(app):
             save_document(document)
 
     return configure
+
+
+@pytest.fixture
+def oidc_flows(configure):
+    """Enable the implicit and hybrid flows, off by default per RFC 9700."""
+    configure(
+        metadata={
+            "grant_types_supported": [
+                "authorization_code",
+                "implicit",
+                "client_credentials",
+                "refresh_token",
+            ],
+            "response_types_supported": list(RESPONSE_TYPES),
+        }
+    )
 
 
 @pytest.fixture

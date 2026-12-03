@@ -562,7 +562,11 @@ def unsupported_values(client_metadata, document):
         "response_types": [
             response_type
             for response_type in client_metadata.get("response_types", [])
-            if response_type not in metadata["response_types_supported"]
+            if normalize_response_type(response_type)
+            not in {
+                normalize_response_type(value)
+                for value in metadata["response_types_supported"]
+            }
         ],
         "token_endpoint_auth_method": (
             []

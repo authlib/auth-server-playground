@@ -656,3 +656,15 @@ def test_null_uri_lists_are_accepted(app, key):
 
     data["clients"] = [snapshot_with(**{key: None})]
     check_snapshot(data)
+
+
+def test_client_with_a_response_type_without_its_grant(app, client):
+    with app.app_context():
+        snapshot = export_snapshot()
+        snapshot["clients"][0]["client_metadata"]["grant_types"] = [
+            "client_credentials"
+        ]
+        with pytest.raises(
+            SnapshotError, match="code needs the authorization_code grant"
+        ):
+            check_snapshot(snapshot)

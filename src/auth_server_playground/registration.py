@@ -14,18 +14,15 @@ from flask import url_for
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
+from .client_metadata import grant_type_errors
 from .client_metadata import sector_errors
+from .client_metadata import with_default_types
 from .metadata import current_metadata
 from .models import Client
 from .models import db
 from .settings import SECRET_AUTH_METHODS
 from .snapshot import UNSUPPORTED_CLIENT_METADATA
 from .store import delete_client
-
-#: The defaults of RFC 7591 §2. Authlib does not store them. It does not check
-#: them against the server metadata either: its hooks only run for the keys
-#: that the client sends.
-DEFAULT_METADATA = {"grant_types": ["authorization_code"], "response_types": ["code"]}
 
 
 class DefaultScopeClaims(ClientMetadataClaims):
@@ -59,8 +56,8 @@ def bearer_token(request):
 
 
 def checked_metadata(metadata, server_metadata, allow_private_addresses, previous=None):
-    """Add the RFC 7591 defaults, and apply the rules that Authlib does not apply."""
-    metadata = {**DEFAULT_METADATA, **metadata}
+    """Add the default types, and apply the rules that Authlib does not apply."""
+    metadata = with_default_types(metadata)
     if unsupported := [key for key in UNSUPPORTED_CLIENT_METADATA if key in metadata]:
         raise InvalidClientMetadataError(
             f"The server does not support {', '.join(unsupported)}."
@@ -73,6 +70,7 @@ def checked_metadata(metadata, server_metadata, allow_private_addresses, previou
         raise InvalidClientMetadataError("The server does not sign UserInfo responses.")
 
     if errors := {
+        **grant_type_errors(metadata),
         **client_key_errors(metadata),
         **client_metadata_errors(metadata, server_metadata),
     }:

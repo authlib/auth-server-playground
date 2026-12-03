@@ -909,3 +909,17 @@ def test_pairwise_client_is_supported_when_published():
 def test_subject_type_is_supported_without_openid():
     document = changed(metadata={"scopes_supported": ["profile"]})
     assert unsupported_values({"subject_type": "pairwise"}, document) == {}
+
+
+def test_reordered_response_type_is_supported():
+    document = changed(
+        metadata={
+            "grant_types_supported": ["authorization_code", "implicit"],
+            "response_types_supported": ["id_token token"],
+        }
+    )
+    client_metadata = {
+        "grant_types": ["implicit"],
+        "response_types": ["token id_token"],
+    }
+    assert "response_types" not in unsupported_values(client_metadata, document)

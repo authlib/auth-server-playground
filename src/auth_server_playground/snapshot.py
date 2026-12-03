@@ -7,6 +7,7 @@ from joserfc.errors import JoseError
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
+from .client_metadata import grant_type_errors
 from .keys import KEY_TYPES
 from .keys import all_keys
 from .keys import ensure_keys
@@ -282,6 +283,11 @@ def check_client_metadata(client):
 
     # After the claims: Authlib refuses the values of the wrong type.
     check_key_values(client["client_id"], metadata)
+    if errors := grant_type_errors(metadata):
+        raise SnapshotError(
+            f"Client {client['client_id']!r}: {' '.join(errors.values())}"
+        )
+
     # Without server options too: a client without subject_type is checked as
     # public, so the export of a server always imports again.
     if errors := client_metadata_errors(metadata, {}):

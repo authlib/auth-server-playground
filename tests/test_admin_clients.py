@@ -766,3 +766,44 @@ def test_changed_redirect_uris_fetch_the_sector(testapp, sector_client, outbound
         res, "#sector_identifier_uri-error"
     )
     assert outbound_urls.requested == [SECTOR_URI]
+
+
+def test_client_with_a_response_type_without_its_grant(testapp):
+    form = new_client_form(testapp, grant_types=["client_credentials"])
+    res = form.submit()
+    assert "Each response type needs its grants" in text(res, "#wrap-response_types")
+
+
+def test_client_with_an_unused_grant(testapp, oidc_flows):
+    form = new_client_form(
+        testapp, grant_types=["authorization_code", "implicit"], response_types=["code"]
+    )
+    res = form.submit()
+    assert "each need a response type" in text(res, "#wrap-grant_types")
+
+
+def test_client_rules_apply_without_openid(testapp, configure):
+    configure(metadata={"scopes_supported": ["profile"]})
+    form = new_client_form(testapp, grant_types=["client_credentials"])
+    res = form.submit()
+    assert "Each response type needs its grants" in text(res, "#wrap-response_types")
+
+
+def test_unsigned_id_token_with_the_implicit_flow(testapp, oidc_flows, configure):
+    configure(metadata={"id_token_signing_alg_values_supported": ["RS256", "none"]})
+    form = new_client_form(
+        testapp,
+        grant_types=["implicit"],
+        response_types=["id_token"],
+        id_token_signed_response_alg="none",
+    )
+    res = form.submit()
+    assert "none only fits the code flow" in text(
+        res, "#wrap-id_token_signed_response_alg"
+    )
+
+
+def test_response_types_choices_follow_the_server(testapp):
+    res = testapp.get("/en/clients/new")
+    boxes = res.html.select("input[name=response_types]")
+    assert [box["value"] for box in boxes] == ["code"]

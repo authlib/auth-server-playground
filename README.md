@@ -147,6 +147,22 @@ $ curl -s -H "Authorization: Bearer <REGISTRATION_ACCESS_TOKEN>" http://127.0.0.
 ```
 
 The server applies the defaults of RFC 7591 §2: the `authorization_code` grant and the `code` response type.
+A client that sends only one of `grant_types` and `response_types` gets the other from it:
+
+| The client sends | `grant_types` | `response_types` |
+|---|---|---|
+| neither | `["authorization_code"]` | `["code"]` |
+| `grant_types` only | as sent | `code` with `authorization_code`, `token` with `implicit`, else `[]` |
+| `response_types` only | the grants that the response types need | as sent |
+
+So `{"grant_types": ["client_credentials"]}` gets `"response_types": []`.
+The values that a client sends never change.
+
+The server refuses a client whose two lists disagree, at registration, at an update, in the client form and at the snapshot import:
+
+- Each response type needs its grants (OIDC Registration §2): `code` needs `authorization_code`, `id_token` and `token` need `implicit`, and the hybrid types need both.
+- `authorization_code` and `implicit` each need a response type that uses them (RFC 7591 §2.1).
+
 A client that registers without `scope` gets the scopes of the server, as in the response above: they are the **Scopes** setting of **Server**.
 Without scopes in the setting, the client gets none.
 An update at the configuration endpoint that sends no `scope` gives the client no scope.

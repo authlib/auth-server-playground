@@ -221,3 +221,19 @@ def test_replace_fetches_the_sector_when_the_redirect_uris_change(
     )
     assert res.json["error"] == "invalid_client_metadata"
     assert outbound_urls.requested == ["https://sector.test/uris.json"]
+
+
+def test_replace_with_inconsistent_types(testapp, registered):
+    res = testapp.put_json(
+        configuration_url(registered),
+        {
+            **REGISTRATION,
+            "client_id": registered["client_id"],
+            "grant_types": ["client_credentials"],
+            "response_types": ["code"],
+        },
+        headers=headers_of(registered),
+        status=400,
+    )
+    assert res.json["error"] == "invalid_client_metadata"
+    assert "code needs the authorization_code grant." in res.json["error_description"]
