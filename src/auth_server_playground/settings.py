@@ -309,7 +309,8 @@ def validate_document(document):
                 }
             )
 
-        if "id_token" in response_type.split() and not is_oidc_enabled(document):
+        # Authlib serves the id_token and hybrid types with its OpenID Connect grants.
+        if response_type not in ("code", "token") and not is_oidc_enabled(document):
             raise InvalidDocument(
                 {"response_types_supported": f"{response_type} needs OpenID Connect."}
             )

@@ -124,6 +124,30 @@ def test_id_token_response_type_needs_openid():
     }
 
 
+def test_hybrid_response_type_needs_openid():
+    document = changed(
+        metadata={
+            "grant_types_supported": ["authorization_code", "implicit"],
+            "response_types_supported": ["code", "code token"],
+            "scopes_supported": ["profile"],
+        }
+    )
+    assert errors_of(document) == {
+        "response_types_supported": "code token needs OpenID Connect."
+    }
+
+
+def test_oauth_response_types_without_openid():
+    document = changed(
+        metadata={
+            "grant_types_supported": ["authorization_code", "implicit"],
+            "response_types_supported": ["code", "token"],
+            "scopes_supported": ["profile"],
+        }
+    )
+    validate_document(document)
+
+
 def test_every_response_type_with_its_grants():
     document = changed(
         metadata={

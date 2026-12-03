@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-02 23:31+0100\n"
+"POT-Creation-Date: 2026-12-03 12:32+0100\n"
 "PO-Revision-Date: 2026-11-13 15:51+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -154,11 +154,11 @@ msgstr "Types de réponse"
 
 #: src/auth_server_playground/forms.py:181
 msgid ""
-"Each response type needs its grant types. The id_token types need OpenID "
-"Connect."
+"Each response type needs its grant types. The types other than code and "
+"token need OpenID Connect."
 msgstr ""
-"Chaque type de réponse demande ses grants. Les types id_token demandent "
-"OpenID Connect."
+"Chaque type de réponse demande ses grants. Les types autres que code et "
+"token demandent OpenID Connect."
 
 #: src/auth_server_playground/forms.py:187
 msgid "Response modes"
@@ -481,7 +481,7 @@ msgstr ""
 " clés."
 
 #: src/auth_server_playground/forms.py:612
-#: src/auth_server_playground/forms.py:631
+#: src/auth_server_playground/forms.py:621
 msgid "Use an https URL."
 msgstr "Utilisez une URL https."
 
@@ -489,7 +489,19 @@ msgstr "Utilisez une URL https."
 msgid "This algorithm does not fit the authentication method."
 msgstr "Cet algorithme ne convient pas à la méthode d'authentification."
 
-#: src/auth_server_playground/forms.py:622
+#: src/auth_server_playground/forms.py:620
+msgid "Each line must be an https URL."
+msgstr "Chaque ligne doit être une URL https."
+
+#: src/auth_server_playground/forms.py:623
+msgid ""
+"A pairwise client without sector identifier URI needs all its redirect "
+"URIs on one host."
+msgstr ""
+"Un client pairwise sans URI d'identifiant de secteur a besoin que toutes "
+"ses URI de redirection soient sur un même hôte."
+
+#: src/auth_server_playground/forms.py:630
 msgid ""
 "Each response type needs its grants: code needs authorization_code, "
 "id_token and token need implicit, the hybrid types need both."
@@ -498,23 +510,11 @@ msgstr ""
 "authorization_code, id_token et token demandent implicit, les types "
 "hybrides demandent les deux."
 
-#: src/auth_server_playground/forms.py:626
+#: src/auth_server_playground/forms.py:634
 msgid "authorization_code and implicit each need a response type that uses them."
 msgstr ""
-"authorization_code et implicit demandent chacun un type de réponse qui les"
-" utilise."
-
-#: src/auth_server_playground/forms.py:630
-msgid "Each line must be an https URL."
-msgstr "Chaque ligne doit être une URL https."
-
-#: src/auth_server_playground/forms.py:633
-msgid ""
-"A pairwise client without sector identifier URI needs all its redirect "
-"URIs on one host."
-msgstr ""
-"Un client pairwise sans URI d'identifiant de secteur a besoin que toutes "
-"ses URI de redirection soient sur un même hôte."
+"authorization_code et implicit demandent chacun un type de réponse qui "
+"les utilise."
 
 #: src/auth_server_playground/forms.py:675
 #: src/auth_server_playground/forms.py:723
@@ -553,10 +553,10 @@ msgstr "Utilisez un jeu de clés JSON Web de clés publiques."
 #: src/auth_server_playground/forms.py:789
 msgid ""
 "An ID token from the authorization endpoint is signed: none only fits the"
-" code flow."
+" response types without id_token."
 msgstr ""
 "Un ID token de l'endpoint d'autorisation est signé : none ne convient "
-"qu'au flow code."
+"qu'aux types de réponse sans id_token."
 
 #: src/auth_server_playground/forms.py:809
 #, python-format

@@ -798,7 +798,7 @@ def test_unsigned_id_token_with_the_implicit_flow(testapp, oidc_flows, configure
         id_token_signed_response_alg="none",
     )
     res = form.submit()
-    assert "none only fits the code flow" in text(
+    assert "none only fits the response types without id_token" in text(
         res, "#wrap-id_token_signed_response_alg"
     )
 

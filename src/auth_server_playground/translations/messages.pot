@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-02 23:37+0100\n"
+"POT-Creation-Date: 2026-12-03 12:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -151,8 +151,8 @@ msgstr ""
 
 #: src/auth_server_playground/forms.py:181
 msgid ""
-"Each response type needs its grant types. The id_token types need OpenID "
-"Connect."
+"Each response type needs its grant types. The types other than code and "
+"token need OpenID Connect."
 msgstr ""
 
 #: src/auth_server_playground/forms.py:187
@@ -537,7 +537,7 @@ msgstr ""
 #: src/auth_server_playground/forms.py:789
 msgid ""
 "An ID token from the authorization endpoint is signed: none only fits the"
-" code flow."
+" response types without id_token."
 msgstr ""
 
 #: src/auth_server_playground/forms.py:809

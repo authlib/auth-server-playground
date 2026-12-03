@@ -179,7 +179,7 @@ class ServerForm(BaseForm):
         choices=[SelectChoice(value, value) for value in RESPONSE_TYPES],
         description=_(
             "Each response type needs its grant types. "
-            "The id_token types need OpenID Connect."
+            "The types other than code and token need OpenID Connect."
         ),
         render_kw={"param": "response_types_supported"},
     )
@@ -787,7 +787,7 @@ class ClientForm(BaseForm):
             self.id_token_signed_response_alg.errors.append(
                 _(
                     "An ID token from the authorization endpoint is signed: "
-                    "none only fits the code flow."
+                    "none only fits the response types without id_token."
                 )
             )
 
