@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% from "_form.html" import render_form %}
+{% from "interaction/_client.html" import client_identity %}
+{% block title %}{% trans %}Log out?{% endtrans %}{% endblock %}
+{% block container_class %} narrow{% endblock %}
+{% block content %}
+    <article>
+        <header>
+            {% if client %}
+                {% set name = client.client_name or client.client_id %}
+                <h2>{% trans %}{{ name }} asks to log you out{% endtrans %}</h2>
+                {{ client_identity(client) }}
+            {% else %}
+                <h2>{% trans %}A request asks to log you out{% endtrans %}</h2>
+            {% endif %}
+        </header>
+        <p>{% trans %}You act as <strong>{{ persona }}</strong>.{% endtrans %}</p>
+        <footer>
+            {% call render_form(form, request.script_root + request.full_path, id="end-session") %}
+                <div role="group">
+                    {{ form.confirm() }}
+                    <a href="{{ url_for('root') }}" role="button" class="secondary">{% trans %}Stay logged in{% endtrans %}</a>
+                </div>
+            {% endcall %}
+        </footer>
+    </article>
+{% endblock %}

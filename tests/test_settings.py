@@ -24,6 +24,7 @@ URLS = {
     "registration_endpoint": "https://server.test/oauth/register",
     "userinfo_endpoint": "https://server.test/oauth/userinfo",
     "jwks_uri": "https://server.test/oauth/jwks",
+    "end_session_endpoint": "https://server.test/oauth/end-session",
 }
 
 
@@ -43,6 +44,23 @@ def test_no_userinfo_endpoint_without_openid():
     document = changed(metadata={"scopes_supported": ["profile"]})
     metadata = published_metadata(document, "https://server.test", URLS)
     assert "userinfo_endpoint" not in metadata
+
+
+def test_published_end_session_endpoint():
+    metadata = published_metadata(default_document(), "https://server.test", URLS)
+    assert metadata["end_session_endpoint"] == URLS["end_session_endpoint"]
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        changed(settings={"end_session_enabled": False}),
+        changed(metadata={"scopes_supported": ["profile"]}),
+    ],
+)
+def test_no_end_session_endpoint(document):
+    metadata = published_metadata(document, "https://server.test", URLS)
+    assert "end_session_endpoint" not in metadata
 
 
 def errors_of(document):
@@ -210,6 +228,7 @@ def test_invalid_metadata_values_are_refused(key, value):
     [
         ("pkce_required", "never"),
         ("revocation_enabled", "yes"),
+        ("end_session_enabled", "yes"),
         ("refresh_token_rotation", 1),
         ("access_token_lifetime", 0),
         ("access_token_lifetime", True),
@@ -947,3 +966,8 @@ def test_reordered_response_type_is_supported():
         "response_types": ["token id_token"],
     }
     assert "response_types" not in unsupported_values(client_metadata, document)
+
+
+def test_end_session_endpoint_is_checked_with_openid():
+    document = changed(metadata={"issuer": "http://server.test"})
+    assert "end_session_endpoint" in errors_of(document)

@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}{% trans %}Logged out{% endtrans %}{% endblock %}
+{% block container_class %} narrow{% endblock %}
+{% block content %}
+    <article id="logged-out">
+        <header><h2>{% trans %}You are logged out{% endtrans %}</h2></header>
+        <p><a href="{{ url_for('root') }}">{% trans %}Back to the playground{% endtrans %}</a></p>
+    </article>
+{% endblock %}

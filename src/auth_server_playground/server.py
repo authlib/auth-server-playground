@@ -22,6 +22,7 @@ from authlib.oidc.core import OpenIDImplicitGrant
 from authlib.oidc.core import OpenIDJWTAuthenticationRequest
 from authlib.oidc.core import UserInfoEndpoint
 from authlib.oidc.prompt_create import PromptValues
+from authlib.oidc.rpinitiated import EndSessionEndpoint
 from flask import current_app
 from flask import g
 from flask import url_for
@@ -33,9 +34,11 @@ from sqlalchemy.exc import IntegrityError
 from .client_keys import ClientKeysError
 from .client_keys import public_keys
 from .client_keys import secret_key
+from .interaction import forget_persona
 from .keys import active_key_set
 from .keys import active_kid
 from .keys import private_key_set
+from .keys import public_jwks
 from .metadata import issuer_for
 from .models import AuthorizationCode
 from .models import Client
@@ -52,6 +55,7 @@ from .registration import RegistrationEndpoint
 from .settings import HMAC_ALGORITHMS
 from .settings import JWT_AUTH_METHODS
 from .settings import USERINFO_ALGORITHMS
+from .settings import is_end_session_enabled
 from .settings import is_oidc_enabled
 from .snapshot import MAX_TIMESTAMP
 from .store import settings_row
@@ -173,6 +177,27 @@ class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
 
     def exists_nonce(self, nonce, request):
         return code_nonce_exists(nonce, request)
+
+
+class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
+    """OpenID Connect RP-Initiated Logout 1.0."""
+
+    def get_server_jwks(self):
+        # The retired keys still verify the ID tokens they signed.
+        return public_jwks()
+
+    def end_session(self, end_session_request):
+        forget_persona()
+
+    def resolve_client_from_id_token_claims(self, id_token_claims):
+        # Authlib resolves a string aud only, but its own ID tokens hold a
+        # one-element list. Per OIDC Core §2, both mean the same. Authlib main
+        # fixes it (9490bf5b): remove this override with the upgrade.
+        aud = id_token_claims.get("aud")
+        if isinstance(aud, list) and len(aud) == 1:
+            id_token_claims = {**id_token_claims, "aud": aud[0]}
+
+        return super().resolve_client_from_id_token_claims(id_token_claims)
 
 
 class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
@@ -657,6 +682,9 @@ def build_server(document):
                 resource_protector=require_oauth,
             )
         )
+        if is_end_session_enabled(document):
+            server.register_endpoint(PlaygroundEndSessionEndpoint)
+
         if metadata["claims_parameter_supported"]:
             server.register_extension(ClaimsParameter())
 

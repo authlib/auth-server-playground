@@ -305,3 +305,8 @@ fieldset li > :is([type="checkbox"], [type="radio"]) {
     flex-wrap: wrap;
     gap: 0 var(--pico-spacing);
 }
+
+/* Keep the two buttons of the end session page the same height when a label wraps. */
+#end-session [role="group"] > * {
+    height: auto;
+}

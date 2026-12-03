@@ -358,3 +358,13 @@ def test_server_form_saves_the_subject_types(app, testapp):
         document = current_document()
 
     assert document["metadata"]["subject_types_supported"] == ["public", "pairwise"]
+
+
+def test_end_session_switch(app, testapp):
+    form = testapp.get("/en/server").forms["server"]
+    assert form["end_session_enabled"].checked
+    form["end_session_enabled"] = False
+    res = testapp.post("/en/server/preview", form.submit_fields())
+    assert "end_session_endpoint" not in res
+    form.submit()
+    assert not testapp.get("/en/server").forms["server"]["end_session_enabled"].checked

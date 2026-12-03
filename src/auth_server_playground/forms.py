@@ -157,6 +157,10 @@ class SelectPersonaForm(BaseForm):
     select = SubmitField(_("Continue as this persona"))
 
 
+class EndSessionForm(FlaskForm):
+    confirm = SubmitField(_("Log out"))
+
+
 class ConsentForm(FlaskForm):
     persona_id = IntegerField(widget=HiddenInput())
     accept = SubmitField(_("Accept"))
@@ -237,6 +241,11 @@ class ServerForm(BaseForm):
         choices=[SelectChoice(method, method) for method in AUTH_METHODS],
         description=_("The client authentication methods of the revocation endpoint."),
         render_kw={"param": "revocation_endpoint_auth_methods_supported"},
+    )
+    end_session_enabled = BooleanField(
+        _("End session endpoint"),
+        description=_("RP-Initiated Logout. Needs OpenID Connect."),
+        render_kw={"role": "switch", "param": "end_session_endpoint"},
     )
     scopes_supported = StringField(
         _("Scopes"),
@@ -326,6 +335,7 @@ class ServerForm(BaseForm):
         "refresh_token_lifetime",
         "refresh_token_rotation",
         "revocation_enabled",
+        "end_session_enabled",
         "id_token_lifetime",
         "registration",
         "outbound_private_addresses",

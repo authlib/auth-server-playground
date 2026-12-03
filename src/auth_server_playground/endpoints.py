@@ -18,6 +18,7 @@ from flask_babel import gettext as _
 
 from .csrf import csrf
 from .forms import ConsentForm
+from .forms import EndSessionForm
 from .interaction import SESSION_REQUEST_URI
 from .interaction import PlaygroundSession
 from .interaction import current_persona
@@ -30,6 +31,7 @@ from .models import Persona
 from .models import db
 from .server import get_server
 from .server import require_oauth
+from .settings import is_end_session_enabled
 from .settings import is_oidc_enabled
 from .store import current_document
 from .subjects import ClientPersona
@@ -270,3 +272,37 @@ def jwks():
     # A rotation must show at once.
     response.headers["Cache-Control"] = "no-cache"
     return response
+
+
+@bp.route("/oauth/end-session", methods=["GET", "POST"])
+@csrf.exempt
+def end_session():
+    if not is_end_session_enabled(current_document()):
+        abort(404)
+
+    # Per RP-Initiated §2, the RP may send its request by POST. The
+    # confirmation page needs its parameters in the URL.
+    if request.method == "POST" and "confirm" not in request.form:
+        query = urlencode(list(request.values.items(multi=True)))
+        return redirect(f"{url_for('oauth.end_session')}?{query}", 303)
+
+    server = get_server()
+    try:
+        end_session_request = server.validate_endpoint_request("end_session")
+    except OAuth2Error as error:
+        return server.handle_error_response(request, error)
+
+    persona = current_persona()
+    if end_session_request.needs_confirmation and persona is not None:
+        if request.method != "POST":
+            return render_template(
+                "interaction/end_session.html",
+                form=EndSessionForm(),
+                client=end_session_request.client,
+                persona=persona,
+            )
+
+        csrf.protect()
+
+    response = server.create_endpoint_response("end_session", end_session_request)
+    return response or render_template("interaction/logged_out.html")

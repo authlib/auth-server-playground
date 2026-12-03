@@ -20,6 +20,7 @@ def endpoint_urls():
         "registration_endpoint": url_for("oauth.register_client", _external=True),
         "userinfo_endpoint": url_for("oauth.userinfo", _external=True),
         "jwks_uri": url_for("oauth.jwks", _external=True),
+        "end_session_endpoint": url_for("oauth.end_session", _external=True),
     }
 
 

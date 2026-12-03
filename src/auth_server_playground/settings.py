@@ -11,6 +11,7 @@ from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc8414 import AuthorizationServerMetadata
 from authlib.oidc.core import UserInfo
 from authlib.oidc.discovery import OpenIDProviderMetadata
+from authlib.oidc.rpinitiated import OpenIDProviderMetadata as EndSessionMetadata
 
 GRANT_TYPES = [
     "authorization_code",
@@ -63,6 +64,7 @@ ENDPOINTS = [
     "registration_endpoint",
     "userinfo_endpoint",
     "jwks_uri",
+    "end_session_endpoint",
 ]
 
 #: The interface languages, published as ui_locales_supported.
@@ -126,6 +128,7 @@ DEFAULT_DOCUMENT = {
     "settings": {
         "pkce_required": "all",
         "revocation_enabled": True,
+        "end_session_enabled": True,
         "access_token_lifetime": 3600,
         "refresh_token_lifetime": 14 * 24 * 3600,
         "refresh_token_rotation": True,
@@ -202,6 +205,11 @@ def is_oidc_enabled(document):
     return "openid" in document["metadata"]["scopes_supported"]
 
 
+def is_end_session_enabled(document):
+    """Tell whether the server has an RP-Initiated Logout endpoint."""
+    return is_oidc_enabled(document) and document["settings"]["end_session_enabled"]
+
+
 def claims_supported(scopes):
     """Return the claims that the scopes give (OIDC Core §5.4)."""
     claims = ["sub", "iss", "auth_time", "acr"]
@@ -238,6 +246,8 @@ def published_metadata(document, issuer, endpoint_urls):
     if oidc:
         metadata["userinfo_endpoint"] = endpoint_urls["userinfo_endpoint"]
         metadata["jwks_uri"] = endpoint_urls["jwks_uri"]
+        if is_end_session_enabled(document):
+            metadata["end_session_endpoint"] = endpoint_urls["end_session_endpoint"]
 
     methods = stored["token_endpoint_auth_methods_supported"]
     jwt_methods = set(methods) & set(JWT_AUTH_METHODS)
@@ -481,6 +491,7 @@ def _settings_errors(settings):
 
     for key in (
         "revocation_enabled",
+        "end_session_enabled",
         "refresh_token_rotation",
         "outbound_private_addresses",
     ):
@@ -520,22 +531,30 @@ def _metadata_model_errors(document):
     """
     base = document["metadata"]["issuer"] or DEFAULT_ISSUER
     urls = {key: f"{base}/{key}" for key in ENDPOINTS}
-    model = (
-        OpenIDProviderMetadata
-        if is_oidc_enabled(document)
-        else AuthorizationServerMetadata
-    )
-    metadata = model(published_metadata(document, base, urls))
-    errors = {}
+    oidc = is_oidc_enabled(document)
+    model = OpenIDProviderMetadata if oidc else AuthorizationServerMetadata
+    published = published_metadata(document, base, urls)
     # Authlib's OpenIDProviderMetadata leaves out the RFC 7009, 7636 and 7662
-    # keys, so the RFC 8414 keys are checked too.
-    for key in dict.fromkeys(
-        [*AuthorizationServerMetadata.REGISTRY_KEYS, *model.REGISTRY_KEYS]
-    ):
-        try:
-            getattr(metadata, f"validate_{key}")()
-        except ValueError as error:
-            errors[key] = str(error)
+    # keys, so the RFC 8414 keys are checked too. RP-Initiated Logout has its
+    # own metadata class.
+    checks = [
+        (
+            model(published),
+            dict.fromkeys(
+                [*AuthorizationServerMetadata.REGISTRY_KEYS, *model.REGISTRY_KEYS]
+            ),
+        )
+    ]
+    if oidc:
+        checks.append((EndSessionMetadata(published), EndSessionMetadata.REGISTRY_KEYS))
+
+    errors = {}
+    for metadata, keys in checks:
+        for key in keys:
+            try:
+                getattr(metadata, f"validate_{key}")()
+            except ValueError as error:
+                errors[key] = str(error)
 
     return errors
 
