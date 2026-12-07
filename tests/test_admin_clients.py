@@ -908,3 +908,84 @@ def test_no_post_logout_field_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
     form = testapp.get("/en/clients/new").forms["client"]
     assert "post_logout_redirect_uris" not in form.fields
+
+
+def test_backchannel_logout_uri(app, testapp, client):
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form["backchannel_logout_uri"] = "https://client.test/backchannel"
+    form.submit()
+    assert (
+        metadata_of(app, client["client_id"])["backchannel_logout_uri"]
+        == "https://client.test/backchannel"
+    )
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    assert form["backchannel_logout_uri"].value == "https://client.test/backchannel"
+    form["backchannel_logout_uri"] = ""
+    form.submit()
+    assert "backchannel_logout_uri" not in metadata_of(app, client["client_id"])
+
+
+def test_backchannel_logout_session_required(app, testapp, client):
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form["backchannel_logout_session_required"] = True
+    form.submit()
+    metadata = metadata_of(app, client["client_id"])
+    assert metadata["backchannel_logout_session_required"] is True
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    assert form["backchannel_logout_session_required"].checked
+    form["backchannel_logout_session_required"] = False
+    form.submit()
+    metadata = metadata_of(app, client["client_id"])
+    assert "backchannel_logout_session_required" not in metadata
+
+
+@pytest.mark.parametrize(
+    "uri", ["https://client.test/backchannel#a", "ftp://client.test/backchannel"]
+)
+def test_invalid_backchannel_logout_uri(testapp, uri):
+    res = new_client_form(testapp, backchannel_logout_uri=uri).submit()
+    assert res.html.select_one("#backchannel_logout_uri-error")
+
+
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_public_client_needs_https_backchannel_logout_uri(testapp):
+    res = new_client_form(
+        testapp,
+        redirect_uris="https://client.test/callback",
+        token_endpoint_auth_method="none",
+        backchannel_logout_uri="http://client.test/backchannel",
+    ).submit()
+    error = res.html.select_one("#backchannel_logout_uri-error")
+    assert error.get_text(strip=True) == (
+        "Must be a valid URL without a fragment. A public client needs an https URL."
+    )
+
+
+def test_stored_backchannel_logout_uri_does_not_block_a_save_without_openid(
+    app, testapp, client, configure
+):
+    with app.app_context():
+        stored = Client.query.filter_by(client_id=client["client_id"]).one()
+        stored.set_client_metadata(
+            {
+                **stored.client_metadata,
+                "token_endpoint_auth_method": "none",
+                "backchannel_logout_uri": "http://client.test/backchannel",
+            }
+        )
+        db.session.commit()
+
+    configure(metadata={"scopes_supported": ["profile"]})
+    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form.submit().follow()
+    assert (
+        metadata_of(app, client["client_id"])["backchannel_logout_uri"]
+        == "http://client.test/backchannel"
+    )
+
+
+def test_no_backchannel_logout_field_without_openid(testapp, configure):
+    configure(metadata={"scopes_supported": ["profile"]})
+    form = testapp.get("/en/clients/new").forms["client"]
+    assert "backchannel_logout_uri" not in form.fields
+    assert "backchannel_logout_session_required" not in form.fields

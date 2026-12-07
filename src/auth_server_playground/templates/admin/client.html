@@ -45,6 +45,8 @@
                 {{ form.require_signed_request_object() }}
                 {{ form.request_uris() }}
                 {{ form.post_logout_redirect_uris() }}
+                {{ form.backchannel_logout_uri() }}
+                {{ form.backchannel_logout_session_required() }}
             {% endif %}
             {{ form.contacts() }}
             <div class="grid">

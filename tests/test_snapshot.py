@@ -530,6 +530,10 @@ def test_dynamic_client_survives_export_and_import(app, dynamic_client):
             "post_logout_redirect_uris",
         ),
         (
+            {"client_metadata": {"backchannel_logout_uri": "https://client.test/b#a"}},
+            "backchannel_logout_uri",
+        ),
+        (
             {"client_metadata": {"require_signed_request_object": "yes"}},
             "require_signed_request_object",
         ),

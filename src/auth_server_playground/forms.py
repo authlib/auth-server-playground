@@ -9,6 +9,7 @@ import zoneinfo
 
 from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
+from authlib.oidc.backchannel import ClientMetadataClaims as BackchannelClaims
 from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
 from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from babel import localedata
@@ -479,6 +480,27 @@ def post_logout_uri_error(metadata):
     return False
 
 
+def backchannel_uri_error(metadata):
+    """Tell whether Authlib refuses the back-channel logout URI of the client.
+
+    Per Back-Channel §2.2, the URI has no fragment, and a public client uses
+    https only.
+    """
+    claims = BackchannelClaims(
+        {
+            "backchannel_logout_uri": metadata.get("backchannel_logout_uri"),
+            "token_endpoint_auth_method": metadata.get("token_endpoint_auth_method"),
+        },
+        {},
+    )
+    try:
+        claims.validate()
+    except JoseError:
+        return True
+
+    return False
+
+
 def check_url(form, field):
     if field.data and not is_web_url(field.data):
         raise ValidationError(_("This is not an http or https URL."))
@@ -639,6 +661,16 @@ class ClientForm(BaseForm):
         ),
         render_kw={"param": "post_logout_redirect_uris", "rows": 2},
     )
+    backchannel_logout_uri = StringField(
+        _("Back-channel logout URI"),
+        validators=[check_url],
+        description=_("The server posts a logout token there when a session ends."),
+        render_kw={"param": "backchannel_logout_uri"},
+    )
+    backchannel_logout_session_required = BooleanField(
+        _("Requires a session ID"),
+        render_kw={"role": "switch", "param": "backchannel_logout_session_required"},
+    )
     save = SubmitField(_("Save"))
 
     OIDC_METADATA = (
@@ -750,6 +782,8 @@ class ClientForm(BaseForm):
             del self.require_signed_request_object
             del self.request_uris
             del self.post_logout_redirect_uris
+            del self.backchannel_logout_uri
+            del self.backchannel_logout_session_required
             return
 
         supported = metadata["id_token_signing_alg_values_supported"]
@@ -858,7 +892,23 @@ class ClientForm(BaseForm):
                 _("Each line must be a valid URL. A public client needs https URLs.")
             )
 
-        if key_errors or rule_errors or type_errors or alg_error or logout_error:
+        backchannel_error = self.oidc and backchannel_uri_error(metadata)
+        if backchannel_error:
+            self.backchannel_logout_uri.errors.append(
+                _(
+                    "Must be a valid URL without a fragment. "
+                    "A public client needs an https URL."
+                )
+            )
+
+        if (
+            key_errors
+            or rule_errors
+            or type_errors
+            or alg_error
+            or logout_error
+            or backchannel_error
+        ):
             return False
 
         if not self.oidc:
@@ -918,6 +968,14 @@ class ClientForm(BaseForm):
         metadata.pop("post_logout_redirect_uris", None)
         if uris := lines(self.post_logout_redirect_uris.data):
             metadata["post_logout_redirect_uris"] = uris
+
+        metadata.pop("backchannel_logout_uri", None)
+        if self.backchannel_logout_uri.data:
+            metadata["backchannel_logout_uri"] = self.backchannel_logout_uri.data
+
+        metadata.pop("backchannel_logout_session_required", None)
+        if self.backchannel_logout_session_required.data:
+            metadata["backchannel_logout_session_required"] = True
 
         return metadata
 

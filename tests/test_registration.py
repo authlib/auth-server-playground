@@ -432,3 +432,61 @@ def test_post_logout_redirect_uris_without_openid(testapp, configure):
     }
     body = register(testapp, metadata).json
     assert "post_logout_redirect_uris" not in body
+
+
+def test_backchannel_logout_metadata_is_stored(testapp):
+    metadata = {
+        **REGISTRATION,
+        "backchannel_logout_uri": "https://client.test/backchannel",
+        "backchannel_logout_session_required": True,
+    }
+    body = register(testapp, metadata).json
+    assert body["backchannel_logout_uri"] == "https://client.test/backchannel"
+    assert body["backchannel_logout_session_required"] is True
+
+    read = testapp.get(
+        body["registration_client_uri"],
+        headers={"Authorization": f"Bearer {body['registration_access_token']}"},
+    ).json
+    assert read["backchannel_logout_uri"] == "https://client.test/backchannel"
+    assert read["backchannel_logout_session_required"] is True
+
+
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_public_client_needs_https_backchannel_logout_uri(testapp):
+    metadata = {
+        **REGISTRATION,
+        "redirect_uris": ["https://client.test/callback"],
+        "token_endpoint_auth_method": "none",
+        "backchannel_logout_uri": "http://client.test/backchannel",
+    }
+    res = register(testapp, metadata, status=400)
+    assert res.json["error"] == "invalid_client_metadata"
+
+
+def test_backchannel_logout_uri_with_a_fragment(testapp):
+    metadata = {
+        **REGISTRATION,
+        "backchannel_logout_uri": "https://client.test/backchannel#a",
+    }
+    res = register(testapp, metadata, status=400)
+    assert res.json["error"] == "invalid_client_metadata"
+
+
+def test_backchannel_logout_session_required_must_be_a_boolean(testapp):
+    metadata = {**REGISTRATION, "backchannel_logout_session_required": "yes"}
+    res = register(testapp, metadata, status=400)
+    assert res.json["error"] == "invalid_client_metadata"
+
+
+def test_backchannel_logout_metadata_without_openid(testapp, configure):
+    configure(metadata={"scopes_supported": ["profile"]})
+    metadata = {
+        "redirect_uris": [REDIRECT_URI],
+        "scope": "profile",
+        "backchannel_logout_uri": "https://client.test/backchannel",
+        "backchannel_logout_session_required": True,
+    }
+    body = register(testapp, metadata).json
+    assert "backchannel_logout_uri" not in body
+    assert "backchannel_logout_session_required" not in body
