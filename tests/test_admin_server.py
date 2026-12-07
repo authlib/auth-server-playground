@@ -368,3 +368,14 @@ def test_end_session_switch(app, testapp):
     assert "end_session_endpoint" not in res
     form.submit()
     assert not testapp.get("/en/server").forms["server"]["end_session_enabled"].checked
+
+
+def test_backchannel_logout_switch(app, testapp):
+    form = testapp.get("/en/server").forms["server"]
+    assert form["backchannel_logout_enabled"].checked
+    form["backchannel_logout_enabled"] = False
+    res = testapp.post("/en/server/preview", form.submit_fields())
+    assert "backchannel_logout_supported" not in res
+    form.submit()
+    form = testapp.get("/en/server").forms["server"]
+    assert not form["backchannel_logout_enabled"].checked

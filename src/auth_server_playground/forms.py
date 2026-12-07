@@ -248,6 +248,11 @@ class ServerForm(BaseForm):
         description=_("RP-Initiated Logout. Needs OpenID Connect."),
         render_kw={"role": "switch", "param": "end_session_endpoint"},
     )
+    backchannel_logout_enabled = BooleanField(
+        _("Back-channel logout"),
+        description=_("Notify the clients when a session ends. Needs OpenID Connect."),
+        render_kw={"role": "switch", "param": "backchannel_logout_supported"},
+    )
     scopes_supported = StringField(
         _("Scopes"),
         description=_("Separated by spaces. Leave empty to accept any scope."),
@@ -337,6 +342,7 @@ class ServerForm(BaseForm):
         "refresh_token_rotation",
         "revocation_enabled",
         "end_session_enabled",
+        "backchannel_logout_enabled",
         "id_token_lifetime",
         "registration",
         "outbound_private_addresses",

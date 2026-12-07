@@ -20,6 +20,7 @@ from .csrf import csrf
 from .forms import ConsentForm
 from .forms import EndSessionForm
 from .interaction import SESSION_REQUEST_URI
+from .interaction import SESSION_SID
 from .interaction import PlaygroundSession
 from .interaction import current_persona
 from .interaction import extra_claims
@@ -277,16 +278,18 @@ def jwks():
 def needs_logout_confirmation(end_session_request, persona):
     """Tell whether the user must confirm the logout of the persona.
 
-    Per RP-Initiated §6, a valid hint for another persona makes the request
-    suspect.
+    Per RP-Initiated §2 and §6, a valid hint for another persona or another
+    session makes the request suspect.
     """
     if end_session_request.needs_confirmation:
         return True
 
-    client = end_session_request.client
-    return end_session_request.id_token_claims.get("sub") != subject_for(
-        persona, client
-    )
+    claims = end_session_request.id_token_claims
+    sid = claims.get("sid")
+    if sid is not None and sid != session.get(SESSION_SID):
+        return True
+
+    return claims.get("sub") != subject_for(persona, end_session_request.client)
 
 
 @bp.route("/oauth/end-session", methods=["GET", "POST"])

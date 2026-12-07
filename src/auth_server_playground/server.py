@@ -21,10 +21,12 @@ from authlib.oidc.core import OpenIDHybridGrant
 from authlib.oidc.core import OpenIDImplicitGrant
 from authlib.oidc.core import OpenIDJWTAuthenticationRequest
 from authlib.oidc.core import UserInfoEndpoint
+from authlib.oidc.core.grants.util import is_openid_scope
 from authlib.oidc.prompt_create import PromptValues
 from authlib.oidc.rpinitiated import EndSessionEndpoint
 from flask import current_app
 from flask import g
+from flask import session
 from flask import url_for
 from joserfc import jwt
 from joserfc.errors import JoseError
@@ -34,7 +36,9 @@ from sqlalchemy.exc import IntegrityError
 from .client_keys import ClientKeysError
 from .client_keys import public_keys
 from .client_keys import secret_key
+from .interaction import SESSION_SID
 from .interaction import forget_persona
+from .interaction import remember_logout_client
 from .keys import active_key_set
 from .keys import active_kid
 from .keys import private_key_set
@@ -55,6 +59,7 @@ from .registration import RegistrationEndpoint
 from .settings import HMAC_ALGORITHMS
 from .settings import JWT_AUTH_METHODS
 from .settings import USERINFO_ALGORITHMS
+from .settings import is_backchannel_logout_enabled
 from .settings import is_end_session_enabled
 from .settings import is_oidc_enabled
 from .snapshot import MAX_TIMESTAMP
@@ -92,7 +97,13 @@ class StoredCodeMixin:
             claims_request=getattr(request, "claims_request", None),
             code_challenge=request.payload.data.get("code_challenge"),
             code_challenge_method=request.payload.data.get("code_challenge_method"),
+            # Authlib has no hook for the sid of the ID tokens (Back-Channel
+            # §2.1). The token endpoint reads it from the code.
+            sid=session.get(SESSION_SID),
         )
+        if is_openid_scope(request.scope):
+            remember_logout_client(request.client)
+
         db.session.add(auth_code)
         db.session.commit()
         # In the hybrid flow, the tokens of the authorization endpoint come from
@@ -130,6 +141,25 @@ class IDTokenHooks:
         return user_info(user.persona, scope, claims, user.client)
 
 
+class BrowserSessionClaims:
+    """Add the browser session to the ID tokens of the authorization endpoint.
+
+    Authlib has no hook for the sid of the ID tokens. get_client_claims runs
+    when the grant builds an ID token, in the browser request. It also adds
+    the client to the clients to notify: the implicit flow stores no code.
+    """
+
+    sid_supported = False
+
+    def get_client_claims(self, client):
+        claims = super().get_client_claims(client)
+        remember_logout_client(client)
+        if self.sid_supported and (sid := session.get(SESSION_SID)):
+            claims["sid"] = sid
+
+        return claims
+
+
 class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
     def query_authorization_code(self, code, client):
         auth_code = AuthorizationCode.query.filter_by(
@@ -154,7 +184,9 @@ class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
         db.session.commit()
 
 
-class PlaygroundOpenIDImplicitGrant(IDTokenHooks, OpenIDImplicitGrant):
+class PlaygroundOpenIDImplicitGrant(
+    BrowserSessionClaims, IDTokenHooks, OpenIDImplicitGrant
+):
     def exists_nonce(self, nonce, request):
         """Accept every nonce. The server stores nothing in the implicit flow.
 
@@ -163,17 +195,28 @@ class PlaygroundOpenIDImplicitGrant(IDTokenHooks, OpenIDImplicitGrant):
         return False
 
 
-class PlaygroundOpenIDHybridGrant(StoredCodeMixin, IDTokenHooks, OpenIDHybridGrant):
+class PlaygroundOpenIDHybridGrant(
+    BrowserSessionClaims, StoredCodeMixin, IDTokenHooks, OpenIDHybridGrant
+):
     def exists_nonce(self, nonce, request):
         return code_nonce_exists(nonce, request)
 
 
 class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
-    def __init__(self, issuer, id_token_lifetime):
+    def __init__(self, issuer, id_token_lifetime, sid_supported):
         super().__init__(require_nonce=False)
         self.issuer = issuer
         # Authlib computes iat and exp from one clock reading.
         self.DEFAULT_EXPIRES_IN = id_token_lifetime
+        self.sid_supported = sid_supported
+
+    def get_authorization_code_claims(self, authorization_code):
+        # Authlib has no hook for the sid of the ID tokens.
+        claims = super().get_authorization_code_claims(authorization_code)
+        if self.sid_supported and authorization_code.sid:
+            claims["sid"] = authorization_code.sid
+
+        return claims
 
     def exists_nonce(self, nonce, request):
         return code_nonce_exists(nonce, request)
@@ -578,6 +621,7 @@ def build_server(document):
     grant_types = metadata["grant_types_supported"]
     auth_methods = metadata["token_endpoint_auth_methods_supported"]
     pkce_methods = metadata["code_challenge_methods_supported"]
+    sid_supported = is_backchannel_logout_enabled(document)
 
     server = AuthorizationServer(
         query_client=create_query_client_func(db.session, Client),
@@ -624,7 +668,9 @@ def build_server(document):
 
         if grant_type == "authorization_code" and is_oidc_enabled(document):
             extensions.append(
-                PlaygroundOpenIDCode(metadata["issuer"], settings["id_token_lifetime"])
+                PlaygroundOpenIDCode(
+                    metadata["issuer"], settings["id_token_lifetime"], sid_supported
+                )
             )
 
         server.register_grant(configured(GRANTS[grant_type], **attributes), extensions)
@@ -640,6 +686,7 @@ def build_server(document):
                     RESPONSE_TYPES=cls.RESPONSE_TYPES & listed,
                     issuer=metadata["issuer"],
                     DEFAULT_EXPIRES_IN=settings["id_token_lifetime"],
+                    sid_supported=sid_supported,
                 ),
                 extensions,
             )

@@ -135,7 +135,7 @@ def test_header_has_no_kid_without_an_active_key(app, client):
         SigningKey.query.filter_by(alg="RS256", active=True).update({"active": False})
         db.session.commit()
         stored = Client.query.filter_by(client_id=client["client_id"]).one()
-        header = PlaygroundOpenIDCode("", 3600).get_encode_header(stored)
+        header = PlaygroundOpenIDCode("", 3600, True).get_encode_header(stored)
 
     assert header == {"alg": "RS256"}
 

@@ -1,3 +1,4 @@
+import secrets
 import time
 from urllib.parse import parse_qs
 from urllib.parse import urlsplit
@@ -28,6 +29,8 @@ bp = Blueprint("interaction", __name__)
 
 SESSION_PERSONA = "persona_id"
 SESSION_AUTH_TIME = "auth_time"
+SESSION_SID = "sid"
+SESSION_LOGOUT_CLIENTS = "logout_clients"
 SESSION_REQUEST_URI = "request_uri"
 
 
@@ -124,6 +127,22 @@ def current_persona():
 def forget_persona():
     session.pop(SESSION_PERSONA, None)
     session.pop(SESSION_AUTH_TIME, None)
+    session.pop(SESSION_SID, None)
+    session.pop(SESSION_LOGOUT_CLIENTS, None)
+
+
+def remember_logout_client(client):
+    """Add the client to the clients to notify when the session ends.
+
+    Only a client with a backchannel_logout_uri goes in the list. So the list
+    stays small in the session cookie.
+    """
+    if not client.client_metadata.get("backchannel_logout_uri"):
+        return
+
+    clients = session.get(SESSION_LOGOUT_CLIENTS, [])
+    if client.client_id not in clients:
+        session[SESSION_LOGOUT_CLIENTS] = [*clients, client.client_id]
 
 
 def is_local_path(url):
@@ -206,7 +225,13 @@ def select_persona():
 
 
 def act_as(persona_id):
-    session[SESSION_PERSONA] = persona_id
+    """Start a session for the persona, or authenticate it again."""
+    if session.get(SESSION_PERSONA) != persona_id or SESSION_SID not in session:
+        forget_persona()
+        session[SESSION_PERSONA] = persona_id
+        session[SESSION_SID] = secrets.token_urlsafe(16)
+        session[SESSION_LOGOUT_CLIENTS] = []
+
     session[SESSION_AUTH_TIME] = int(time.time())
 
 

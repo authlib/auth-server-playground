@@ -94,6 +94,7 @@
       "pkce_required": "public",
       "revocation_enabled": true,
       "end_session_enabled": true,
+      "backchannel_logout_enabled": true,
       "access_token_lifetime": 3600,
       "refresh_token_lifetime": 1209600,
       "refresh_token_rotation": true,

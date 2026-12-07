@@ -12,6 +12,12 @@ CODE_VERIFIER = generate_token(48)
 REDIRECT_URI = "http://client.test/callback"
 
 
+def session_of(app, testapp):
+    """Return the Flask session of the test application."""
+    serializer = app.session_interface.get_signing_serializer(app)
+    return serializer.loads(testapp.cookies[app.config["SESSION_COOKIE_NAME"]])
+
+
 def basic_auth(client):
     credentials = f"{client['client_id']}:{client['client_secret']}"
     encoded = base64.b64encode(credentials.encode()).decode()

@@ -9,6 +9,7 @@ import secrets
 
 from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc8414 import AuthorizationServerMetadata
+from authlib.oidc.backchannel import OpenIDProviderMetadata as BackchannelMetadata
 from authlib.oidc.core import UserInfo
 from authlib.oidc.discovery import OpenIDProviderMetadata
 from authlib.oidc.rpinitiated import OpenIDProviderMetadata as EndSessionMetadata
@@ -129,6 +130,7 @@ DEFAULT_DOCUMENT = {
         "pkce_required": "all",
         "revocation_enabled": True,
         "end_session_enabled": True,
+        "backchannel_logout_enabled": True,
         "access_token_lifetime": 3600,
         "refresh_token_lifetime": 14 * 24 * 3600,
         "refresh_token_rotation": True,
@@ -210,6 +212,13 @@ def is_end_session_enabled(document):
     return is_oidc_enabled(document) and document["settings"]["end_session_enabled"]
 
 
+def is_backchannel_logout_enabled(document):
+    """Tell whether the server notifies the clients when a session ends."""
+    return (
+        is_oidc_enabled(document) and document["settings"]["backchannel_logout_enabled"]
+    )
+
+
 def claims_supported(scopes):
     """Return the claims that the scopes give (OIDC Core §5.4)."""
     claims = ["sub", "iss", "auth_time", "acr"]
@@ -248,6 +257,10 @@ def published_metadata(document, issuer, endpoint_urls):
         metadata["jwks_uri"] = endpoint_urls["jwks_uri"]
         if is_end_session_enabled(document):
             metadata["end_session_endpoint"] = endpoint_urls["end_session_endpoint"]
+
+        if is_backchannel_logout_enabled(document):
+            metadata["backchannel_logout_supported"] = True
+            metadata["backchannel_logout_session_supported"] = True
 
     methods = stored["token_endpoint_auth_methods_supported"]
     jwt_methods = set(methods) & set(JWT_AUTH_METHODS)
@@ -492,6 +505,7 @@ def _settings_errors(settings):
     for key in (
         "revocation_enabled",
         "end_session_enabled",
+        "backchannel_logout_enabled",
         "refresh_token_rotation",
         "outbound_private_addresses",
     ):
@@ -535,8 +549,8 @@ def _metadata_model_errors(document):
     model = OpenIDProviderMetadata if oidc else AuthorizationServerMetadata
     published = published_metadata(document, base, urls)
     # Authlib's OpenIDProviderMetadata leaves out the RFC 7009, 7636 and 7662
-    # keys, so the RFC 8414 keys are checked too. RP-Initiated Logout has its
-    # own metadata class.
+    # keys, so the RFC 8414 keys are checked too. RP-Initiated Logout and
+    # Back-Channel Logout have their own metadata classes.
     checks = [
         (
             model(published),
@@ -547,6 +561,9 @@ def _metadata_model_errors(document):
     ]
     if oidc:
         checks.append((EndSessionMetadata(published), EndSessionMetadata.REGISTRY_KEYS))
+        checks.append(
+            (BackchannelMetadata(published), BackchannelMetadata.REGISTRY_KEYS)
+        )
 
     errors = {}
     for metadata, keys in checks:

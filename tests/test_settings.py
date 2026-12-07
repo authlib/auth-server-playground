@@ -63,6 +63,36 @@ def test_no_end_session_endpoint(document):
     assert "end_session_endpoint" not in metadata
 
 
+def test_published_backchannel_logout():
+    metadata = published_metadata(default_document(), "https://server.test", URLS)
+    assert metadata["backchannel_logout_supported"] is True
+    assert metadata["backchannel_logout_session_supported"] is True
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        changed(settings={"backchannel_logout_enabled": False}),
+        changed(metadata={"scopes_supported": ["profile"]}),
+    ],
+)
+def test_no_backchannel_logout(document):
+    metadata = published_metadata(document, "https://server.test", URLS)
+    assert "backchannel_logout_supported" not in metadata
+    assert "backchannel_logout_session_supported" not in metadata
+
+
+def test_backchannel_logout_does_not_need_the_end_session_endpoint():
+    document = changed(settings={"end_session_enabled": False})
+    metadata = published_metadata(document, "https://server.test", URLS)
+    assert metadata["backchannel_logout_supported"] is True
+
+
+def test_backchannel_logout_setting_is_a_boolean():
+    document = changed(settings={"backchannel_logout_enabled": "yes"})
+    assert errors_of(document)["backchannel_logout_enabled"] == "true or false."
+
+
 def errors_of(document):
     with pytest.raises(InvalidDocument) as excinfo:
         validate_document(document)
@@ -229,6 +259,7 @@ def test_invalid_metadata_values_are_refused(key, value):
         ("pkce_required", "never"),
         ("revocation_enabled", "yes"),
         ("end_session_enabled", "yes"),
+        ("backchannel_logout_enabled", "yes"),
         ("refresh_token_rotation", 1),
         ("access_token_lifetime", 0),
         ("access_token_lifetime", True),

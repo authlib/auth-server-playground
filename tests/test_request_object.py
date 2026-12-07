@@ -16,6 +16,7 @@ from tests.utils import callback_params
 from tests.utils import consent
 from tests.utils import decode_id_token
 from tests.utils import exchange_code
+from tests.utils import session_of
 
 # joserfc warns on each use of alg none.
 pytestmark = pytest.mark.filterwarnings("ignore::joserfc.errors.SecurityWarning")
@@ -133,11 +134,6 @@ def test_request_uri_document_changed(logged_in, request_uri_client, outbound_ur
     params = callback_params(form.submit("accept"))
     assert params["error"] == "invalid_request_uri"
     assert params["state"] == "from-the-object"
-
-
-def session_of(app, testapp):
-    serializer = app.session_interface.get_signing_serializer(app)
-    return serializer.loads(testapp.cookies[app.config["SESSION_COOKIE_NAME"]])
 
 
 def test_request_uri_denied(app, logged_in, request_uri_client, outbound_urls):

@@ -140,6 +140,9 @@ class AuthorizationCode(db.Model, OAuth2AuthorizationCodeMixin):
     persona_id = db.Column(db.Integer, db.ForeignKey("persona.id"), nullable=False)
     persona = db.relationship("Persona", back_populates="codes")
     claims_request = db.Column(db.JSON)
+    # Authlib's AuthorizationCodeMixin has no sid, and Authlib has no hook for
+    # the sid of the ID tokens. Per Back-Channel §2.1, the ID tokens hold it.
+    sid = db.Column(db.String(64))
 
     def get_claims_request(self):
         return self.claims_request

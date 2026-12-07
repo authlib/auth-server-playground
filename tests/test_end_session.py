@@ -12,6 +12,7 @@ from tests.utils import callback_params
 from tests.utils import consent
 from tests.utils import exchange_code
 from tests.utils import oidc_url
+from tests.utils import select_persona
 
 LOGOUT_URI = "http://client.test/logged-out"
 
@@ -166,6 +167,38 @@ def test_hint_of_another_persona_asks_for_confirmation(
 
     res = res.forms["end-session"].submit("confirm", status=303)
     assert res.location == f"{LOGOUT_URI}?state=s"
+    assert_logged_out(logged_in, logout_client)
+
+
+def test_hint_of_another_session_asks_for_confirmation(
+    app, logged_in, logout_client, persona
+):
+    hint = id_token(logged_in, logout_client)
+    with app.app_context():
+        old_sid = jwt.decode(hint, keys.private_key_set()).claims["sid"]
+
+    assert old_sid
+    logged_in.get("/interaction/forget")
+    select_persona(logged_in, persona)
+    params = {
+        "id_token_hint": hint,
+        "post_logout_redirect_uri": LOGOUT_URI,
+        "state": "s",
+    }
+    res = logged_in.get("/oauth/end-session", params, status=200)
+    assert res.forms["end-session"]
+    assert is_logged_in(logged_in, logout_client)
+
+    res = res.forms["end-session"].submit("confirm", status=303)
+    assert res.location == f"{LOGOUT_URI}?state=s"
+    assert_logged_out(logged_in, logout_client)
+
+
+def test_hint_of_the_current_session_logs_out(app, logged_in, logout_client, persona):
+    hint = id_token(logged_in, logout_client)
+    select_persona(logged_in, persona)
+    params = {"id_token_hint": hint, "post_logout_redirect_uri": LOGOUT_URI}
+    logged_in.get("/oauth/end-session", params, status=303)
     assert_logged_out(logged_in, logout_client)
 
 
