@@ -8,7 +8,8 @@ from auth_server_playground import env_flag
 
 def run():
     """Run the Auth Server Playground."""
-    load_dotenv()
+    # Without a path, python-dotenv searches from this file, not from the current directory.
+    load_dotenv(".env")
     app = create_app()
     host = os.environ.get("FLASK_RUN_HOST", "127.0.0.1")
     port = int(os.environ.get("FLASK_RUN_PORT", "3000"))
