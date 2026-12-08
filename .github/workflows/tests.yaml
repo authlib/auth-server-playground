@@ -125,7 +125,7 @@ jobs:
             -I '^"POT-Creation-Date:' -I '^"Generated-By:' -I '^#[:,]' \
             -- src/auth_server_playground/translations/messages.pot || {
             echo "The translation catalog is not up to date."
-            echo "See the Translations section in README.md to update it."
+            echo "See docs/development.md to update it."
             exit 1
           }
 
