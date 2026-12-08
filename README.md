@@ -2,7 +2,7 @@
 
 An OAuth 2.0 and OpenID Connect authorization server built with [Authlib](https://authlib.org/), configured from a web interface.
 Run it to test and debug an OAuth 2.0 or OpenID Connect client, or to try the server features of Authlib.
-For a client to test an authorization server, see [Auth Playground](https://github.com/authlib/auth-playground).
+For a client to test an authorization server, see [Auth Client Playground](https://github.com/authlib/auth-client-playground).
 
 This page explains how to run, try and configure the server.
 It assumes basic knowledge of OAuth 2.0 and OpenID Connect.
