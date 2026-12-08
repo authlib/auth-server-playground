@@ -641,8 +641,9 @@ It also posts the logout tokens to the `backchannel_logout_uri` of a client.
 The fetch accepts `https` only, or `http` when `AUTHLIB_INSECURE_TRANSPORT` is set.
 The server checks the URL again at each fetch: a URL stored with the variable fails once it is removed.
 The fetch follows no redirect, waits 5 seconds for each operation and 10 seconds in total, and reads 64 KiB at most.
-The post of a logout token also follows no redirect and waits 5 seconds for each operation.
+The post of a logout token also follows no redirect, and waits 5 seconds for each operation and 10 seconds in total.
 It reads only the HTTP status of the answer.
+The 10 seconds do not include the DNS resolution of the host name.
 The **Fetch client URLs at private addresses** setting of **Server** controls the addresses.
 It is off by default: the server refuses URLs that resolve to private, loopback or link-local addresses.
 Switch it on to let a client on `localhost` work.

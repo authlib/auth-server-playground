@@ -14,7 +14,7 @@ from authlib.common.security import is_secure_transport
 
 #: Seconds for each network operation.
 TIMEOUT = 5.0
-#: Seconds for the whole response.
+#: Seconds for the whole request, from the connection to the last byte.
 DEADLINE = 10.0
 MAX_SIZE = 64 * 1024
 HEADERS = {
@@ -28,7 +28,86 @@ class OutboundError(Exception):
     """A request to a client URL failed. The message gives the reason."""
 
 
-class PublicAddressBackend(httpcore2.SyncBackend):
+def time_left(deadline, timeout, error):
+    """Return the timeout of an operation, cut to the time left before the deadline."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise error(f"request not finished in {DEADLINE:g} seconds")
+
+    return left if timeout is None else min(timeout, left)
+
+
+def before_deadline(deadline, error, timeout, operation, *args):
+    """Run a network operation that must end before the deadline."""
+    try:
+        return operation(*args, time_left(deadline, timeout, error))
+    except error:
+        # The cut timeout of the last operation gives a plain "timed out".
+        if time.monotonic() < deadline:
+            raise
+
+        raise error(f"request not finished in {DEADLINE:g} seconds") from None
+
+
+class DeadlineStream(httpcore2.NetworkStream):
+    """A network stream whose operations stop at a deadline."""
+
+    def __init__(self, stream, deadline):
+        self.stream = stream
+        self.deadline = deadline
+
+    def read(self, max_bytes, timeout=None):
+        return before_deadline(
+            self.deadline, httpcore2.ReadTimeout, timeout, self.stream.read, max_bytes
+        )
+
+    def write(self, buffer, timeout=None):
+        before_deadline(
+            self.deadline, httpcore2.WriteTimeout, timeout, self.stream.write, buffer
+        )
+
+    def close(self):
+        self.stream.close()
+
+    def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+        stream = before_deadline(
+            self.deadline,
+            httpcore2.ConnectTimeout,
+            timeout,
+            self.stream.start_tls,
+            ssl_context,
+            server_hostname,
+        )
+        return DeadlineStream(stream, self.deadline)
+
+    def get_extra_info(self, info):
+        return self.stream.get_extra_info(info)
+
+
+class DeadlineBackend(httpcore2.SyncBackend):
+    """Stop the connections of one request at a deadline.
+
+    httpx2 only has a timeout for each operation. A server that answers one
+    byte at a time would keep the request open without end.
+    """
+
+    def __init__(self):
+        self.deadline = time.monotonic() + DEADLINE
+
+    def connect_tcp(
+        self, host, port, timeout=None, local_address=None, socket_options=None
+    ):
+        connect = super().connect_tcp
+        stream = before_deadline(
+            self.deadline,
+            httpcore2.ConnectTimeout,
+            timeout,
+            lambda timeout: connect(host, port, timeout, local_address, socket_options),
+        )
+        return DeadlineStream(stream, self.deadline)
+
+
+class PublicAddressBackend(DeadlineBackend):
     """Connect only to global addresses.
 
     The backend connects to the address it checked, not to the host name.
@@ -64,23 +143,24 @@ class PublicAddressBackend(httpcore2.SyncBackend):
         raise error
 
 
-class PublicAddressTransport(httpx2.HTTPTransport):
-    """An HTTP transport whose connections go through PublicAddressBackend."""
+class BackendTransport(httpx2.HTTPTransport):
+    """An HTTP transport whose connections go through the network backend."""
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, backend):
+        ssl_context = httpx2.create_ssl_context()
+        super().__init__(verify=ssl_context)
         # httpx2 has no option for the network backend of its pool.
         self._pool = httpcore2.ConnectionPool(
-            ssl_context=httpx2.create_ssl_context(),
-            network_backend=PublicAddressBackend(),
+            ssl_context=ssl_context, network_backend=backend
         )
 
 
 def make_transport(allow_private_addresses):
+    """Return the transport of one request, with its own deadline."""
     if allow_private_addresses:
-        return httpx2.HTTPTransport()
+        return BackendTransport(DeadlineBackend())
 
-    return PublicAddressTransport()
+    return BackendTransport(PublicAddressBackend())
 
 
 def client(allow_private_addresses):
@@ -116,7 +196,6 @@ def fetch(url, *, allow_private_addresses=True):
     if not is_fetchable_url(url):
         raise OutboundError("only https URLs are fetched")
 
-    deadline = time.monotonic() + DEADLINE
     body = bytearray()
     try:
         with (
@@ -133,9 +212,6 @@ def fetch(url, *, allow_private_addresses=True):
                 body.extend(chunk)
                 if len(body) > MAX_SIZE:
                     raise OutboundError("response larger than 64 KiB")
-
-                if time.monotonic() > deadline:
-                    raise OutboundError("no full response in 10 seconds")
     except (httpx2.HTTPError, httpx2.InvalidURL, UnicodeError) as error:
         raise OutboundError(str(error) or type(error).__name__) from error
 

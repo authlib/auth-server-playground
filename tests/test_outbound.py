@@ -1,14 +1,19 @@
-import itertools
+import contextlib
 import socket
+import threading
+import time
 
 import httpcore2
 import httpx2
 import pytest
 
 from auth_server_playground import outbound
+from auth_server_playground.outbound import DeadlineBackend
+from auth_server_playground.outbound import DeadlineStream
 from auth_server_playground.outbound import OutboundError
 from auth_server_playground.outbound import PublicAddressBackend
 from auth_server_playground.outbound import fetch
+from auth_server_playground.outbound import time_left
 
 URL = "https://client.test/jwks.json"
 
@@ -75,16 +80,6 @@ def test_fetch_accepts_64_kib(outbound_urls):
 def test_fetch_refuses_larger_bodies(outbound_urls):
     outbound_urls.responses[URL] = httpx2.Response(200, content=b"a" * 65537)
     with pytest.raises(OutboundError, match="64 KiB"):
-        fetch(URL)
-
-
-def test_fetch_stops_at_the_deadline(outbound_urls, monkeypatch):
-    outbound_urls.responses[URL] = httpx2.Response(
-        200, content=iter([b"a", b"b", b"c"])
-    )
-    clock = itertools.chain([0.0, 5.0], itertools.repeat(10.5))
-    monkeypatch.setattr(outbound.time, "monotonic", lambda: next(clock))
-    with pytest.raises(OutboundError, match="10 seconds"):
         fetch(URL)
 
 
@@ -163,7 +158,7 @@ def resolve_to(monkeypatch, *values):
 def test_backend_connects_to_the_checked_address(monkeypatch, connections):
     resolve_to(monkeypatch, "93.184.215.14")
     stream = PublicAddressBackend().connect_tcp("client.test", 443)
-    assert stream == "stream"
+    assert stream.stream == "stream"
     assert connections == ["93.184.215.14"]
 
 
@@ -180,7 +175,7 @@ def test_backend_tries_the_next_address(monkeypatch):
     monkeypatch.setattr(httpcore2.SyncBackend, "connect_tcp", connect_tcp)
     resolve_to(monkeypatch, "93.184.215.14", "93.184.215.15")
     stream = PublicAddressBackend().connect_tcp("client.test", 443)
-    assert stream == "stream"
+    assert stream.stream == "stream"
     assert hosts == ["93.184.215.14", "93.184.215.15"]
 
 
@@ -262,3 +257,157 @@ def test_post_form_refuses_a_host_label_over_63_characters(allow_private_address
         outbound.post_form(
             LONG_LABEL_URL, {}, allow_private_addresses=allow_private_addresses
         )
+
+
+def test_time_left_cuts_the_timeout(monkeypatch):
+    monkeypatch.setattr(outbound.time, "monotonic", lambda: 7.0)
+    assert time_left(10.0, 5.0, httpcore2.ReadTimeout) == 3.0
+    assert time_left(10.0, None, httpcore2.ReadTimeout) == 3.0
+    assert time_left(20.0, 5.0, httpcore2.ReadTimeout) == 5.0
+
+
+def test_time_left_stops_at_the_deadline(monkeypatch):
+    monkeypatch.setattr(outbound.time, "monotonic", lambda: 10.0)
+    with pytest.raises(httpcore2.ReadTimeout, match="10 seconds"):
+        time_left(10.0, 5.0, httpcore2.ReadTimeout)
+
+
+class RecordingStream(httpcore2.NetworkStream):
+    """Record the timeouts that a stream gets."""
+
+    def __init__(self):
+        self.calls = []
+
+    def read(self, max_bytes, timeout=None):
+        self.calls.append(("read", timeout))
+        return b"data"
+
+    def write(self, buffer, timeout=None):
+        self.calls.append(("write", timeout))
+
+    def close(self):
+        self.calls.append(("close", None))
+
+    def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+        self.calls.append(("start_tls", timeout))
+        return "tls stream"
+
+    def get_extra_info(self, info):
+        return f"info {info}"
+
+
+def test_deadline_stream_cuts_each_timeout(monkeypatch):
+    monkeypatch.setattr(outbound.time, "monotonic", lambda: 8.0)
+    inner = RecordingStream()
+    stream = DeadlineStream(inner, 10.0)
+    assert stream.read(10, 5.0) == b"data"
+    stream.write(b"x", 5.0)
+    tls = stream.start_tls(None, "client.test", 5.0)
+    stream.close()
+    assert inner.calls == [
+        ("read", 2.0),
+        ("write", 2.0),
+        ("start_tls", 2.0),
+        ("close", None),
+    ]
+    assert isinstance(tls, DeadlineStream)
+    assert tls.stream == "tls stream"
+    assert tls.deadline == 10.0
+    assert stream.get_extra_info("socket") == "info socket"
+
+
+@pytest.mark.parametrize(
+    ("operation", "error"),
+    [
+        (lambda stream: stream.read(10), httpcore2.ReadTimeout),
+        (lambda stream: stream.write(b"x"), httpcore2.WriteTimeout),
+        (lambda stream: stream.start_tls(None), httpcore2.ConnectTimeout),
+    ],
+)
+def test_deadline_stream_stops_at_the_deadline(monkeypatch, operation, error):
+    monkeypatch.setattr(outbound.time, "monotonic", lambda: 10.0)
+    inner = RecordingStream()
+    with pytest.raises(error):
+        operation(DeadlineStream(inner, 10.0))
+
+    assert inner.calls == []
+
+
+class TimeoutStream(RecordingStream):
+    def read(self, max_bytes, timeout=None):
+        raise httpcore2.ReadTimeout("timed out")
+
+
+@pytest.mark.parametrize(
+    ("now", "message"),
+    [(9.0, "timed out"), (10.0, "request not finished in 10 seconds")],
+)
+def test_timeout_at_the_deadline_gives_the_deadline_message(monkeypatch, now, message):
+    times = iter([8.0, now])
+    monkeypatch.setattr(outbound.time, "monotonic", lambda: next(times))
+    with pytest.raises(httpcore2.ReadTimeout) as info:
+        DeadlineStream(TimeoutStream(), 10.0).read(10)
+
+    assert str(info.value) == message
+
+
+def test_deadline_backend_wraps_its_streams(monkeypatch, connections):
+    times = iter([0.0, 4.0])
+    monkeypatch.setattr(outbound.time, "monotonic", lambda: next(times))
+    stream = DeadlineBackend().connect_tcp("client.test", 443, timeout=5.0)
+    assert isinstance(stream, DeadlineStream)
+    assert stream.stream == "stream"
+    assert stream.deadline == 10.0
+
+
+def test_deadline_backend_stops_before_connecting(monkeypatch, connections):
+    times = iter([0.0, 10.0, 10.0])
+    monkeypatch.setattr(outbound.time, "monotonic", lambda: next(times))
+    with pytest.raises(httpcore2.ConnectTimeout):
+        DeadlineBackend().connect_tcp("client.test", 443)
+
+    assert connections == []
+
+
+@pytest.fixture
+def slow_server():
+    """Answer one byte every 50 ms, and return the URL of the server."""
+    listener = socket.create_server(("127.0.0.1", 0))
+    # accept() must not block the teardown when no request comes.
+    listener.settimeout(5)
+    stop = threading.Event()
+
+    def serve():
+        connection, _ = listener.accept()
+        # Without the deadline, the request would end after 3 seconds.
+        end = time.monotonic() + 3
+        with connection, contextlib.suppress(OSError):
+            connection.recv(65536)
+            # The client closes the socket at the deadline.
+            while not stop.wait(0.05) and time.monotonic() < end:
+                connection.sendall(b"H")
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{listener.getsockname()[1]}/"
+    stop.set()
+    listener.close()
+    thread.join(5)
+
+
+@pytest.mark.parametrize(
+    "request_url",
+    [
+        lambda url: fetch(url, allow_private_addresses=True),
+        lambda url: outbound.post_form(url, {}, allow_private_addresses=True),
+    ],
+    ids=["fetch", "post_form"],
+)
+def test_slow_answer_stops_at_the_deadline(monkeypatch, slow_server, request_url):
+    monkeypatch.setenv("AUTHLIB_INSECURE_TRANSPORT", "1")
+    monkeypatch.setattr(outbound, "DEADLINE", 0.5)
+    start = time.monotonic()
+    with pytest.raises(OutboundError, match="0.5 seconds"):
+        request_url(slow_server)
+
+    assert time.monotonic() - start < 2

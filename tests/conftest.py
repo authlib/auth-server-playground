@@ -288,7 +288,8 @@ def public_client(app):
 def outbound_urls(monkeypatch):
     """Answer the outbound requests from a dict of URL to response.
 
-    The bodies of the POST requests go in posted, with their URL.
+    Build each response with content=bytes. The bodies of the POST requests
+    go in posted, with their URL.
     """
     urls = SimpleNamespace(responses={}, requested=[], posted=[])
 
@@ -301,9 +302,6 @@ def outbound_urls(monkeypatch):
         stored = urls.responses.get(url)
         if stored is None:
             return httpx2.Response(404)
-
-        if not stored.is_stream_consumed:
-            return stored
 
         # MockTransport returns responses as they are, and a Response built
         # with content is already read: iter_raw would fail.
