@@ -1,4 +1,7 @@
-"""Requests from the server to the URLs that clients give, such as jwks_uri."""
+"""Requests from the server to the URLs that clients give.
+
+For example, jwks_uri or backchannel_logout_uri.
+"""
 
 import ipaddress
 import socket
@@ -80,6 +83,14 @@ def make_transport(allow_private_addresses):
     return PublicAddressTransport()
 
 
+def client(allow_private_addresses):
+    return httpx2.Client(
+        transport=make_transport(allow_private_addresses),
+        timeout=TIMEOUT,
+        headers=HEADERS,
+    )
+
+
 def is_web_url(url):
     try:
         parts = urlsplit(url)
@@ -109,12 +120,8 @@ def fetch(url, *, allow_private_addresses=True):
     body = bytearray()
     try:
         with (
-            httpx2.Client(
-                transport=make_transport(allow_private_addresses),
-                timeout=TIMEOUT,
-                headers=HEADERS,
-            ) as client,
-            client.stream("GET", url) as response,
+            client(allow_private_addresses) as http,
+            http.stream("GET", url) as response,
         ):
             if response.is_redirect:
                 raise OutboundError(f"redirect refused (HTTP {response.status_code})")
@@ -133,3 +140,24 @@ def fetch(url, *, allow_private_addresses=True):
         raise OutboundError(str(error) or type(error).__name__) from error
 
     return bytes(body)
+
+
+def post_form(url, data, *, allow_private_addresses):
+    """Post a form to the URL, and return the HTTP status of the answer.
+
+    The answer body is not read.
+    """
+    if not is_fetchable_url(url):
+        raise OutboundError("only https URLs are used")
+
+    try:
+        with (
+            client(allow_private_addresses) as http,
+            http.stream("POST", url, data=data) as response,
+        ):
+            if response.is_redirect:
+                raise OutboundError(f"redirect refused (HTTP {response.status_code})")
+
+            return response.status_code
+    except (httpx2.HTTPError, httpx2.InvalidURL) as error:
+        raise OutboundError(str(error) or type(error).__name__) from error

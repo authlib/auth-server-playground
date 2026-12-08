@@ -323,4 +323,6 @@ def end_session():
         csrf.protect()
 
     response = server.create_endpoint_response("end_session", end_session_request)
-    return response or render_template("interaction/logged_out.html")
+    return response or render_template(
+        "interaction/logged_out.html", results=g.get("logout_results", [])
+    )

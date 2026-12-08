@@ -1,6 +1,7 @@
 import itertools
 import time
 from types import SimpleNamespace
+from urllib.parse import parse_qsl
 
 import httpx2
 import pytest
@@ -285,12 +286,18 @@ def public_client(app):
 
 @pytest.fixture
 def outbound_urls(monkeypatch):
-    """Answer the outbound requests from a dict of URL to response."""
-    urls = SimpleNamespace(responses={}, requested=[])
+    """Answer the outbound requests from a dict of URL to response.
+
+    The bodies of the POST requests go in posted, with their URL.
+    """
+    urls = SimpleNamespace(responses={}, requested=[], posted=[])
 
     def handle(request):
         url = str(request.url)
         urls.requested.append(url)
+        if request.method == "POST":
+            urls.posted.append((url, dict(parse_qsl(request.content.decode()))))
+
         stored = urls.responses.get(url)
         if stored is None:
             return httpx2.Response(404)

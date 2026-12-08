@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-07 20:26+0100\n"
+"POT-Creation-Date: 2026-12-07 21:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -101,6 +101,11 @@ msgstr ""
 
 #: src/auth_server_playground/admin.py:438
 msgid "The snapshot is imported."
+msgstr ""
+
+#: src/auth_server_playground/backchannel.py:80
+#, python-format
+msgid "no active signing key for %(alg)s"
 msgstr ""
 
 #: src/auth_server_playground/csrf.py:27
@@ -758,6 +763,16 @@ msgstr ""
 msgid "Replace everything"
 msgstr ""
 
+#: src/auth_server_playground/interaction.py:162
+#, python-format
+msgid "Back-channel logout sent to %(client)s: HTTP %(status)s."
+msgstr ""
+
+#: src/auth_server_playground/interaction.py:172
+#, python-format
+msgid "Back-channel logout to %(client)s failed: %(reason)s."
+msgstr ""
+
 #: src/auth_server_playground/templates/_copy.html:10
 msgid "Copy"
 msgstr ""
@@ -1272,7 +1287,21 @@ msgstr ""
 msgid "You are logged out"
 msgstr ""
 
-#: src/auth_server_playground/templates/interaction/logged_out.html:7
+#: src/auth_server_playground/templates/interaction/logged_out.html:8
+msgid "The server notified these clients:"
+msgstr ""
+
+#: src/auth_server_playground/templates/interaction/logged_out.html:13
+#, python-format
+msgid "%(client)s: HTTP %(status)s."
+msgstr ""
+
+#: src/auth_server_playground/templates/interaction/logged_out.html:15
+#, python-format
+msgid "%(client)s: failed, %(reason)s."
+msgstr ""
+
+#: src/auth_server_playground/templates/interaction/logged_out.html:21
 msgid "Back to the playground"
 msgstr ""
 

@@ -37,7 +37,7 @@ from .client_keys import ClientKeysError
 from .client_keys import public_keys
 from .client_keys import secret_key
 from .interaction import SESSION_SID
-from .interaction import forget_persona
+from .interaction import end_browser_session
 from .interaction import remember_logout_client
 from .keys import active_key_set
 from .keys import active_kid
@@ -230,7 +230,7 @@ class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
         return public_jwks()
 
     def end_session(self, end_session_request):
-        forget_persona()
+        g.logout_results = end_browser_session()
 
     def resolve_client_from_id_token_claims(self, id_token_claims):
         # Authlib resolves a string aud only, but its own ID tokens hold a

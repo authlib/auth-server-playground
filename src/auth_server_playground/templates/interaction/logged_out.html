@@ -4,6 +4,20 @@
 {% block content %}
     <article id="logged-out">
         <header><h2>{% trans %}You are logged out{% endtrans %}</h2></header>
+        {% if results %}
+            <p>{% trans %}The server notified these clients:{% endtrans %}</p>
+            <ul id="logout-results">
+                {% for result in results %}
+                    <li data-type="{{ 'success' if result.ok else 'error' }}">
+                        {% if result.ok %}
+                            {% trans client=result.client_name, status=result.status %}{{ client }}: HTTP {{ status }}.{% endtrans %}
+                        {% else %}
+                            {% trans client=result.client_name, reason=result.error or "HTTP %s" % result.status %}{{ client }}: failed, {{ reason }}.{% endtrans %}
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
         <p><a href="{{ url_for('root') }}">{% trans %}Back to the playground{% endtrans %}</a></p>
     </article>
 {% endblock %}

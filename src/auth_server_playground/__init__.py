@@ -1,4 +1,5 @@
 import importlib.metadata
+import logging
 import os
 
 from flask import Flask
@@ -41,6 +42,11 @@ def is_proxy_fix_enabled():
 def create_app(config=None):
     """Create the Flask application, configured from the environment."""
     app = Flask(__name__)
+    # Neither Flask nor granian gives this logger a level. It would inherit
+    # WARNING from the root logger, and hide the back-channel logout results.
+    if app.logger.level == logging.NOTSET:
+        app.logger.setLevel(logging.INFO)
+
     # Serve the metadata in the order of RFC 8414 examples: issuer and endpoints first.
     app.json.sort_keys = False
 

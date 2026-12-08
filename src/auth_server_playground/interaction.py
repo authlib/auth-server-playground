@@ -8,14 +8,17 @@ from authlib.oauth2.rfc6749.util import scope_to_list
 from authlib.oidc.core import AuthorizationSessionMixin
 from authlib.oidc.core import get_requested_acr_values
 from flask import Blueprint
+from flask import flash
 from flask import redirect
 from flask import render_template
 from flask import request
 from flask import session
 from flask import url_for
 from flask_babel import get_locale
+from flask_babel import gettext as _
 from wtforms.fields import SelectChoice
 
+from . import backchannel
 from . import personas
 from .forms import ActionForm
 from .forms import SelectPersonaForm
@@ -24,6 +27,8 @@ from .models import Consent
 from .models import Persona
 from .models import db
 from .settings import claims_supported
+from .settings import is_backchannel_logout_enabled
+from .store import current_document
 
 bp = Blueprint("interaction", __name__)
 
@@ -131,6 +136,47 @@ def forget_persona():
     session.pop(SESSION_LOGOUT_CLIENTS, None)
 
 
+def end_browser_session():
+    """End the session of the browser, and notify its clients.
+
+    Return the logout results. A deleted persona notifies nobody.
+    """
+    persona = current_persona()
+    sid = session.get(SESSION_SID)
+    client_ids = session.get(SESSION_LOGOUT_CLIENTS, [])
+    forget_persona()
+    if persona is None or sid is None:
+        return []
+
+    if not is_backchannel_logout_enabled(current_document()):
+        return []
+
+    return backchannel.notify(persona, sid, client_ids)
+
+
+def flash_logout_results(results):
+    for result in results:
+        if result.ok:
+            flash(
+                _(
+                    "Back-channel logout sent to %(client)s: HTTP %(status)s.",
+                    client=result.client_name,
+                    status=result.status,
+                ),
+                "success",
+            )
+            continue
+
+        flash(
+            _(
+                "Back-channel logout to %(client)s failed: %(reason)s.",
+                client=result.client_name,
+                reason=result.error or f"HTTP {result.status}",
+            ),
+            "error",
+        )
+
+
 def remember_logout_client(client):
     """Add the client to the clients to notify when the session ends.
 
@@ -227,7 +273,7 @@ def select_persona():
 def act_as(persona_id):
     """Start a session for the persona, or authenticate it again."""
     if session.get(SESSION_PERSONA) != persona_id or SESSION_SID not in session:
-        forget_persona()
+        flash_logout_results(end_browser_session())
         session[SESSION_PERSONA] = persona_id
         session[SESSION_SID] = secrets.token_urlsafe(16)
         session[SESSION_LOGOUT_CLIENTS] = []
@@ -244,5 +290,5 @@ def random_persona():
 
 @bp.route("/interaction/forget")
 def forget():
-    forget_persona()
+    flash_logout_results(end_browser_session())
     return redirect(url_for("admin.index"))

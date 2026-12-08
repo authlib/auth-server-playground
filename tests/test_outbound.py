@@ -99,6 +99,42 @@ def test_fetch_wraps_transport_errors(monkeypatch):
         fetch(URL)
 
 
+def test_post_form_returns_the_status(outbound_urls):
+    outbound_urls.responses[URL] = httpx2.Response(204)
+    assert outbound.post_form(URL, {"a": "b"}, allow_private_addresses=True) == 204
+    assert outbound_urls.posted == [(URL, {"a": "b"})]
+
+
+def test_post_form_returns_error_statuses(outbound_urls):
+    outbound_urls.responses[URL] = httpx2.Response(400)
+    assert outbound.post_form(URL, {}, allow_private_addresses=True) == 400
+
+
+def test_post_form_refuses_redirects(outbound_urls):
+    outbound_urls.responses[URL] = httpx2.Response(302, headers={"Location": "/x"})
+    with pytest.raises(OutboundError, match="redirect refused"):
+        outbound.post_form(URL, {}, allow_private_addresses=True)
+
+
+def test_post_form_refuses_http_without_insecure_transport(outbound_urls, monkeypatch):
+    monkeypatch.delenv("AUTHLIB_INSECURE_TRANSPORT", raising=False)
+    with pytest.raises(OutboundError, match="only https"):
+        outbound.post_form("http://client.test/x", {}, allow_private_addresses=True)
+
+    assert outbound_urls.requested == []
+
+
+def test_post_form_wraps_transport_errors(monkeypatch):
+    def handle(request):
+        raise httpx2.ConnectError("connection refused")
+
+    monkeypatch.setattr(
+        outbound, "make_transport", lambda allow: httpx2.MockTransport(handle)
+    )
+    with pytest.raises(OutboundError, match="connection refused"):
+        outbound.post_form(URL, {}, allow_private_addresses=True)
+
+
 def addresses(*values):
     return [
         (socket.AF_INET, socket.SOCK_STREAM, 6, "", (value, 443)) for value in values

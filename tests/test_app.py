@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import OperationalError
@@ -7,6 +9,29 @@ from auth_server_playground.models import Persona
 from auth_server_playground.models import Settings
 from auth_server_playground.models import db
 from auth_server_playground.store import init_database
+
+
+@pytest.fixture
+def app_logger():
+    """Return the application logger, and restore its level after the test."""
+    logger = logging.getLogger("auth_server_playground")
+    level = logger.level
+    yield logger
+    logger.setLevel(level)
+
+
+def test_info_logs_are_shown(app_logger, make_app):
+    app_logger.setLevel(logging.NOTSET)
+    make_app()
+    assert logging.getLogger("auth_server_playground.backchannel").isEnabledFor(
+        logging.INFO
+    )
+
+
+def test_configured_log_level_is_kept(app_logger, make_app):
+    app_logger.setLevel(logging.ERROR)
+    make_app()
+    assert app_logger.level == logging.ERROR
 
 
 def test_secret_key_from_the_environment(monkeypatch, make_app):
