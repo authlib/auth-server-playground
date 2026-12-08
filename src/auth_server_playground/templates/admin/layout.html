@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "_form.html" import render_form %}
 {% block navigation %}
     {% set links = [("admin.index", _("Home")), ("admin.server", _("Server")), ("admin.keys", _("Keys")), ("admin.clients", _("Clients")), ("admin.personas", _("Personas")), ("admin.snapshot", _("Snapshot"))] %}
     <nav>
@@ -18,7 +19,12 @@
         {% if persona %}
             <ul>
                 <li><small>{% trans persona=persona %}Acting as <strong>{{ persona }}</strong>{% endtrans %}</small></li>
-                <li><a href="{{ url_for('interaction.forget') }}" class="secondary">{% trans %}Forget persona{% endtrans %}</a></li>
+                <li>
+                    {% set form = forget_form() %}
+                    {% call render_form(form, url_for('interaction.forget'), id="forget") %}
+                        {{ form.submit(value=_("Forget persona"), class="outline secondary") }}
+                    {% endcall %}
+                </li>
             </ul>
         {% endif %}
     </nav>

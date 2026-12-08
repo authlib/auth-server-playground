@@ -57,8 +57,12 @@ bp = Blueprint("admin", __name__, url_prefix="/<lang:lang_code>")
 
 @bp.context_processor
 def persona_context():
-    # A function, so that only the templates that show the persona query it.
-    return {"current_persona": current_persona}
+    # Functions, so that only the templates that show the persona look it up,
+    # and build the forget form with its CSRF token.
+    return {
+        "current_persona": current_persona,
+        "forget_form": lambda: ActionForm(prefix="forget"),
+    }
 
 
 @bp.app_template_filter()

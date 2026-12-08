@@ -6,6 +6,8 @@ import pytest
 from auth_server_playground import is_proxy_fix_enabled
 from tests.test_authorization_code import code_url
 from tests.utils import basic_auth
+from tests.utils import csrf_token
+from tests.utils import session_of
 
 
 def client_credentials(testapp, client, headers):
@@ -85,6 +87,12 @@ def test_proxy_fix_invalid_value(monkeypatch):
 
 
 @pytest.mark.parametrize("proxy_fix", [True])
-def test_forget_persona_stays_under_the_prefix(testapp):
-    res = testapp.get("/interaction/forget", headers={"X-Forwarded-Prefix": "/auth"})
+def test_forget_persona_stays_under_the_prefix(app, testapp):
+    res = testapp.post(
+        "/interaction/forget",
+        {"csrf_token": csrf_token(testapp)},
+        headers={"X-Forwarded-Prefix": "/auth"},
+    )
     assert urlsplit(res.location).path == "/auth/en/"
+    # A refused token also redirects there, with an error flash.
+    assert "_flashes" not in session_of(app, testapp)

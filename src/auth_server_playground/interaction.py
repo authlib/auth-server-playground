@@ -291,7 +291,7 @@ def random_persona():
     return after_interaction()
 
 
-@bp.route("/interaction/forget")
+@bp.route("/interaction/forget", methods=["POST"])
 def forget():
     flash_logout_results(end_browser_session())
     return redirect(url_for("admin.index"))

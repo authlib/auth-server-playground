@@ -21,8 +21,10 @@ from auth_server_playground.store import delete_client
 from tests.conftest import make_client
 from tests.utils import callback_params
 from tests.utils import consent
+from tests.utils import csrf_token
 from tests.utils import decode_id_token
 from tests.utils import exchange_code
+from tests.utils import forget
 from tests.utils import implicit_url
 from tests.utils import oidc_url
 from tests.utils import select_persona
@@ -106,7 +108,7 @@ def test_another_persona_gets_a_new_sid(logged_in, client, other_persona):
 
 def test_forget_gives_a_new_sid(logged_in, client, persona):
     first = code_id_token(logged_in, client)["sid"]
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     select_persona(logged_in, persona)
     assert code_id_token(logged_in, client)["sid"] != first
 
@@ -241,7 +243,7 @@ def test_reauthentication_keeps_the_clients(app, logged_in, notified_client, per
 
 def test_forget_clears_the_session(app, logged_in, notified_client):
     code_id_token(logged_in, notified_client)
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     session = session_of(app, logged_in)
     assert SESSION_SID not in session
     assert SESSION_LOGOUT_CLIENTS not in session
@@ -310,7 +312,7 @@ def flashes(res, category):
 def test_forget_notifies_the_client(app, logged_in, notified_client, outbound_urls):
     outbound_urls.responses[BACKCHANNEL_URI] = httpx2.Response(200)
     id_token = code_id_token(logged_in, notified_client)
-    res = logged_in.get("/interaction/forget").follow()
+    res = forget(logged_in).follow()
     header, claims = logout_token(app, outbound_urls)
     with app.app_context():
         assert header["kid"] == keys.active_kid("RS256")
@@ -423,7 +425,7 @@ def test_pairwise_sub(app, logged_in, pairwise_server, outbound_urls, persona):
     )
     outbound_urls.responses[BACKCHANNEL_URI] = httpx2.Response(200)
     id_token = code_id_token(logged_in, pairwise_client)
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     _, claims = logout_token(app, outbound_urls)
     assert claims["sub"] == id_token["sub"]
     assert claims["sub"] != persona["sub"]
@@ -436,7 +438,7 @@ def test_client_algorithm_signs_the_token(
     update_metadata(app, notified_client, {"id_token_signed_response_alg": "ES256"})
     outbound_urls.responses[BACKCHANNEL_URI] = httpx2.Response(200)
     code_id_token(logged_in, notified_client)
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     header, _ = logout_token(app, outbound_urls)
     with app.app_context():
         assert header["kid"] == keys.active_kid("ES256")
@@ -451,7 +453,7 @@ def test_unsigned_id_tokens_give_rs256_logout_tokens(
     update_metadata(app, notified_client, {"id_token_signed_response_alg": "none"})
     outbound_urls.responses[BACKCHANNEL_URI] = httpx2.Response(200)
     authorize(logged_in, oidc_url(notified_client))
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     header, _ = logout_token(app, outbound_urls)
     assert header["alg"] == "RS256"
 
@@ -466,7 +468,7 @@ def test_algorithm_without_key_is_shown(
     with app.app_context():
         keys.delete_key(keys.active_key("ES256"), ["RS256"])
 
-    res = logged_in.get("/interaction/forget").follow()
+    res = forget(logged_in).follow()
     assert outbound_urls.posted == []
     assert flashes(res, "error") == [
         "Back-channel logout to Test client failed: no active signing key for ES256."
@@ -478,19 +480,19 @@ def test_no_delivery_without_the_setting(
 ):
     configure(settings={"backchannel_logout_enabled": False})
     code_id_token(logged_in, notified_client)
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     assert outbound_urls.posted == []
 
 
 def test_no_delivery_without_openid(logged_in, notified_client, outbound_urls):
     authorize(logged_in, oidc_url(notified_client, scope="profile"))
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     assert outbound_urls.posted == []
 
 
 def test_no_delivery_after_a_denied_consent(logged_in, notified_client, outbound_urls):
     consent(logged_in, oidc_url(notified_client), accept=False)
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     assert outbound_urls.posted == []
 
 
@@ -501,7 +503,7 @@ def test_deleted_client_is_skipped(app, logged_in, notified_client, outbound_url
             Client.query.filter_by(client_id=notified_client["client_id"]).one()
         )
 
-    res = logged_in.get("/interaction/forget").follow()
+    res = forget(logged_in).follow()
     assert outbound_urls.posted == []
     assert flashes(res, "error") == []
 
@@ -510,14 +512,14 @@ def test_each_client_once(logged_in, notified_client, outbound_urls):
     outbound_urls.responses[BACKCHANNEL_URI] = httpx2.Response(200)
     code_id_token(logged_in, notified_client)
     code_id_token(logged_in, notified_client)
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     assert len(outbound_urls.posted) == 1
 
 
 def test_error_status_is_shown(logged_in, notified_client, outbound_urls):
     outbound_urls.responses[BACKCHANNEL_URI] = httpx2.Response(400)
     code_id_token(logged_in, notified_client)
-    res = logged_in.get("/interaction/forget").follow()
+    res = forget(logged_in).follow()
     assert flashes(res, "error") == [
         "Back-channel logout to Test client failed: HTTP 400."
     ]
@@ -531,7 +533,7 @@ def test_timeout_is_shown(logged_in, notified_client, monkeypatch):
     monkeypatch.setattr(
         outbound, "make_transport", lambda allow: httpx2.MockTransport(handle)
     )
-    res = logged_in.get("/interaction/forget").follow()
+    res = forget(logged_in).follow()
     assert flashes(res, "error") == [
         "Back-channel logout to Test client failed: timed out."
     ]
@@ -548,7 +550,7 @@ def test_private_address_is_shown(logged_in, notified_client, configure, monkeyp
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))
         ],
     )
-    res = logged_in.get("/interaction/forget").follow()
+    res = forget(logged_in).follow()
     assert flashes(res, "error") == [
         "Back-channel logout to Test client failed: address 127.0.0.1 is not public."
     ]
@@ -595,7 +597,7 @@ def test_invalid_host_name_does_not_stop_the_other_clients(
     )
     code_id_token(logged_in, other)
     code_id_token(logged_in, notified_client)
-    res = logged_in.get("/interaction/forget").follow()
+    res = forget(logged_in).follow()
     assert [url for url, _ in outbound_urls.posted] == [BACKCHANNEL_URI]
     assert len(flashes(res, "error")) == 1
     assert len(flashes(res, "success")) == 1
@@ -605,12 +607,17 @@ def test_deleted_persona_sends_nothing(
     app, logged_in, notified_client, outbound_urls, persona
 ):
     code_id_token(logged_in, notified_client)
+    # A page load would forget the deleted persona before the logout.
+    token = csrf_token(logged_in)
     with app.app_context():
         db.session.delete(db.session.get(Persona, persona["id"]))
         db.session.commit()
 
-    logged_in.get("/interaction/forget")
+    logged_in.post("/interaction/forget", {"csrf_token": token})
     assert outbound_urls.posted == []
+    data = session_of(app, logged_in)
+    assert SESSION_SID not in data
+    assert "_flashes" not in data
 
 
 def test_session_ends_before_the_delivery(app, persona, monkeypatch):

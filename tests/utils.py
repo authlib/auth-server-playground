@@ -39,6 +39,11 @@ def csrf_token(testapp):
     return testapp.get("/en/server").forms["server"]["csrf_token"].value
 
 
+def forget(testapp, **kwargs):
+    """Click « Forget persona » in the menu of the admin pages."""
+    return testapp.get("/en/").forms["forget"].submit(**kwargs)
+
+
 def select_persona(testapp, persona):
     """Choose the persona in the persona selector."""
     form = testapp.get("/interaction/persona").forms["select-persona"]

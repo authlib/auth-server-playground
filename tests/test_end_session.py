@@ -11,6 +11,7 @@ from tests.conftest import make_client
 from tests.utils import callback_params
 from tests.utils import consent
 from tests.utils import exchange_code
+from tests.utils import forget
 from tests.utils import oidc_url
 from tests.utils import select_persona
 
@@ -178,7 +179,7 @@ def test_hint_of_another_session_asks_for_confirmation(
         old_sid = jwt.decode(hint, keys.private_key_set()).claims["sid"]
 
     assert old_sid
-    logged_in.get("/interaction/forget")
+    forget(logged_in)
     select_persona(logged_in, persona)
     params = {
         "id_token_hint": hint,

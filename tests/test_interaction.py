@@ -10,7 +10,10 @@ from tests.utils import REDIRECT_URI
 from tests.utils import authorize_url
 from tests.utils import callback_params
 from tests.utils import consent
+from tests.utils import csrf_token
+from tests.utils import forget
 from tests.utils import oidc_url
+from tests.utils import session_of
 
 
 def code_url(client):
@@ -87,15 +90,30 @@ def test_consent_denied(logged_in, client):
 
 
 def test_forget_persona(logged_in, client):
-    res = logged_in.get("/interaction/forget")
+    res = forget(logged_in)
     assert urlparse(res.location).path == "/en/"
     res = logged_in.get(code_url(client))
     assert urlparse(res.location).path == "/interaction/persona"
 
 
-def test_forget_without_persona(testapp):
-    res = testapp.get("/interaction/forget")
+def test_forget_without_persona(app, testapp):
+    assert not testapp.get("/en/").html.select_one("#forget")
+    res = testapp.post("/interaction/forget", {"csrf_token": csrf_token(testapp)})
     assert urlparse(res.location).path == "/en/"
+    # A refused token also redirects there, with an error flash.
+    assert "_flashes" not in session_of(app, testapp)
+
+
+def test_forget_refuses_get(logged_in):
+    logged_in.get("/interaction/forget", status=405)
+
+
+def test_forget_needs_the_csrf_token(logged_in, client):
+    res = logged_in.post(
+        "/interaction/forget", headers={"Referer": "http://localhost/en/server"}
+    )
+    assert res.location.endswith("/en/server")
+    assert "Alice Martin" in logged_in.get(code_url(client))
 
 
 def test_deleted_persona_counts_as_no_persona(app, logged_in, client, persona):
