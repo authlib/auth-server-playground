@@ -24,7 +24,7 @@ Give plan names to run only some plans:
 conformance/run.sh basic dynamic
 ```
 
-The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit`, `formpost-hybrid` and `rp-initiated-logout`.
+The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit`, `formpost-hybrid`, `rp-initiated-logout` and `backchannel-logout`.
 Without a name, the script runs all of them, in this order.
 An unknown name prints the usage and exits with 2.
 
@@ -43,6 +43,7 @@ The script does these steps:
    `implicit` and `hybrid` are the Implicit and Hybrid plans, with discovery and static clients.
    `formpost-basic`, `formpost-implicit` and `formpost-hybrid` are the Form Post plans of the same three flows.
    `rp-initiated-logout` is the RP-Initiated Logout plan, with dynamic registration and the `code` response type.
+   `backchannel-logout` is the Back-Channel Logout plan, with the same variants.
 6. Compare the results with the expected files of the plans that ran.
 7. Stop and remove the containers.
 
@@ -121,6 +122,12 @@ A person must check their screenshots for a certification:
   The browser confirms, and the screenshot shows the logged-out page.
 - `oidcc-rp-initiated-logout-no-post-logout-redirect-uri`, `oidcc-rp-initiated-logout-bad-post-logout-redirect-uri` and `oidcc-rp-initiated-logout-query-added-to-post-logout-redirect-uri`: the `id_token_hint` is valid, but the request has no `post_logout_redirect_uri`, or one that the client did not register.
   The playground logs out at once and shows the logged-out page, with no redirection.
+
+The Back-Channel Logout plan has none.
+Its logout module checks the logout token that the playground sends to the suite.
+Then it checks the redirection to the `post_logout_redirect_uri`.
+The playground posts the logout token to the suite nginx, at a private address.
+It trusts the nginx certificate of `conformance/tls/`, and `snapshot.json` allows the private addresses with `outbound_private_addresses`.
 
 ## Update the suite version
 

@@ -13,7 +13,7 @@ PLAN_ORDER=(
     config basic dynamic dynamic-id_token dynamic-id_token-token dynamic-code-id_token dynamic-code-token dynamic-code-id_token-token
     implicit hybrid
     formpost-basic formpost-implicit formpost-hybrid
-    rp-initiated-logout
+    rp-initiated-logout backchannel-logout
 )
 declare -A PLANS=(
     [config]="oidcc-config-certification-test-plan"
@@ -30,6 +30,7 @@ declare -A PLANS=(
     [formpost-implicit]="oidcc-formpost-implicit-certification-test-plan$STATIC"
     [formpost-hybrid]="oidcc-formpost-hybrid-certification-test-plan$STATIC"
     [rp-initiated-logout]="oidcc-rp-initiated-logout-certification-test-plan[response_type=code][client_registration=dynamic_client]"
+    [backchannel-logout]="oidcc-backchannel-rp-initiated-logout-certification-test-plan[response_type=code][client_registration=dynamic_client]"
 )
 declare -A CONFIGS=(
     [config]=config.json
@@ -46,6 +47,7 @@ declare -A CONFIGS=(
     [formpost-implicit]=config.json
     [formpost-hybrid]=config.json
     [rp-initiated-logout]=dynamic.json
+    [backchannel-logout]=dynamic.json
 )
 USAGE="Usage: conformance/run.sh [--keep] [plan...]
 Plans: ${PLAN_ORDER[*]}"
