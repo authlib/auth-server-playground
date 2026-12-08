@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-07 21:00+0100\n"
+"POT-Creation-Date: 2026-12-08 11:15+0100\n"
 "PO-Revision-Date: 2026-11-13 15:51+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -103,11 +103,6 @@ msgstr "Impossible d'importer cet instantané : %(error)s"
 #: src/auth_server_playground/admin.py:438
 msgid "The snapshot is imported."
 msgstr "L'instantané est importé."
-
-#: src/auth_server_playground/backchannel.py:80
-#, python-format
-msgid "no active signing key for %(alg)s"
-msgstr "aucune clé de signature active pour %(alg)s"
 
 #: src/auth_server_playground/csrf.py:27
 msgid ""
@@ -785,12 +780,12 @@ msgstr "Importer"
 msgid "Replace everything"
 msgstr "Tout remplacer"
 
-#: src/auth_server_playground/interaction.py:162
+#: src/auth_server_playground/interaction.py:165
 #, python-format
 msgid "Back-channel logout sent to %(client)s: HTTP %(status)s."
 msgstr "Déconnexion back-channel envoyée à %(client)s : HTTP %(status)s."
 
-#: src/auth_server_playground/interaction.py:172
+#: src/auth_server_playground/interaction.py:175
 #, python-format
 msgid "Back-channel logout to %(client)s failed: %(reason)s."
 msgstr "La déconnexion back-channel vers %(client)s a échoué : %(reason)s."
@@ -1319,8 +1314,8 @@ msgid "You are logged out"
 msgstr "Vous êtes déconnecté"
 
 #: src/auth_server_playground/templates/interaction/logged_out.html:8
-msgid "The server notified these clients:"
-msgstr "Le serveur a prévenu ces clients :"
+msgid "Back-channel logout results:"
+msgstr "Résultats de la déconnexion back-channel :"
 
 #: src/auth_server_playground/templates/interaction/logged_out.html:13
 #, python-format
@@ -1355,4 +1350,3 @@ msgstr ""
 #: src/auth_server_playground/templates/interaction/select_persona.html:53
 msgid "Continue with a new random persona"
 msgstr "Nouvelle persona aléatoire"
-

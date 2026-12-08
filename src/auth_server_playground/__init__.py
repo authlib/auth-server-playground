@@ -42,11 +42,6 @@ def is_proxy_fix_enabled():
 def create_app(config=None):
     """Create the Flask application, configured from the environment."""
     app = Flask(__name__)
-    # Neither Flask nor granian gives this logger a level. It would inherit
-    # WARNING from the root logger, and hide the back-channel logout results.
-    if app.logger.level == logging.NOTSET:
-        app.logger.setLevel(logging.INFO)
-
     # Serve the metadata in the order of RFC 8414 examples: issuer and endpoints first.
     app.json.sort_keys = False
 
@@ -59,6 +54,12 @@ def create_app(config=None):
 
     if config:
         app.config.update(config)
+
+    # Neither Flask nor granian gives this logger a level. It would inherit
+    # WARNING from the root logger, and hide the back-channel logout results.
+    # The logger is created here, so that Flask sets DEBUG when app.debug is on.
+    if app.logger.level == logging.NOTSET:
+        app.logger.setLevel(logging.INFO)
 
     if is_proxy_fix_enabled():
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_prefix=1)

@@ -12,6 +12,7 @@ from auth_server_playground import outbound
 from auth_server_playground.interaction import SESSION_LOGOUT_CLIENTS
 from auth_server_playground.interaction import SESSION_PERSONA
 from auth_server_playground.interaction import SESSION_SID
+from auth_server_playground.interaction import act_as
 from auth_server_playground.interaction import end_browser_session
 from auth_server_playground.models import Client
 from auth_server_playground.models import Persona
@@ -246,20 +247,45 @@ def test_forget_clears_the_session(app, logged_in, notified_client):
     assert SESSION_LOGOUT_CLIENTS not in session
 
 
-def test_session_without_sid_gets_one(app, logged_in, client, persona):
-    data = session_of(app, logged_in)
+def remove_sid(app, testapp):
+    """Make the session cookie look like one from before back-channel logout."""
+    data = session_of(app, testapp)
     del data[SESSION_SID]
     serializer = app.session_interface.get_signing_serializer(app)
     (cookie,) = (
         cookie
-        for cookie in logged_in.cookiejar
+        for cookie in testapp.cookiejar
         if cookie.name == app.config["SESSION_COOKIE_NAME"]
     )
     cookie.value = serializer.dumps(data)
-    assert SESSION_SID not in session_of(app, logged_in)
+    assert SESSION_SID not in session_of(app, testapp)
 
+
+def test_session_without_sid_gets_one(app, logged_in, client, persona):
+    remove_sid(app, logged_in)
     select_persona(logged_in, persona)
     assert code_id_token(logged_in, client)["sid"]
+
+
+def test_session_without_sid_must_select_a_persona(app, logged_in, client, persona):
+    remove_sid(app, logged_in)
+    res = logged_in.get(oidc_url(client))
+    assert res.location.startswith("/interaction/persona")
+    assert SESSION_PERSONA not in session_of(app, logged_in)
+    res = logged_in.get(oidc_url(client, prompt="none"))
+    assert callback_params(res)["error"] == "login_required"
+    select_persona(logged_in, persona)
+    assert code_id_token(logged_in, client)["sid"]
+
+
+def test_session_without_sid_gets_one_without_reading_the_persona(
+    app, logged_in, persona
+):
+    remove_sid(app, logged_in)
+    with app.test_request_context():
+        session[SESSION_PERSONA] = persona["id"]
+        act_as(persona["id"])
+        assert session[SESSION_SID]
 
 
 def logout_token(app, outbound_urls):
@@ -526,6 +552,53 @@ def test_private_address_is_shown(logged_in, notified_client, configure, monkeyp
     assert flashes(res, "error") == [
         "Back-channel logout to Test client failed: address 127.0.0.1 is not public."
     ]
+
+
+def test_invalid_host_name_does_not_stop_the_other_clients(
+    app, logged_in, notified_client, outbound_urls, monkeypatch
+):
+    outbound_urls.responses[BACKCHANNEL_URI] = httpx2.Response(200)
+    mock_transport = outbound.make_transport
+
+    def make_transport(allow_private_addresses):
+        transport = mock_transport(allow_private_addresses)
+        handle = transport.handler
+
+        def handler(request):
+            # The real transports raise this error when they encode the host.
+            if "a" * 64 in request.url.host:
+                raise UnicodeEncodeError("idna", "", 0, 1, "label too long")
+
+            return handle(request)
+
+        return httpx2.MockTransport(handler)
+
+    monkeypatch.setattr(outbound, "make_transport", make_transport)
+    other = make_client(
+        app,
+        client_id="long-host",
+        client_secret="secret",
+        metadata={
+            "grant_types": ["authorization_code"],
+            "response_types": ["code"],
+            "scope": "openid profile",
+            "token_endpoint_auth_method": "client_secret_basic",
+        },
+    )
+    update_metadata(
+        app,
+        other,
+        {
+            "backchannel_logout_uri": "https://" + "a" * 64 + ".example/x",
+            "backchannel_logout_session_required": True,
+        },
+    )
+    code_id_token(logged_in, other)
+    code_id_token(logged_in, notified_client)
+    res = logged_in.get("/interaction/forget").follow()
+    assert [url for url, _ in outbound_urls.posted] == [BACKCHANNEL_URI]
+    assert len(flashes(res, "error")) == 1
+    assert len(flashes(res, "success")) == 1
 
 
 def test_deleted_persona_sends_nothing(

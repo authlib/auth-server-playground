@@ -123,8 +123,11 @@ def current_persona():
         return None
 
     persona = db.session.get(Persona, persona_id)
-    if persona is None:
+    if persona is None or SESSION_SID not in session:
+        # A session from before back-channel logout has no sid. Its ID tokens
+        # would have no sid, and its clients would never be notified.
         forget_persona()
+        return None
 
     return persona
 

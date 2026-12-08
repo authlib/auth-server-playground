@@ -28,6 +28,12 @@ def test_info_logs_are_shown(app_logger, make_app):
     )
 
 
+def test_debug_log_level_is_kept(app_logger, make_app):
+    app_logger.setLevel(logging.NOTSET)
+    make_app(DEBUG=True)
+    assert app_logger.level == logging.DEBUG
+
+
 def test_configured_log_level_is_kept(app_logger, make_app):
     app_logger.setLevel(logging.ERROR)
     make_app()

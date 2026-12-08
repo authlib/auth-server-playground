@@ -5,7 +5,7 @@
     <article id="logged-out">
         <header><h2>{% trans %}You are logged out{% endtrans %}</h2></header>
         {% if results %}
-            <p>{% trans %}The server notified these clients:{% endtrans %}</p>
+            <p>{% trans %}Back-channel logout results:{% endtrans %}</p>
             <ul id="logout-results">
                 {% for result in results %}
                     <li data-type="{{ 'success' if result.ok else 'error' }}">

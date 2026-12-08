@@ -136,7 +136,7 @@ def fetch(url, *, allow_private_addresses=True):
 
                 if time.monotonic() > deadline:
                     raise OutboundError("no full response in 10 seconds")
-    except (httpx2.HTTPError, httpx2.InvalidURL) as error:
+    except (httpx2.HTTPError, httpx2.InvalidURL, UnicodeError) as error:
         raise OutboundError(str(error) or type(error).__name__) from error
 
     return bytes(body)
@@ -159,5 +159,5 @@ def post_form(url, data, *, allow_private_addresses):
                 raise OutboundError(f"redirect refused (HTTP {response.status_code})")
 
             return response.status_code
-    except (httpx2.HTTPError, httpx2.InvalidURL) as error:
+    except (httpx2.HTTPError, httpx2.InvalidURL, UnicodeError) as error:
         raise OutboundError(str(error) or type(error).__name__) from error

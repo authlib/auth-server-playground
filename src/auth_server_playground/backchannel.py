@@ -4,7 +4,6 @@ import logging
 from dataclasses import dataclass
 
 from authlib.oidc.backchannel import BackchannelLogoutSender
-from flask_babel import gettext as _
 from joserfc.jwk import import_key
 
 from .keys import active_key
@@ -76,7 +75,7 @@ class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
             LogoutResult(
                 name_of(client),
                 uri,
-                error=_("no active signing key for %(alg)s", alg=alg),
+                error=f"no active signing key for {alg}",
             )
         )
         return False

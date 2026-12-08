@@ -245,3 +245,20 @@ def test_private_addresses_allowed_end_to_end(monkeypatch):
         fetch("http://127.0.0.1:9/", allow_private_addresses=True)
 
     assert "not public" not in str(error.value)
+
+
+LONG_LABEL_URL = "https://" + "a" * 64 + ".example/x"
+
+
+@pytest.mark.parametrize("allow_private_addresses", [True, False])
+def test_fetch_refuses_a_host_label_over_63_characters(allow_private_addresses):
+    with pytest.raises(OutboundError):
+        fetch(LONG_LABEL_URL, allow_private_addresses=allow_private_addresses)
+
+
+@pytest.mark.parametrize("allow_private_addresses", [True, False])
+def test_post_form_refuses_a_host_label_over_63_characters(allow_private_addresses):
+    with pytest.raises(OutboundError):
+        outbound.post_form(
+            LONG_LABEL_URL, {}, allow_private_addresses=allow_private_addresses
+        )
