@@ -38,11 +38,9 @@ def request_claims(client, **params):
 
 
 def error_of(res):
-    """Return the error code, from a redirection to the client or a JSON body."""
-    if res.status_int == 303:
-        return callback_params(res)["error"]
-
-    return res.json["error"]
+    """Return the error code of a redirection to the client."""
+    assert res.status_int == 303
+    return callback_params(res)["error"]
 
 
 def unsigned(claims):
@@ -73,8 +71,8 @@ def test_request_uri_is_refused_by_default(logged_in, client):
     url = authorize_url(
         client_id=client["client_id"], request_uri="https://client.test/request.jwt"
     )
-    res = logged_in.get(url, status=400)
-    assert res.json["error"] == "request_uri_not_supported"
+    res = logged_in.get(url, status=303)
+    assert callback_params(res)["error"] == "request_uri_not_supported"
 
 
 REQUEST_URI = "https://client.test/request.jwt"
@@ -197,8 +195,8 @@ def test_request_uri_document_changed_with_the_implicit_grant(
 
 def test_unregistered_request_uri(logged_in, request_uri_client, outbound_urls):
     url = request_uri_url(request_uri_client, "https://client.test/other.jwt")
-    res = logged_in.get(url, status=400)
-    assert res.json["error"] == "invalid_request_uri"
+    res = logged_in.get(url, status=303)
+    assert callback_params(res)["error"] == "invalid_request_uri"
     assert outbound_urls.requested == []
 
 
@@ -219,8 +217,8 @@ def test_request_uri_over_http_without_insecure_transport(
     configure(metadata={"require_request_uri_registration": False})
     other = "http://client.test/request.jwt"
     serve(outbound_urls, request_claims(request_uri_client), other)
-    res = logged_in.get(request_uri_url(request_uri_client, other), status=400)
-    assert res.json["error"] == "invalid_request_uri"
+    res = logged_in.get(request_uri_url(request_uri_client, other), status=303)
+    assert callback_params(res)["error"] == "invalid_request_uri"
     assert outbound_urls.requested == []
 
 
@@ -241,8 +239,8 @@ def test_request_uri_to_loopback_over_http(
     configure(metadata={"require_request_uri_registration": False})
     other = "http://localhost/request.jwt"
     serve(outbound_urls, request_claims(request_uri_client), other)
-    res = logged_in.get(request_uri_url(request_uri_client, other), status=400)
-    assert res.json["error"] == "invalid_request_uri"
+    res = logged_in.get(request_uri_url(request_uri_client, other), status=303)
+    assert callback_params(res)["error"] == "invalid_request_uri"
     assert outbound_urls.requested == []
 
 
@@ -251,20 +249,20 @@ def test_request_uri_without_host(
 ):
     configure(metadata={"require_request_uri_registration": False})
     url = request_uri_url(request_uri_client, "https:///request.jwt")
-    res = logged_in.get(url, status=400)
-    assert res.json["error"] == "invalid_request_uri"
+    res = logged_in.get(url, status=303)
+    assert callback_params(res)["error"] == "invalid_request_uri"
     assert outbound_urls.requested == []
 
 
 def test_request_uri_fetch_error(logged_in, request_uri_client, outbound_urls):
-    res = logged_in.get(request_uri_url(request_uri_client), status=400)
-    assert res.json["error"] == "invalid_request_uri"
+    res = logged_in.get(request_uri_url(request_uri_client), status=303)
+    assert callback_params(res)["error"] == "invalid_request_uri"
 
 
 def test_request_uri_that_is_not_text(logged_in, request_uri_client, outbound_urls):
     outbound_urls.responses[REQUEST_URI] = httpx2.Response(200, content=b"\xff\xfe")
-    res = logged_in.get(request_uri_url(request_uri_client), status=400)
-    assert res.json["error"] == "invalid_request_uri"
+    res = logged_in.get(request_uri_url(request_uri_client), status=303)
+    assert callback_params(res)["error"] == "invalid_request_uri"
 
 
 def test_claims_member_of_the_request_object(logged_in, client):
@@ -321,7 +319,9 @@ def test_unsigned_request_object_refused_without_none(logged_in, client, configu
     url = authorize_url(
         client_id=client["client_id"], request=unsigned(request_claims(client))
     )
-    assert logged_in.get(url, status=400).json["error"] == "invalid_request"
+    assert callback_params(logged_in.get(url, status=303))["error"] == (
+        "invalid_request_object"
+    )
 
 
 def test_unsigned_request_object_refused_when_signature_required(
@@ -331,7 +331,9 @@ def test_unsigned_request_object_refused_when_signature_required(
     url = authorize_url(
         client_id=client["client_id"], request=unsigned(request_claims(client))
     )
-    assert logged_in.get(url, status=400).json["error"] == "invalid_request"
+    assert callback_params(logged_in.get(url, status=303))["error"] == (
+        "invalid_request_object"
+    )
 
 
 SECRET = "a-client-secret-of-forty-eight-characters-123456"
@@ -393,7 +395,7 @@ def test_server_requires_signed_objects(app, logged_in, rsa_pool, configure):
     res = logged_in.get(
         request_url(client, unsigned(request_claims(client))), status="*"
     )
-    assert error_of(res) == "invalid_request"
+    assert error_of(res) == "invalid_request_object"
     request = signed(request_claims(client), RSAKey.import_key(rsa_pool[0]), "RS256")
     assert "code" in callback_params(consent(logged_in, request_url(client, request)))
 
@@ -403,7 +405,7 @@ def test_client_requires_signed_objects(app, logged_in, rsa_pool):
     res = logged_in.get(
         request_url(client, unsigned(request_claims(client))), status="*"
     )
-    assert error_of(res) == "invalid_request"
+    assert error_of(res) == "invalid_request_object"
 
 
 def test_client_algorithm(app, logged_in, rsa_pool):
@@ -412,7 +414,7 @@ def test_client_algorithm(app, logged_in, rsa_pool):
     res = logged_in.get(
         request_url(client, signed(request_claims(client), key, "RS256")), status="*"
     )
-    assert error_of(res) == "invalid_request"
+    assert error_of(res) == "invalid_request_object"
     request = signed(request_claims(client), key, "PS256")
     assert "code" in callback_params(consent(logged_in, request_url(client, request)))
 
@@ -426,7 +428,7 @@ def test_client_algorithm_unsupported_by_the_server(
     client = keyed_client(app, rsa_pool, request_object_signing_alg="PS256")
     request = signed(request_claims(client), RSAKey.import_key(rsa_pool[0]), "PS256")
     assert error_of(logged_in.get(request_url(client, request), status="*")) == (
-        "invalid_request"
+        "invalid_request_object"
     )
 
 
@@ -437,7 +439,7 @@ def test_server_algorithms(app, logged_in, rsa_pool, configure):
     client = keyed_client(app, rsa_pool)
     request = signed(request_claims(client), OctKey.import_key(SECRET), "HS256")
     assert error_of(logged_in.get(request_url(client, request), status="*")) == (
-        "invalid_request"
+        "invalid_request_object"
     )
 
 
@@ -490,4 +492,4 @@ def test_request_parameter_disabled(logged_in, client, configure):
     url = authorize_url(
         client_id=client["client_id"], request=unsigned(request_claims(client))
     )
-    assert error_of(logged_in.get(url, status=400)) == "request_not_supported"
+    assert error_of(logged_in.get(url, status=303)) == "request_not_supported"

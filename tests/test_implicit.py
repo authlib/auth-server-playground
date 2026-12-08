@@ -22,7 +22,7 @@ def test_id_token_only(logged_in, implicit_client):
     assert params["state"] == "xyz"
     assert "access_token" not in params
     claims = decode_id_token(logged_in, params["id_token"]).claims
-    assert claims["aud"] == ["implicit-client"]
+    assert claims["aud"] == "implicit-client"
     assert claims["sub"] == COMPLETE_SUB
     assert claims["nonce"] == "n-1"
     # Per OIDC Core §5.4, without access token the scope claims are in the ID token.

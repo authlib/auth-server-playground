@@ -56,7 +56,7 @@ The client signs the assertion with HS256.
 For both methods, the client sends `client_assertion_type` and `client_assertion` to the token endpoint, and to the revocation endpoint when it is on.
 The `aud` claim is the issuer or the URL of the token endpoint.
 Each `jti` is accepted once.
-The client can set `token_endpoint_auth_signing_alg` to allow one algorithm only.
+The client can set `token_endpoint_auth_signing_alg` to allow one algorithm only at the token endpoint (OIDC Registration §2).
 In **Server**, uncheck an algorithm of the token endpoint to refuse it.
 
 The server checks the method registered by the client on every endpoint.
@@ -64,7 +64,7 @@ A `client_secret_post` client that sends Basic credentials to `/oauth/revoke` is
 
 The server checks a signed request object with the same client keys.
 With HS256, the key is the client secret, and a public client gets `invalid_request_object`.
-An algorithm that the server does not support gives `invalid_request`.
+An algorithm that the server does not support gives `invalid_request_object`.
 
 ## Private addresses
 

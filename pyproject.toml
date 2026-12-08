@@ -14,7 +14,7 @@ keywords = ["oidc", "oauth", "oauth2", "openid", "identity", "authentication"]
 maintainers = [{name="Éloi Rivard", email="eloi@yaal.coop"}]
 
 dependencies = [
-    "authlib>=1.10.0b1",
+    "authlib>=1.10.0b2",
     "babel>=2.18.0",
     "faker>=40.54.0",
     "flask>=3.1.2",

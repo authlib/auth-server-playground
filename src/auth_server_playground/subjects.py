@@ -11,22 +11,6 @@ from .models import db
 from .settings import is_oidc_enabled
 
 
-class ClientPersona:
-    """A persona, with the client that the authorization is for.
-
-    Authlib passes only the user to generate_user_info. A pairwise sub
-    also needs the client.
-    """
-
-    def __init__(self, persona, client):
-        self.persona = persona
-        self.client = client
-
-    @property
-    def id(self):
-        return self.persona.id
-
-
 def sector_of(metadata):
     """Return the host of sector_identifier_uri, else of the first redirect URI."""
     uris = [metadata.get("sector_identifier_uri"), *metadata.get("redirect_uris", [])]
@@ -42,17 +26,22 @@ def pairwise_sub(sector, sub, salt):
 
 def subject_for(persona, client):
     """Return the sub of the persona for the client."""
+    return client_sub(client, persona.sub)
+
+
+def client_sub(client, sub):
+    """Return the sub that the client gets for the local sub of a persona."""
     if client is None:
-        return persona.sub
+        return sub
 
     document = db.session.get(Settings, SETTINGS_ID).document
     # Pairwise subjects belong to OpenID Connect (OIDC Core §8).
     if not is_oidc_enabled(document):
-        return persona.sub
+        return sub
 
     subject_type = subject_type_of(client.client_metadata, document["metadata"])
     if subject_type != "pairwise":
-        return persona.sub
+        return sub
 
     salt = document["settings"]["pairwise_salt"]
-    return pairwise_sub(sector_of(client.client_metadata), persona.sub, salt)
+    return pairwise_sub(sector_of(client.client_metadata), sub, salt)

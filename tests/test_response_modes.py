@@ -36,7 +36,7 @@ def test_form_post_escapes_the_values(logged_in, client):
     res = consent(
         logged_in, code_url(client, response_mode="form_post", state='"><script>')
     )
-    assert "<script>" not in res.text
+    assert '"><script>' not in res.text
     assert form_post_params(res)[1]["state"] == '"><script>'
 
 

@@ -1,13 +1,11 @@
 import httpx2
 import pytest
 from joserfc.jwk import KeySet
-from joserfc.jwk import OctKey
 from joserfc.jwk import RSAKey
 
 from auth_server_playground.client_keys import ClientKeysError
 from auth_server_playground.client_keys import client_key_errors
 from auth_server_playground.client_keys import public_keys
-from auth_server_playground.client_keys import secret_key
 from auth_server_playground.models import Client
 
 JWKS_URI = "https://client.test/jwks.json"
@@ -66,16 +64,6 @@ def test_jwks_uri_errors(outbound_urls, response, reason):
 def test_client_without_keys():
     with pytest.raises(ClientKeysError, match="no keys"):
         public_keys(client_with({}), allow_private_addresses=True)
-
-
-def test_secret_key():
-    key = secret_key(client_with({}, secret="a-long-enough-client-secret"))
-    assert isinstance(key, OctKey)
-
-
-def test_secret_key_needs_a_secret():
-    with pytest.raises(ClientKeysError, match="no secret"):
-        secret_key(client_with({}))
 
 
 @pytest.mark.parametrize(

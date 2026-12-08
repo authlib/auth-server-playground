@@ -27,7 +27,6 @@ from .interaction import extra_claims
 from .interaction import grant_consent
 from .keys import public_jwks
 from .metadata import current_metadata
-from .models import Client
 from .models import Persona
 from .models import db
 from .server import get_server
@@ -35,7 +34,6 @@ from .server import require_oauth
 from .settings import is_end_session_enabled
 from .settings import is_oidc_enabled
 from .store import current_document
-from .subjects import ClientPersona
 from .subjects import subject_for
 
 bp = Blueprint("oauth", __name__)
@@ -59,12 +57,9 @@ def authorize():
         csrf.protect()
 
     persona = current_persona()
-    # The client of the URL. Authlib checks it later.
-    client = Client.query.filter_by(client_id=request.args.get("client_id")).first()
-    user = ClientPersona(persona, client) if persona else None
     server = get_server()
     try:
-        grant = server.get_consent_grant(session=PlaygroundSession(user, session))
+        grant = server.get_consent_grant(session=PlaygroundSession(persona, session))
     except OAuth2Error as error:
         return server.handle_error_response(request, error)
 
@@ -89,7 +84,7 @@ def authorize():
     form = ConsentForm(persona_id=persona.id)
     if request.method != "POST":
         if "consent" not in grant.interactions:
-            return server.create_authorization_response(grant=grant, grant_user=user)
+            return server.create_authorization_response(grant=grant, grant_user=persona)
 
         return consent_page(form, grant, persona, params)
 
@@ -108,17 +103,12 @@ def authorize():
 
     if request_object_changed(grant):
         error = InvalidRequestUriError(
-            description="The request_uri gave another document after the consent page.",
-            state=grant.request.payload.state,
-            redirect_uri=grant.redirect_uri,
+            description="The request_uri gave another document after the consent page."
         )
-        # Authlib has no public way to send a custom error with the response
-        # mode of the grant. Its own code uses a private function.
-        error.response_mode = grant.response_mode or grant.RESPONSE_MODE
-        return server.handle_error_response(request, error)
+        return server.create_authorization_response(grant=grant, error=error)
 
     grant_consent(persona, grant.client.client_id, grant.request.scope)
-    return server.create_authorization_response(grant=grant, grant_user=user)
+    return server.create_authorization_response(grant=grant, grant_user=persona)
 
 
 def remember_request_object(grant):

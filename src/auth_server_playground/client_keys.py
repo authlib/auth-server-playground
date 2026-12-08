@@ -4,7 +4,6 @@ import json
 
 from joserfc.errors import JoseError
 from joserfc.jwk import KeySet
-from joserfc.jwk import OctKey
 
 from .outbound import OutboundError
 from .outbound import fetch
@@ -44,14 +43,6 @@ def public_keys(client, *, allow_private_addresses):
     except (JoseError, ValueError, KeyError, TypeError) as error:
         source = "jwks_uri" if client.jwks_uri else "jwks"
         raise ClientKeysError(f"{source}: the keys are not a JWK Set") from error
-
-
-def secret_key(client):
-    """Return the client secret as an HMAC key."""
-    if not client.client_secret:
-        raise ClientKeysError("The client has no secret.")
-
-    return OctKey.import_key(client.client_secret)
 
 
 def client_key_errors(metadata):

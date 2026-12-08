@@ -1,6 +1,5 @@
 import time
 
-import pytest
 from authlib.common.security import generate_token
 from authlib.oauth2.rfc7636 import create_s256_code_challenge
 
@@ -66,14 +65,6 @@ def test_change_applies_without_restart(testapp, client, configure):
     assert res.json["error"] == "unsupported_grant_type"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Authlib answers 400 when client_secret_basic is not allowed, even if "
-        "the client sent an Authorization header (RFC 6749 §5.2 asks for 401)."
-    ),
-)
 def test_removed_auth_method_is_refused(testapp, client, configure):
     configure(
         metadata={"token_endpoint_auth_methods_supported": ["client_secret_post"]}
@@ -84,14 +75,6 @@ def test_removed_auth_method_is_refused(testapp, client, configure):
         res.json["error"],
         res.headers.get("WWW-Authenticate", "").split(" ")[0],
     ) == (401, "invalid_client", "Basic")
-
-
-def test_removed_auth_method_gives_invalid_client(testapp, client, configure):
-    configure(
-        metadata={"token_endpoint_auth_methods_supported": ["client_secret_post"]}
-    )
-    res = client_credentials_token(testapp, client, status="*")
-    assert res.json["error"] == "invalid_client"
 
 
 def test_public_client_cannot_use_client_credentials(testapp, public_client):

@@ -192,7 +192,7 @@ def test_client_algorithm(app, testapp, rsa_key):
         },
     )
     token_request(testapp, assertion(client_id, rsa_key, "RS256"))
-    refused(testapp, assertion(client_id, rsa_key, "PS256"), "RS256")
+    refused(testapp, assertion(client_id, rsa_key, "PS256"), "registered algorithm")
 
 
 def test_issuer_as_audience(testapp, key_client, rsa_key):

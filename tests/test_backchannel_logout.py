@@ -475,6 +475,18 @@ def test_algorithm_without_key_is_shown(
     ]
 
 
+def test_unexpected_delivery_error_is_shown(logged_in, notified_client, monkeypatch):
+    def post_form(*args, **kwargs):
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(backchannel, "post_form", post_form)
+    code_id_token(logged_in, notified_client)
+    res = forget(logged_in).follow()
+    assert flashes(res, "error") == [
+        "Back-channel logout to Test client failed: unexpected."
+    ]
+
+
 def test_no_delivery_without_the_setting(
     logged_in, notified_client, outbound_urls, configure
 ):

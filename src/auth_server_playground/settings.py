@@ -548,17 +548,8 @@ def _metadata_model_errors(document):
     oidc = is_oidc_enabled(document)
     model = OpenIDProviderMetadata if oidc else AuthorizationServerMetadata
     published = published_metadata(document, base, urls)
-    # Authlib's OpenIDProviderMetadata leaves out the RFC 7009, 7636 and 7662
-    # keys, so the RFC 8414 keys are checked too. RP-Initiated Logout and
-    # Back-Channel Logout have their own metadata classes.
-    checks = [
-        (
-            model(published),
-            dict.fromkeys(
-                [*AuthorizationServerMetadata.REGISTRY_KEYS, *model.REGISTRY_KEYS]
-            ),
-        )
-    ]
+    # RP-Initiated Logout and Back-Channel Logout have their own metadata classes.
+    checks = [(model(published), model.REGISTRY_KEYS)]
     if oidc:
         checks.append((EndSessionMetadata(published), EndSessionMetadata.REGISTRY_KEYS))
         checks.append(

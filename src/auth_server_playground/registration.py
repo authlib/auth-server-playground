@@ -124,34 +124,20 @@ class RegistrationEndpoint(ClientRegistrationEndpoint):
         return None
 
     def extract_client_metadata(self, request):
-        metadata = checked_metadata(
+        return checked_metadata(
             super().extract_client_metadata(request),
             self.get_server_metadata(),
             self.allow_private_addresses,
         )
-        # Authlib does not pass the metadata to generate_client_secret.
-        request.client_metadata = metadata
-        return metadata
 
     def generate_client_id(self, request):
         return secrets.token_urlsafe(18)
 
-    def generate_client_secret(self, request):
-        method = request.client_metadata["token_endpoint_auth_method"]
-        if method not in SECRET_AUTH_METHODS:
+    def generate_client_secret(self, request, client_metadata):
+        if client_metadata["token_endpoint_auth_method"] not in SECRET_AUTH_METHODS:
             return None
 
         return secrets.token_urlsafe(36)
-
-    def generate_client_info(self, request):
-        info = super().generate_client_info(request)
-        # Per RFC 7591 §3.2.1, client_secret_expires_at goes with a client_secret.
-        # Authlib sends both, with a null secret. Authlib main fixes it (PR #1071).
-        if info.get("client_secret") is None:
-            info.pop("client_secret", None)
-            info.pop("client_secret_expires_at", None)
-
-        return info
 
     def get_server_metadata(self):
         return current_metadata()

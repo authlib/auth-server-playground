@@ -37,7 +37,7 @@ def test_id_token(app, logged_in, client):
     token = id_token_for(logged_in, client, nonce="n-0S6_WzA2Mj")
     claims = token.claims
     assert claims["iss"] == "http://localhost"
-    assert claims["aud"] == ["confidential-client"]
+    assert claims["aud"] == "confidential-client"
     assert claims["sub"] == COMPLETE_SUB
     assert claims["nonce"] == "n-0S6_WzA2Mj"
     assert claims["exp"] - claims["iat"] == 3600
@@ -135,7 +135,7 @@ def test_header_has_no_kid_without_an_active_key(app, client):
         SigningKey.query.filter_by(alg="RS256", active=True).update({"active": False})
         db.session.commit()
         stored = Client.query.filter_by(client_id=client["client_id"]).one()
-        header = PlaygroundOpenIDCode("", 3600, True).get_encode_header(stored)
+        header = PlaygroundOpenIDCode("", 3600).get_encode_header(stored)
 
     assert header == {"alg": "RS256"}
 

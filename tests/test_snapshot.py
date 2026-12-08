@@ -632,7 +632,7 @@ def test_pairwise_client_on_two_hosts_without_a_sector_is_refused(app):
             redirect_uris=["https://a.test/cb", "https://b.test/cb"],
         )
     ]
-    with pytest.raises(SnapshotError, match="redirect URIs on one host"):
+    with pytest.raises(SnapshotError, match="sector_identifier_uri"):
         check_snapshot(data)
 
 
@@ -674,7 +674,16 @@ def test_client_with_a_response_type_without_its_grant(app, client):
         snapshot["clients"][0]["client_metadata"]["grant_types"] = [
             "client_credentials"
         ]
+        with pytest.raises(SnapshotError, match="'code' response type needs"):
+            check_snapshot(snapshot)
+
+
+def test_client_with_a_grant_without_its_response_type(app, client):
+    """Authlib checks the other direction only."""
+    with app.app_context():
+        snapshot = export_snapshot()
+        snapshot["clients"][0]["client_metadata"]["response_types"] = []
         with pytest.raises(
-            SnapshotError, match="code needs the authorization_code grant"
+            SnapshotError, match="authorization_code needs a response type"
         ):
             check_snapshot(snapshot)

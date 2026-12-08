@@ -73,6 +73,9 @@ class PlaygroundSession(AuthorizationSession, AuthorizationSessionMixin):
     def is_consent_needed(self, request):
         return self.covering_consent(request) is None
 
+    def get_sid(self):
+        return self.session.get(SESSION_SID)
+
     def covering_consent(self, request):
         """Return the stored consent when it covers the scope, else None."""
         consent = stored_consent(self.user.id, request.client.client_id)

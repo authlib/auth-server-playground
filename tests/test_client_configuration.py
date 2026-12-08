@@ -124,8 +124,6 @@ def test_switch_to_a_public_client(testapp, registered):
     assert "client_secret" not in res.json
 
 
-# Authlib answers 204 through a Flask Response, which adds a Content-Type.
-@pytest.mark.filterwarnings("ignore::webtest.lint.WSGIWarning")
 def test_delete_the_client_with_its_tokens(app, testapp):
     registered = register(
         testapp,
@@ -155,7 +153,8 @@ def test_disabled_registration_keeps_the_clients(testapp, configure):
     client_credentials_token(testapp, registered)
 
 
-def test_switch_to_a_secret_method(testapp):
+def test_switch_to_a_secret_method_is_refused(testapp):
+    """A client without a secret cannot switch to a secret method."""
     registered = register(
         testapp, {**REGISTRATION, "token_endpoint_auth_method": "none"}
     ).json
@@ -163,8 +162,10 @@ def test_switch_to_a_secret_method(testapp):
         configuration_url(registered),
         {**REGISTRATION, "client_id": registered["client_id"]},
         headers=headers_of(registered),
+        status=400,
     )
-    assert res.json["client_secret"]
+    assert res.json["error"] == "invalid_client_metadata"
+    assert "Register a new client instead" in res.json["error_description"]
 
 
 def test_read_refuses_another_scheme(testapp, registered):
@@ -236,4 +237,7 @@ def test_replace_with_inconsistent_types(testapp, registered):
         status=400,
     )
     assert res.json["error"] == "invalid_client_metadata"
-    assert "code needs the authorization_code grant." in res.json["error_description"]
+    assert (
+        res.json["error_description"]
+        == "The 'code' response type needs the 'authorization_code' grant type."
+    )

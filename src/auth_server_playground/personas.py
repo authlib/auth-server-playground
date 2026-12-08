@@ -10,7 +10,6 @@ from faker import Faker
 
 from .models import Persona
 from .models import db
-from .subjects import subject_for
 
 #: The Faker locales offered for random personas, with their time zone.
 RANDOM_LOCALES = {
@@ -163,9 +162,12 @@ def default_personas():
     return [complete, minimal]
 
 
-def user_info(persona, scope, claims=None, client=None):
-    """Return the claims of the persona that the scope and the claims request give."""
-    info = UserInfo(persona.claims, sub=subject_for(persona, client))
+def user_info(persona, scope, claims=None):
+    """Return the claims of the persona that the scope and the claims request give.
+
+    The sub is the local one. The get_client_sub hooks give the sub of the client.
+    """
+    info = UserInfo(persona.claims, sub=persona.sub)
     if persona.picture_url:
         info["picture"] = persona.picture_url
 

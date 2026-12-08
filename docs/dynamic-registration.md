@@ -21,6 +21,8 @@ $ curl -s -H "Authorization: Bearer <REGISTRATION_ACCESS_TOKEN>" http://127.0.0.
 {"client_id": "WTq5BbF5l2fkN89OqWcLmPhu", "client_secret": "k9wuEF...5qCR", "client_id_issued_at": 1794920968, "client_secret_expires_at": 0, "grant_types": ["authorization_code"], "response_types": ["code"], "redirect_uris": ["http://127.0.0.1:8000/callback"], "token_endpoint_auth_method": "client_secret_basic", "client_name": "Demo app", "scope": "openid profile", "application_type": "web", "id_token_signed_response_alg": "RS256", "require_auth_time": false, "require_signed_request_object": false, "registration_client_uri": "http://127.0.0.1:3000/oauth/register/WTq5BbF5l2fkN89OqWcLmPhu", "registration_access_token": "6AZu5x...GUc"}
 ```
 
+A client registered without a secret cannot switch to a method that needs one: the server answers `invalid_client_metadata`, and the client must register again.
+
 The server applies the defaults of RFC 7591 §2: the `authorization_code` grant and the `code` response type.
 A client that sends only one of `grant_types` and `response_types` gets the other from it:
 

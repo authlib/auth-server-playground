@@ -68,8 +68,8 @@ $ curl -s -u demo:<SECRET> -d grant_type=authorization_code -d code=<CODE> -d re
 
 The server refuses a nonce that a stored code of the client already holds.
 A code is deleted once it is exchanged, so its nonce is then accepted again.
-The hybrid types `code id_token`, `code id_token token` and `code token` all need a `nonce` today.
-Per OIDC Core §3.3.2.1, the `nonce` is optional for `code token`: this is a gap of Authlib 1.10.0b1.
+The hybrid types `code id_token` and `code id_token token` need a `nonce`.
+Per OIDC Core §3.3.2.1, it is optional for `code token`.
 
 ## Response modes
 

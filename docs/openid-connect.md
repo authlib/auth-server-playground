@@ -145,7 +145,7 @@ The server verifies and reads the object as it does for the `request` parameter.
 
 The server fetches the URL when it shows the consent page, and again when the persona accepts.
 If the document changed in between, the server redirects to the client with `invalid_request_uri`.
-An error before the server knows the redirect URI, such as an unregistered `request_uri` or a failed fetch, gives an HTTP 400 response with `invalid_request_uri`.
+A `request_uri` that the server refuses or cannot fetch, such as an unregistered one, sends the browser to the redirect URI with `invalid_request_uri` and the `state` of the request.
 
 ## Conformance results
 

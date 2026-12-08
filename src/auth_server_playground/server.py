@@ -11,31 +11,29 @@ from authlib.integrations.sqla_oauth2 import create_revocation_endpoint
 from authlib.oauth2.form_post import FormPost
 from authlib.oauth2.multiple_response_types import MultipleResponseTypes
 from authlib.oauth2.rfc6749 import InvalidClientError
-from authlib.oauth2.rfc6749 import InvalidGrantError
 from authlib.oauth2.rfc6749 import grants
-from authlib.oauth2.rfc7523 import JWTBearerClientAssertion
 from authlib.oauth2.rfc7636 import CodeChallenge
+from authlib.oidc.backchannel import SessionIDClaimMixin
 from authlib.oidc.core import ClaimsParameter
+from authlib.oidc.core import ClientSecretJWTAuthentication
 from authlib.oidc.core import OpenIDCode
 from authlib.oidc.core import OpenIDHybridGrant
 from authlib.oidc.core import OpenIDImplicitGrant
 from authlib.oidc.core import OpenIDJWTAuthenticationRequest
+from authlib.oidc.core import PrivateKeyJWTAuthentication
 from authlib.oidc.core import UserInfoEndpoint
 from authlib.oidc.core.grants.util import is_openid_scope
 from authlib.oidc.prompt_create import PromptValues
+from authlib.oidc.registration import TokenEndpointAuthSigningAlg
 from authlib.oidc.rpinitiated import EndSessionEndpoint
 from flask import current_app
 from flask import g
 from flask import session
 from flask import url_for
-from joserfc import jwt
-from joserfc.errors import JoseError
-from joserfc.errors import UnsupportedAlgorithmError
 from sqlalchemy.exc import IntegrityError
 
 from .client_keys import ClientKeysError
 from .client_keys import public_keys
-from .client_keys import secret_key
 from .interaction import SESSION_SID
 from .interaction import end_browser_session
 from .interaction import remember_logout_client
@@ -56,15 +54,13 @@ from .personas import find_by_username
 from .personas import user_info
 from .registration import ConfigurationEndpoint
 from .registration import RegistrationEndpoint
-from .settings import HMAC_ALGORITHMS
-from .settings import JWT_AUTH_METHODS
 from .settings import USERINFO_ALGORITHMS
 from .settings import is_backchannel_logout_enabled
 from .settings import is_end_session_enabled
 from .settings import is_oidc_enabled
 from .snapshot import MAX_TIMESTAMP
 from .store import settings_row
-from .subjects import ClientPersona
+from .subjects import client_sub
 
 CACHE_KEY = "auth_server_playground.server"
 
@@ -97,8 +93,7 @@ class StoredCodeMixin:
             claims_request=getattr(request, "claims_request", None),
             code_challenge=request.payload.data.get("code_challenge"),
             code_challenge_method=request.payload.data.get("code_challenge_method"),
-            # Authlib has no hook for the sid of the ID tokens (Back-Channel
-            # §2.1). The token endpoint reads it from the code.
+            # SessionIDClaimMixin reads it from the code at the token endpoint.
             sid=session.get(SESSION_SID),
         )
         if is_openid_scope(request.scope):
@@ -138,26 +133,22 @@ class IDTokenHooks:
         return header
 
     def generate_user_info(self, user, scope, claims):
-        return user_info(user.persona, scope, claims, user.client)
+        return user_info(user, scope, claims)
+
+    def get_client_sub(self, client, sub):
+        return client_sub(client, sub)
 
 
-class BrowserSessionClaims:
-    """Add the browser session to the ID tokens of the authorization endpoint.
+class LogoutClientClaims:
+    """Add the client to the clients to notify at logout.
 
-    Authlib has no hook for the sid of the ID tokens. get_client_claims runs
-    when the grant builds an ID token, in the browser request. It also adds
-    the client to the clients to notify: the implicit flow stores no code.
+    get_client_claims runs when the grant builds an ID token, in the browser
+    request. The implicit flow stores no code, so it is the place to do it.
     """
 
-    sid_supported = False
-
     def get_client_claims(self, client):
-        claims = super().get_client_claims(client)
         remember_logout_client(client)
-        if self.sid_supported and (sid := session.get(SESSION_SID)):
-            claims["sid"] = sid
-
-        return claims
+        return super().get_client_claims(client)
 
 
 class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
@@ -173,7 +164,7 @@ class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
         db.session.commit()
 
     def authenticate_user(self, authorization_code):
-        return ClientPersona(authorization_code.persona, self.request.client)
+        return authorization_code.persona
 
     def revoke_authorization_code_tokens(self, code, client):
         """Revoke every token based on the code (RFC 6749 §4.1.2)."""
@@ -185,7 +176,7 @@ class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
 
 
 class PlaygroundOpenIDImplicitGrant(
-    BrowserSessionClaims, IDTokenHooks, OpenIDImplicitGrant
+    LogoutClientClaims, IDTokenHooks, OpenIDImplicitGrant
 ):
     def exists_nonce(self, nonce, request):
         """Accept every nonce. The server stores nothing in the implicit flow.
@@ -196,27 +187,18 @@ class PlaygroundOpenIDImplicitGrant(
 
 
 class PlaygroundOpenIDHybridGrant(
-    BrowserSessionClaims, StoredCodeMixin, IDTokenHooks, OpenIDHybridGrant
+    LogoutClientClaims, StoredCodeMixin, IDTokenHooks, OpenIDHybridGrant
 ):
     def exists_nonce(self, nonce, request):
         return code_nonce_exists(nonce, request)
 
 
 class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
-    def __init__(self, issuer, id_token_lifetime, sid_supported):
+    def __init__(self, issuer, id_token_lifetime):
         super().__init__(require_nonce=False)
         self.issuer = issuer
         # Authlib computes iat and exp from one clock reading.
         self.DEFAULT_EXPIRES_IN = id_token_lifetime
-        self.sid_supported = sid_supported
-
-    def get_authorization_code_claims(self, authorization_code):
-        # Authlib has no hook for the sid of the ID tokens.
-        claims = super().get_authorization_code_claims(authorization_code)
-        if self.sid_supported and authorization_code.sid:
-            claims["sid"] = authorization_code.sid
-
-        return claims
 
     def exists_nonce(self, nonce, request):
         return code_nonce_exists(nonce, request)
@@ -232,16 +214,6 @@ class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
     def end_session(self, end_session_request):
         g.logout_results = end_browser_session()
 
-    def resolve_client_from_id_token_claims(self, id_token_claims):
-        # Authlib resolves a string aud only, but its own ID tokens hold a
-        # one-element list. Per OIDC Core §2, both mean the same. Authlib main
-        # fixes it (9490bf5b): remove this override with the upgrade.
-        aud = id_token_claims.get("aud")
-        if isinstance(aud, list) and len(aud) == 1:
-            id_token_claims = {**id_token_claims, "aud": aud[0]}
-
-        return super().resolve_client_from_id_token_claims(id_token_claims)
-
 
 class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
     def __init__(self, issuer, resource_protector):
@@ -249,13 +221,13 @@ class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
         self.issuer = issuer
 
     def generate_user_info(self, user, scope, claims):
-        return user_info(user.persona, scope, claims, user.client)
+        return user_info(user, scope, claims)
+
+    def get_client_sub(self, client, sub):
+        return client_sub(client, sub)
 
     def get_token_user(self, token):
-        if token.persona is None:
-            return None
-
-        return ClientPersona(token.persona, token.get_client())
+        return token.persona
 
     def get_token_claims_request(self, token):
         return token.claims_request
@@ -321,25 +293,16 @@ class PlaygroundJWTAuthenticationRequest(OpenIDJWTAuthenticationRequest):
         return document
 
     def resolve_client_public_key(self, client):
-        # Authlib asks for the key before it reads the alg, even for alg none.
-        # joserfc calls resolve with the token.
-        # It does not call it for alg none, so an unsigned object fetches nothing.
-        def resolve(token):
-            if token.headers()["alg"] in HMAC_ALGORITHMS:
-                return secret_key(client)
+        # Authlib asks for it only for a signed object, so an unsigned object
+        # fetches nothing.
+        return public_keys(client, allow_private_addresses=self.allow_private_addresses)
 
-            return public_keys(
-                client, allow_private_addresses=self.allow_private_addresses
-            )
-
-        return resolve
+    def resolve_client_secret(self, client):
+        return client.client_secret or None
 
     def get_request_object_signing_algorithms(self, client):
-        # Per OIDC Registration §2, a client algorithm applies to all its
-        # request objects.
-        alg = client.client_metadata.get("request_object_signing_alg")
-        wanted = [alg] if alg else self.algorithms
-        return [candidate for candidate in wanted if candidate in self.algorithms]
+        # Authlib keeps the request_object_signing_alg of the client among them.
+        return self.algorithms
 
     def get_client_require_signed_request_object(self, client):
         return bool(client.client_metadata.get("require_signed_request_object"))
@@ -376,26 +339,8 @@ class PlaygroundResponseModes(MultipleResponseTypes):
 
 class PasswordGrant(grants.ResourceOwnerPasswordCredentialsGrant):
     def authenticate_user(self, username, password):
-        """Return the persona. The playground does not check passwords.
-
-        Authlib answers invalid_request when no user is found. Per RFC 6749
-        §5.2, invalid resource owner credentials give invalid_grant.
-        """
-        persona = find_by_username(username)
-        if persona is None:
-            raise InvalidGrantError("Invalid 'username' or 'password' in request.")
-
-        return persona
-
-    def generate_token(self, *args, include_refresh_token=True, **kwargs):
-        """Issue a refresh token only to a client that may use the refresh_token grant.
-
-        Authlib issues one to any client here. The code grant checks the client.
-        """
-        allowed = self.request.client.check_grant_type("refresh_token")
-        return super().generate_token(
-            *args, include_refresh_token=include_refresh_token and allowed, **kwargs
-        )
+        """Return the persona. The playground does not check passwords."""
+        return find_by_username(username)
 
 
 class RefreshTokenGrant(grants.RefreshTokenGrant):
@@ -425,21 +370,6 @@ class PlaygroundCodeChallenge(CodeChallenge):
         self.SUPPORTED_CODE_CHALLENGE_METHOD = list(methods)
         self.required_for = required_for
 
-    def __call__(self, grant):
-        if hasattr(grant, "validate_token_request"):
-            super().__call__(grant)
-            return
-
-        # Authlib hooks validate_token_request, which the hybrid grant lacks.
-        # The token endpoint checks the code verifier through the code grant.
-        grant.register_authorization_parameters(
-            {"code_challenge": str, "code_challenge_method": str}
-        )
-        grant.register_hook(
-            self.validate_code_challenge,
-            after=grant.validate_authorization_request_payload,
-        )
-
     def is_code_challenge_required(self, request):
         if self.required_for == "all":
             return True
@@ -447,88 +377,29 @@ class PlaygroundCodeChallenge(CodeChallenge):
         return super().is_code_challenge_required(request)
 
 
-class PlaygroundClientAssertion(JWTBearerClientAssertion):
-    """private_key_jwt or client_secret_jwt (RFC 7523 §2.2, OIDC Core §9)."""
+class AssertionHooks:
+    """The hooks of private_key_jwt and client_secret_jwt (RFC 7523 §2.2, OIDC Core §9)."""
 
-    def __init__(self, method, algorithms, issuer, allow_private_addresses):
+    def __init__(self, algorithms, issuer, allow_private_addresses):
         super().__init__()
-        self.CLIENT_AUTH_METHOD = method
-        self.algorithms = [alg for alg in algorithms if alg in JWT_AUTH_METHODS[method]]
+        # The server may disable some algorithms of the method.
+        self.ALGORITHMS = [alg for alg in algorithms if alg in type(self).ALGORITHMS]
         self.issuer = issuer
         self.allow_private_addresses = allow_private_addresses
 
-    def __call__(self, query_client, request):
-        # The Authlib dispatcher stops at the first exception, and
-        # JWTBearerClientAssertion raises one for a client of the other
-        # method. So each instance leaves these clients to the other one,
-        # before the jti is used.
-        method = self.claimed_method(query_client, request)
-        if method is not None and method != self.CLIENT_AUTH_METHOD:
-            return None
+    def check_algorithms(self):
+        """Refuse the assertions when the server has no algorithm for the method.
 
-        return super().__call__(query_client, request)
-
-    def claimed_method(self, query_client, request):
-        """Return the method of the client in the assertion, if it exists."""
-        assertion = request.form.get("client_assertion")
-        if (
-            request.form.get("client_assertion_type") != self.CLIENT_ASSERTION_TYPE
-            or not assertion
-        ):
-            return None
-
-        try:
-            _, claims = self.extract_assertion(assertion)
-        except InvalidClientError:
-            return None
-
-        client_id = claims.get("sub")
-        client = query_client(client_id) if isinstance(client_id, str) else None
-        return client.token_endpoint_auth_method if client else None
-
-    def get_audiences(self):
-        return [issuer_for(self.issuer), url_for("oauth.issue_token", _external=True)]
-
-    def resolve_client_public_key(self, client):
-        # Authlib calls jwt.decode without algorithms, and joserfc then
-        # accepts HS256, RS256 and ES256 only, whatever the server publishes.
-        # So process_assertion_claims passes the algorithms itself. An empty
-        # list must be refused here: joserfc would take it as "use the
-        # defaults". It also avoids fetching the jwks_uri for nothing.
-        if not self.algorithms:
+        joserfc would read an empty list as its default algorithms. It also
+        avoids fetching the jwks_uri for nothing.
+        """
+        if not self.ALGORITHMS:
             raise InvalidClientError(
                 description=f"The server has no algorithm for {self.CLIENT_AUTH_METHOD}."
             )
 
-        try:
-            if self.CLIENT_AUTH_METHOD == "client_secret_jwt":
-                key = secret_key(client)
-            else:
-                key = public_keys(
-                    client, allow_private_addresses=self.allow_private_addresses
-                )
-        except ClientKeysError as error:
-            raise InvalidClientError(description=error.description) from error
-
-        required = client.client_metadata.get("token_endpoint_auth_signing_alg")
-
-        # Authlib ignores token_endpoint_auth_signing_alg of the client.
-        def resolve(token):
-            if required and token.headers()["alg"] != required:
-                raise UnsupportedAlgorithmError(f"The client signs with {required}.")
-
-            return key
-
-        return resolve
-
-    def process_assertion_claims(self, assertion, resolve_key):
-        try:
-            token = jwt.decode(assertion, resolve_key, algorithms=self.algorithms)
-        except JoseError as error:
-            raise InvalidClientError(description=error.description) from error
-
-        self.verify_claims(token.claims)
-        return token.claims
+    def get_audiences(self):
+        return [issuer_for(self.issuer), url_for("oauth.issue_token", _external=True)]
 
     def validate_jti(self, claims, jti):
         # A huge exp would overflow the integer column.
@@ -547,6 +418,29 @@ class PlaygroundClientAssertion(JWTBearerClientAssertion):
             return False
 
         return True
+
+
+class PlaygroundClientSecretJWT(AssertionHooks, ClientSecretJWTAuthentication):
+    def resolve_client_secret(self, client):
+        self.check_algorithms()
+        return client.client_secret
+
+
+class PlaygroundPrivateKeyJWT(AssertionHooks, PrivateKeyJWTAuthentication):
+    def resolve_client_public_key(self, client):
+        self.check_algorithms()
+        try:
+            return public_keys(
+                client, allow_private_addresses=self.allow_private_addresses
+            )
+        except ClientKeysError as error:
+            raise InvalidClientError(description=error.description) from error
+
+
+ASSERTION_METHODS = {
+    "client_secret_jwt": PlaygroundClientSecretJWT,
+    "private_key_jwt": PlaygroundPrivateKeyJWT,
+}
 
 
 GRANTS = {
@@ -614,6 +508,18 @@ def configured(cls, **attributes):
     return type(cls.__name__, (cls,), attributes)
 
 
+def with_sid(cls, sid_supported):
+    """Return cls, with the sid in its ID tokens when the server publishes it.
+
+    Per Back-Channel §2.1, the sid goes in the ID tokens when
+    backchannel_logout_session_supported is true.
+    """
+    if not sid_supported:
+        return cls
+
+    return type(cls.__name__, (SessionIDClaimMixin, cls), {})
+
+
 def build_server(document):
     """Build an authorization server that follows the configuration document."""
     metadata = document["metadata"]
@@ -668,8 +574,8 @@ def build_server(document):
 
         if grant_type == "authorization_code" and is_oidc_enabled(document):
             extensions.append(
-                PlaygroundOpenIDCode(
-                    metadata["issuer"], settings["id_token_lifetime"], sid_supported
+                with_sid(PlaygroundOpenIDCode, sid_supported)(
+                    metadata["issuer"], settings["id_token_lifetime"]
                 )
             )
 
@@ -682,11 +588,10 @@ def build_server(document):
         ):
             server.register_grant(
                 configured(
-                    cls,
+                    with_sid(cls, sid_supported),
                     RESPONSE_TYPES=cls.RESPONSE_TYPES & listed,
                     issuer=metadata["issuer"],
                     DEFAULT_EXPIRES_IN=settings["id_token_lifetime"],
-                    sid_supported=sid_supported,
                 ),
                 extensions,
             )
@@ -702,19 +607,22 @@ def build_server(document):
     if settings["revocation_enabled"]:
         jwt_methods |= set(revocation_methods)
 
-    for method in JWT_AUTH_METHODS:
+    for method, cls in ASSERTION_METHODS.items():
         if method not in jwt_methods:
             continue
 
         server.register_client_auth_method(
             method,
-            PlaygroundClientAssertion(
-                method,
+            cls(
                 metadata["token_endpoint_auth_signing_alg_values_supported"],
                 metadata["issuer"],
                 settings["outbound_private_addresses"],
             ),
         )
+
+    # Per OIDC Registration §2, a client may require one algorithm for its
+    # assertions at the token endpoint.
+    server.register_extension(TokenEndpointAuthSigningAlg())
 
     if settings["revocation_enabled"]:
         endpoint = create_revocation_endpoint(db.session, Token)
