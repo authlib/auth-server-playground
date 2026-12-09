@@ -260,15 +260,54 @@ def test_client_id_must_be_the_audience(logged_in, logout_client, client):
 
 
 def test_without_hint_asks_for_confirmation(logged_in, logout_client):
+    """After the confirmation, the server redirects to the registered URI."""
     id_token(logged_in, logout_client)
-    params = {"client_id": "logout-client", "post_logout_redirect_uri": LOGOUT_URI}
+    params = {
+        "client_id": "logout-client",
+        "post_logout_redirect_uri": LOGOUT_URI,
+        "state": "s",
+    }
     res = logged_in.get("/oauth/end-session", params)
     assert "Test client" in res.html.select_one("h2").get_text()
     assert is_logged_in(logged_in, logout_client)
 
+    res = res.forms["end-session"].submit("confirm", status=303)
+    assert res.location == f"{LOGOUT_URI}?state=s"
+    assert_logged_out(logged_in, logout_client)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"client_id": "logout-client"},
+        {
+            "client_id": "logout-client",
+            "post_logout_redirect_uri": "http://other.test/",
+        },
+        {"post_logout_redirect_uri": LOGOUT_URI},
+    ],
+    ids=["without-uri", "unregistered-uri", "without-client"],
+)
+def test_confirmation_without_trusted_uri(logged_in, logout_client, params):
+    res = logged_in.get("/oauth/end-session", params)
     res = res.forms["end-session"].submit("confirm", status=200)
     assert res.html.select_one("#logged-out")
-    assert_logged_out(logged_in, logout_client)
+
+
+def test_confirmation_after_the_persona_left(logged_in, logout_client):
+    """A persona forgotten in another tab confirms nothing: no redirection."""
+    params = {"client_id": "logout-client", "post_logout_redirect_uri": LOGOUT_URI}
+    form = logged_in.get("/oauth/end-session", params).forms["end-session"]
+    forget(logged_in)
+    res = form.submit("confirm", status=200)
+    assert res.html.select_one("#logged-out")
+
+
+def test_without_persona_no_redirection(testapp, logout_client):
+    """Without a persona, nobody confirms: the server does not redirect."""
+    params = {"client_id": "logout-client", "post_logout_redirect_uri": LOGOUT_URI}
+    res = testapp.get("/oauth/end-session", params, status=200)
+    assert res.html.select_one("#logged-out")
 
 
 def test_confirmation_needs_the_csrf_token(logged_in, logout_client):

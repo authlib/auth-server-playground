@@ -214,6 +214,14 @@ class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
     def end_session(self, end_session_request):
         g.logout_results = end_browser_session()
 
+    def is_post_logout_redirect_uri_legitimate(
+        self, request, post_logout_redirect_uri, client, logout_hint
+    ):
+        # Per RP-Initiated §3, a redirection without id_token_hint needs other
+        # means to trust the URI. Here, the user confirmed the logout. Authlib
+        # already checked that the URI is registered for the client.
+        return g.get("logout_confirmed", False)
+
 
 class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
     def __init__(self, issuer, resource_protector):

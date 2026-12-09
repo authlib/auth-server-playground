@@ -294,23 +294,32 @@ def end_session():
         query = urlencode(list(request.values.items(multi=True)))
         return redirect(f"{url_for('oauth.end_session')}?{query}", 303)
 
+    # Only the confirmation form posts here now. Its check comes before the
+    # validation: the confirmation of a persona logout lets the server
+    # redirect without a hint.
+    persona = current_persona()
+    confirmed = request.method == "POST"
+    if confirmed:
+        csrf.protect()
+        g.logout_confirmed = persona is not None
+
     server = get_server()
     try:
         end_session_request = server.validate_endpoint_request("end_session")
     except OAuth2Error as error:
         return server.handle_error_response(request, error)
 
-    persona = current_persona()
-    if persona is not None and needs_logout_confirmation(end_session_request, persona):
-        if request.method != "POST":
-            return render_template(
-                "interaction/end_session.html",
-                form=EndSessionForm(),
-                client=end_session_request.client,
-                persona=persona,
-            )
-
-        csrf.protect()
+    if (
+        not confirmed
+        and persona is not None
+        and needs_logout_confirmation(end_session_request, persona)
+    ):
+        return render_template(
+            "interaction/end_session.html",
+            form=EndSessionForm(),
+            client=end_session_request.client,
+            persona=persona,
+        )
 
     response = server.create_endpoint_response("end_session", end_session_request)
     return response or render_template(

@@ -33,19 +33,26 @@ Location: http://127.0.0.1:8000/logged-out?state=xyz
 
 curl has no persona in its session, so this logs nothing out.
 
-The server redirects only when the `id_token_hint` is valid and the URI is one of the registered URIs.
+The server redirects only to one of the registered URIs.
 With a valid hint and no URI, or an unregistered one, the server logs the persona out and shows the **You are logged out** page.
 An invalid hint gets an HTTP 400 response with `invalid_request`.
+
+Without `id_token_hint`, the server asks the user to confirm the logout.
 Per RP-Initiated Logout §3, a server must not redirect without a valid `id_token_hint`, unless it has other means to trust the URI.
-This server has none.
+Here, the confirmation is that means.
+Pick a persona again with the authorization URL of [Try OpenID Connect](openid-connect.md), then open this URL:
 
-Pick a persona again with the authorization URL of [Try OpenID Connect](openid-connect.md), then open `http://127.0.0.1:3000/oauth/end-session` with no parameters:
+```text
+http://127.0.0.1:3000/oauth/end-session?client_id=demo&post_logout_redirect_uri=http://127.0.0.1:8000/logged-out&state=xyz
+```
 
-1. The server shows the page **A request asks to log you out**, with the persona.
+1. The server shows the page **demo asks to log you out**, with the persona.
 2. Click **Log out** to log the persona out, or **Stay logged in** to keep the session.
-3. After **Log out**, the page **You are logged out** shows.
+3. After **Log out**, the server redirects the browser to `http://127.0.0.1:8000/logged-out?state=xyz`.
 
-With no persona in the session, the server shows the **You are logged out** page at once.
+**Stay logged in** goes to the server home page, not to the client.
+Without `client_id`, or with an unregistered URI, the page **You are logged out** shows after **Log out**.
+With no persona in the session, nobody confirms: the server shows the **You are logged out** page at once, and does not redirect.
 The server also asks for a confirmation when the `id_token_hint` is valid but belongs to another persona than the one in the session.
 
 The **End session endpoint** switch of the **Server** page turns the endpoint off.
