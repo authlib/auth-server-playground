@@ -45,15 +45,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A PEP 440 pre-release or dev release, such as 1.0.0b1, 1.0.0rc1
+          # or 1.0.0.dev1, is not the latest release.
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" =~ (a|b|rc)[0-9]+|\.dev[0-9]+ ]]; then
+            prerelease=(--prerelease)
+          fi
+
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
+            if [[ ${#prerelease[@]} -gt 0 ]]; then
+              gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease
+            fi
           else
             gh release create "$GITHUB_REF_NAME" dist/* \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
-              --generate-notes
+              --generate-notes \
+              "${prerelease[@]}"
           fi
 
   publish:
