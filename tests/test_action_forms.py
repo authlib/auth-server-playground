@@ -46,20 +46,29 @@ def targets(app, logged_in, client, dynamic_client, persona):
     pid = persona["id"]
     cid = client["client_id"]
     return {
-        "renew": ("/en/server/initial-access-token", "/en/server"),
-        "defaults": ("/en/server/defaults", "/en/server"),
-        "rotate": ("/en/keys/RS256/rotate", "/en/keys"),
-        "remove_key": (f"/en/keys/{kid}/delete", "/en/keys"),
-        "remove_dynamic": ("/en/dynamic-clients/delete", "/en/dynamic-clients/delete"),
-        "regenerate": (f"/en/clients/{cid}/secret", f"/en/clients/{cid}"),
-        "remove_client": (f"/en/clients/{cid}/delete", f"/en/clients/{cid}"),
-        "random": ("/en/personas/random", "/en/personas"),
-        "avatar": (f"/en/personas/{pid}/avatar", f"/en/personas/{pid}"),
-        "revoke": (
-            f"/en/personas/{pid}/consents/{consent_id}/revoke",
-            f"/en/personas/{pid}",
+        "renew": ("/admin/en/server/initial-access-token", "/admin/en/server"),
+        "defaults": ("/admin/en/server/defaults", "/admin/en/server"),
+        "rotate": ("/admin/en/keys/RS256/rotate", "/admin/en/keys"),
+        "remove_key": (f"/admin/en/keys/{kid}/delete", "/admin/en/keys"),
+        "remove_dynamic": (
+            "/admin/en/dynamic-clients/delete",
+            "/admin/en/dynamic-clients/delete",
         ),
-        "remove_persona": (f"/en/personas/{pid}/delete", f"/en/personas/{pid}"),
+        "regenerate": (f"/admin/en/clients/{cid}/secret", f"/admin/en/clients/{cid}"),
+        "remove_client": (
+            f"/admin/en/clients/{cid}/delete",
+            f"/admin/en/clients/{cid}",
+        ),
+        "random": ("/admin/en/personas/random", "/admin/en/personas"),
+        "avatar": (f"/admin/en/personas/{pid}/avatar", f"/admin/en/personas/{pid}"),
+        "revoke": (
+            f"/admin/en/personas/{pid}/consents/{consent_id}/revoke",
+            f"/admin/en/personas/{pid}",
+        ),
+        "remove_persona": (
+            f"/admin/en/personas/{pid}/delete",
+            f"/admin/en/personas/{pid}",
+        ),
     }
 
 
@@ -96,13 +105,19 @@ def test_action_with_a_bad_token_goes_back_to_the_referrer(
     assert state(app) == before
 
 
+def test_public_action_without_a_referrer_goes_to_the_home_page(testapp):
+    res = testapp.post("/interaction/persona/random")
+    assert urlsplit(res.location).path == "/"
+    assert INVALID_TOKEN in error_message(res.follow())
+
+
 def test_random_persona_of_the_selector_with_a_bad_token(app, testapp):
     before = state(app)
     res = testapp.post(
         "/interaction/persona/random",
-        headers={"Referer": "http://localhost/interaction/persona?next=/en/"},
+        headers={"Referer": "http://localhost/interaction/persona?next=/admin/en/"},
     )
-    assert res.location.endswith("/interaction/persona?next=/en/")
+    assert res.location.endswith("/interaction/persona?next=/admin/en/")
     assert INVALID_TOKEN in error_message(res.follow())
     assert state(app) == before
 
@@ -114,23 +129,23 @@ def test_action_without_a_usable_referrer_goes_to_the_admin_home(
     testapp, targets, headers
 ):
     res = testapp.post(targets["defaults"][0], headers=headers)
-    assert res.location.endswith("/en/")
+    assert res.location.endswith("/admin/en/")
     assert INVALID_TOKEN in error_message(res.follow())
 
 
 def test_admin_home_follows_the_language_of_the_url(testapp):
-    res = testapp.post("/fr/server/defaults")
-    assert res.location.endswith("/fr/")
+    res = testapp.post("/admin/fr/server/defaults")
+    assert res.location.endswith("/admin/fr/")
 
 
 @pytest.mark.parametrize(
     "url",
     [
-        "/en/server",
-        "/en/clients/new",
-        "/en/personas/new",
-        "/en/snapshot",
-        "/interaction/persona?next=/en/",
+        "/admin/en/server",
+        "/admin/en/clients/new",
+        "/admin/en/personas/new",
+        "/admin/en/snapshot",
+        "/interaction/persona?next=/admin/en/",
     ],
 )
 def test_form_with_a_bad_token_shows_again(app, testapp, persona, url):
@@ -201,7 +216,7 @@ def test_token_never_expires(app, make_app):
 
 def test_admin_random_persona_with_a_bad_locale(app, testapp):
     before = state(app)
-    form = testapp.get("/en/personas").forms["random"]
+    form = testapp.get("/admin/en/personas").forms["random"]
     form["random-locale"].force_value("xx_XX")
     page = form.submit().follow()
     assert WRONG_LOCALE in error_message(page)
@@ -210,17 +225,17 @@ def test_admin_random_persona_with_a_bad_locale(app, testapp):
 
 
 def test_confirm_import_without_a_snapshot_says_so(testapp):
-    page = testapp.get("/en/snapshot")
+    page = testapp.get("/admin/en/snapshot")
     token = page.forms["import"]["csrf_token"].value
-    res = testapp.post("/en/snapshot/confirm", {"csrf_token": token})
+    res = testapp.post("/admin/en/snapshot/confirm", {"csrf_token": token})
     assert "This snapshot cannot be imported" in error_message(res.follow())
 
 
 def test_preview_with_a_bad_token_shows_the_error(testapp):
     """The preview changes nothing: its form checks the token itself."""
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["csrf_token"] = "bad"
-    res = testapp.post("/en/server/preview", form.submit_fields())
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
     assert res.status_int == 200
     assert "<code>csrf_token</code>" in res.html.select_one('[role="alert"]').decode()
 
@@ -231,15 +246,15 @@ def test_referrer_out_of_the_app_root_is_not_followed(testapp, targets):
         targets["defaults"][0],
         headers={"X-Forwarded-Prefix": "/auth", "Referer": "http://localhost/other/"},
     )
-    assert res.location.endswith("/auth/en/")
+    assert res.location.endswith("/auth/admin/en/")
 
 
 @pytest.mark.parametrize("proxy_fix", [True])
 def test_https_post_needs_no_referrer(app, testapp):
     res = testapp.post(
-        "/en/server/defaults",
+        "/admin/en/server/defaults",
         {"csrf_token": csrf_token(testapp)},
         headers={"X-Forwarded-Proto": "https"},
     )
-    assert res.location.endswith("/en/server")
+    assert res.location.endswith("/admin/en/server")
     assert res.follow().html.select('[data-type="success"]')

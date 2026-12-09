@@ -210,7 +210,7 @@ def after_interaction():
     if next_url and is_local_path(next_url):
         return redirect(next_url)
 
-    return redirect(url_for("admin.index"))
+    return redirect(url_for("root"))
 
 
 def authorization_params(next_url):

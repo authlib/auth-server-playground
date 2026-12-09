@@ -29,6 +29,7 @@ from .keys import delete_key
 from .keys import public_jwks
 from .keys import rotate_key as rotate_signing_key
 from .metadata import current_metadata
+from .metadata import discovery_urls
 from .models import Client
 from .models import Consent
 from .models import Persona
@@ -40,7 +41,6 @@ from .personas import render_avatar
 from .settings import ENDPOINTS
 from .settings import InvalidDocument
 from .settings import default_document
-from .settings import is_oidc_enabled
 from .settings import signing_algorithms
 from .settings import unsupported_values
 from .settings import validate_document
@@ -53,7 +53,7 @@ from .store import delete_dynamic_clients
 from .store import dynamic_clients
 from .store import save_document
 
-bp = Blueprint("admin", __name__, url_prefix="/<lang:lang_code>")
+bp = Blueprint("admin", __name__, url_prefix="/admin/<lang:lang_code>")
 
 
 @bp.context_processor
@@ -83,15 +83,12 @@ def client_rows(document):
 @bp.route("/")
 def index():
     document = current_document()
+    metadata_url, discovery_url = discovery_urls(document)
     return render_template(
         "admin/index.html",
         metadata=current_metadata(document),
-        metadata_url=url_for("oauth.server_metadata", _external=True),
-        discovery_url=(
-            url_for("oauth.openid_configuration", _external=True)
-            if is_oidc_enabled(document)
-            else None
-        ),
+        metadata_url=metadata_url,
+        discovery_url=discovery_url,
         endpoints=ENDPOINTS,
         client_count=Client.query.count(),
         persona_count=Persona.query.count(),

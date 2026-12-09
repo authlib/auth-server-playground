@@ -6,6 +6,10 @@ The environment variables are in [Configuration](configuration.md).
 The web interface has no authentication.
 Anyone who reaches it can read the client secrets, export a snapshot, and replace the configuration, the personas and the clients.
 Only expose the server to people who may change it.
+All the pages of the web interface are under `/admin/`, and no other path starts with `/admin`.
+The proxy can restrict this prefix, for example to a list of addresses, and leave the OAuth 2.0 endpoints, the persona and consent pages and the home page public.
+The rule must match the decoded path, as an nginx `location` does: the server decodes `%61dmin` to `admin`.
+Behind a path prefix, the web interface is under `<prefix>/admin/`.
 
 The `auth-server-playground` command uses the Flask development server.
 It is enough for local tests.

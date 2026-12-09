@@ -36,12 +36,12 @@ def authorize_url(**params):
 
 def csrf_token(testapp):
     """Return a valid CSRF token. It works for every form of the session."""
-    return testapp.get("/en/server").forms["server"]["csrf_token"].value
+    return testapp.get("/admin/en/server").forms["server"]["csrf_token"].value
 
 
 def forget(testapp, **kwargs):
     """Click « Forget persona » in the menu of the admin pages."""
-    return testapp.get("/en/").forms["forget"].submit(**kwargs)
+    return testapp.get("/admin/en/").forms["forget"].submit(**kwargs)
 
 
 def select_persona(testapp, persona):

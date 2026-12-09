@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 14:22+0100\n"
+"POT-Creation-Date: 2026-12-09 15:51+0100\n"
 "PO-Revision-Date: 2026-11-13 15:51+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -43,64 +43,64 @@ msgstr "Cette clé est active. Renouvelez-la d'abord."
 msgid "The key is deleted."
 msgstr "La clé est supprimée."
 
-#: src/auth_server_playground/admin.py:263
+#: src/auth_server_playground/admin.py:264
 #, python-format
 msgid "%(num)d dynamic client is deleted."
 msgid_plural "%(num)d dynamic clients are deleted."
 msgstr[0] "%(num)d client dynamique est supprimé."
 msgstr[1] "%(num)d clients dynamiques sont supprimés."
 
-#: src/auth_server_playground/admin.py:279
+#: src/auth_server_playground/admin.py:280
 msgid "The client is created."
 msgstr "Le client est créé."
 
-#: src/auth_server_playground/admin.py:308
+#: src/auth_server_playground/admin.py:309
 msgid "The client is saved."
 msgstr "Le client est enregistré."
 
-#: src/auth_server_playground/admin.py:316
+#: src/auth_server_playground/admin.py:317
 msgid "This client has no secret."
 msgstr "Ce client n'a pas de secret."
 
-#: src/auth_server_playground/admin.py:321
+#: src/auth_server_playground/admin.py:322
 msgid "The client secret is regenerated."
 msgstr "Le secret du client est régénéré."
 
-#: src/auth_server_playground/admin.py:329
+#: src/auth_server_playground/admin.py:330
 msgid "The client is deleted."
 msgstr "Le client est supprimé."
 
-#: src/auth_server_playground/admin.py:351
+#: src/auth_server_playground/admin.py:352
 msgid "The persona is created."
 msgstr "La persona est créée."
 
-#: src/auth_server_playground/admin.py:359
+#: src/auth_server_playground/admin.py:360
 msgid "Choose a locale from the list."
 msgstr "Choisissez une langue dans la liste."
 
-#: src/auth_server_playground/admin.py:363
+#: src/auth_server_playground/admin.py:364
 msgid "A random persona is created."
 msgstr "Une persona aléatoire est créée."
 
-#: src/auth_server_playground/admin.py:390
+#: src/auth_server_playground/admin.py:391
 msgid "The persona is saved."
 msgstr "La persona est enregistrée."
 
-#: src/auth_server_playground/admin.py:413
+#: src/auth_server_playground/admin.py:414
 msgid "The consent is revoked."
 msgstr "Le consentement est révoqué."
 
-#: src/auth_server_playground/admin.py:423
+#: src/auth_server_playground/admin.py:424
 msgid "The persona is deleted."
 msgstr "La persona est supprimée."
 
-#: src/auth_server_playground/admin.py:438
-#: src/auth_server_playground/admin.py:451
+#: src/auth_server_playground/admin.py:439
+#: src/auth_server_playground/admin.py:452
 #, python-format
 msgid "This snapshot cannot be imported: %(error)s"
 msgstr "Impossible d'importer cet instantané : %(error)s"
 
-#: src/auth_server_playground/admin.py:453
+#: src/auth_server_playground/admin.py:454
 msgid "The snapshot is imported."
 msgstr "L'instantané est importé."
 
@@ -138,6 +138,7 @@ msgstr "Refuser"
 
 #: src/auth_server_playground/forms.py:174
 #: src/auth_server_playground/templates/admin/index.html:8
+#: src/auth_server_playground/templates/home.html:10
 msgid "Issuer"
 msgstr "Émetteur"
 
@@ -147,7 +148,7 @@ msgstr "Laisser vide pour utiliser l'URL de chaque requête."
 
 #: src/auth_server_playground/forms.py:180
 #: src/auth_server_playground/forms.py:584
-#: src/auth_server_playground/templates/admin/clients.html:22
+#: src/auth_server_playground/templates/admin/clients.html:21
 msgid "Grant types"
 msgstr "Types de grant"
 
@@ -382,7 +383,7 @@ msgstr "%(value)s (non pris en charge par le serveur)"
 
 #: src/auth_server_playground/forms.py:565
 #: src/auth_server_playground/templates/admin/client.html:63
-#: src/auth_server_playground/templates/admin/clients.html:20
+#: src/auth_server_playground/templates/admin/clients.html:19
 msgid "Client ID"
 msgstr "ID du client"
 
@@ -391,7 +392,7 @@ msgid "Leave empty to generate one. Letters, digits, and . _ ~ -"
 msgstr "Laisser vide pour en générer un. Lettres, chiffres et . _ ~ -"
 
 #: src/auth_server_playground/forms.py:570
-#: src/auth_server_playground/templates/admin/clients.html:19
+#: src/auth_server_playground/templates/admin/clients.html:18
 msgid "Name"
 msgstr "Nom"
 
@@ -802,6 +803,54 @@ msgstr "Copié !"
 msgid "Copy failed"
 msgstr "Échec de la copie"
 
+#: src/auth_server_playground/templates/admin/index.html:3
+#: src/auth_server_playground/templates/admin/layout.html:4
+#: src/auth_server_playground/templates/home.html:3
+msgid "Home"
+msgstr "Accueil"
+
+#: src/auth_server_playground/templates/home.html:7
+msgid "OAuth 2.0 and OpenID Connect server"
+msgstr "Serveur OAuth 2.0 et OpenID Connect"
+
+#: src/auth_server_playground/templates/home.html:8
+msgid ""
+"This server is a playground to test OAuth 2.0 and OpenID Connect clients."
+" A client finds its endpoints in the metadata."
+msgstr ""
+"Ce serveur sert à tester des clients OAuth 2.0 et OpenID Connect. Un "
+"client trouve ses endpoints dans les métadonnées."
+
+#: src/auth_server_playground/templates/admin/index.html:8
+#: src/auth_server_playground/templates/home.html:10
+msgid "Copy the issuer"
+msgstr "Copier l'émetteur"
+
+#: src/auth_server_playground/templates/admin/index.html:9
+#: src/auth_server_playground/templates/home.html:11
+msgid "Copy the metadata URL"
+msgstr "Copier l'URL des métadonnées"
+
+#: src/auth_server_playground/templates/admin/index.html:9
+#: src/auth_server_playground/templates/home.html:11
+msgid "Metadata"
+msgstr "Métadonnées"
+
+#: src/auth_server_playground/templates/admin/index.html:11
+#: src/auth_server_playground/templates/home.html:13
+msgid "Copy the discovery URL"
+msgstr "Copier l'URL de découverte"
+
+#: src/auth_server_playground/templates/admin/index.html:11
+#: src/auth_server_playground/templates/home.html:13
+msgid "Discovery"
+msgstr "Découverte"
+
+#: src/auth_server_playground/templates/admin/index.html:20
+#: src/auth_server_playground/templates/home.html:16
+msgid "Configure the server"
+msgstr "Configurer le serveur"
+
 #: src/auth_server_playground/templates/layout.html:19
 msgid "OAuth 2.0 demonstration server"
 msgstr "Serveur de démonstration OAuth 2.0"
@@ -810,7 +859,7 @@ msgstr "Serveur de démonstration OAuth 2.0"
 msgid "Error:"
 msgstr "Erreur :"
 
-#: src/auth_server_playground/templates/admin/clients.html:37
+#: src/auth_server_playground/templates/admin/clients.html:36
 #: src/auth_server_playground/templates/admin/index.html:39
 #: src/auth_server_playground/templates/layout.html:26
 msgid "Warning:"
@@ -833,7 +882,7 @@ msgid "Published metadata"
 msgstr "Métadonnées publiées"
 
 #: src/auth_server_playground/templates/admin/client.html:5
-#: src/auth_server_playground/templates/admin/clients.html:11
+#: src/auth_server_playground/templates/admin/clients.html:10
 msgid "New client"
 msgstr "Nouveau client"
 
@@ -905,31 +954,31 @@ msgstr "Supprime le client, ses codes, ses jetons et ses consentements."
 msgid "Delete the client"
 msgstr "Supprimer le client"
 
-#: src/auth_server_playground/templates/admin/clients.html:3
-#: src/auth_server_playground/templates/admin/clients.html:6
+#: src/auth_server_playground/templates/admin/clients.html:2
+#: src/auth_server_playground/templates/admin/clients.html:5
 #: src/auth_server_playground/templates/admin/index.html:26
 #: src/auth_server_playground/templates/admin/layout.html:4
 msgid "Clients"
 msgstr "Clients"
 
-#: src/auth_server_playground/templates/admin/clients.html:9
+#: src/auth_server_playground/templates/admin/clients.html:8
 #, python-format
 msgid "Delete the dynamic clients (%(count)s)"
 msgstr "Supprimer les clients dynamiques (%(count)s)"
 
-#: src/auth_server_playground/templates/admin/clients.html:21
+#: src/auth_server_playground/templates/admin/clients.html:20
 msgid "Authentication"
 msgstr "Authentification"
 
-#: src/auth_server_playground/templates/admin/clients.html:28
+#: src/auth_server_playground/templates/admin/clients.html:27
 msgid "dynamic"
 msgstr "dynamique"
 
-#: src/auth_server_playground/templates/admin/clients.html:38
+#: src/auth_server_playground/templates/admin/clients.html:37
 msgid "The server does not support:"
 msgstr "Le serveur ne prend pas en charge :"
 
-#: src/auth_server_playground/templates/admin/clients.html:51
+#: src/auth_server_playground/templates/admin/clients.html:50
 msgid "No client yet."
 msgstr "Aucun client pour l'instant."
 
@@ -958,37 +1007,12 @@ msgstr "Leurs codes, tokens et consentements sont supprimés aussi."
 msgid "Cancel"
 msgstr "Annuler"
 
-#: src/auth_server_playground/templates/admin/index.html:3
-#: src/auth_server_playground/templates/admin/layout.html:4
-msgid "Home"
-msgstr "Accueil"
-
 #: src/auth_server_playground/templates/admin/index.html:6
 #: src/auth_server_playground/templates/admin/layout.html:4
 #: src/auth_server_playground/templates/admin/server.html:4
 #: src/auth_server_playground/templates/admin/server.html:7
 msgid "Server"
 msgstr "Serveur"
-
-#: src/auth_server_playground/templates/admin/index.html:8
-msgid "Copy the issuer"
-msgstr "Copier l'émetteur"
-
-#: src/auth_server_playground/templates/admin/index.html:9
-msgid "Copy the metadata URL"
-msgstr "Copier l'URL des métadonnées"
-
-#: src/auth_server_playground/templates/admin/index.html:9
-msgid "Metadata"
-msgstr "Métadonnées"
-
-#: src/auth_server_playground/templates/admin/index.html:11
-msgid "Copy the discovery URL"
-msgstr "Copier l'URL de découverte"
-
-#: src/auth_server_playground/templates/admin/index.html:11
-msgid "Discovery"
-msgstr "Découverte"
 
 #: src/auth_server_playground/templates/admin/index.html:14
 #, python-format
@@ -998,10 +1022,6 @@ msgstr "Copier %(endpoint)s"
 #: src/auth_server_playground/templates/admin/index.html:18
 msgid "Grants:"
 msgstr "Grants :"
-
-#: src/auth_server_playground/templates/admin/index.html:20
-msgid "Configure the server"
-msgstr "Configurer le serveur"
 
 #: src/auth_server_playground/templates/admin/index.html:28
 msgid "Manage the clients"

@@ -12,12 +12,18 @@ csrf = CSRFProtect()
 
 
 def previous_page():
-    """Return the page that sent the request when it is on this host, else the admin home."""
+    """Return the page that sent the request when it is on this host.
+
+    Else return the home page of the admin or of the public pages.
+    """
     referrer = request.referrer
     if referrer and referrer.startswith(request.url_root):
         return referrer
 
-    return url_for("admin.index")
+    if request.blueprint == "admin":
+        return url_for("admin.index")
+
+    return url_for("root")
 
 
 def handle_csrf_error(error):

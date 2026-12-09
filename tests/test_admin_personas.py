@@ -17,14 +17,14 @@ def stored(app, sub):
 
 
 def test_personas_list(testapp, persona, other_persona):
-    res = testapp.get("/en/personas")
+    res = testapp.get("/admin/en/personas")
     assert persona["sub"] in res
     assert other_persona["sub"] in res
     assert res.html.select_one(f'img[src$="/personas/{persona["id"]}/picture.svg"]')
 
 
 def test_create_persona(app, testapp):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["sub"] = "carol-sub"
     form["preferred_username"] = "carol"
     form["email"] = "carol@example.com"
@@ -35,7 +35,7 @@ def test_create_persona(app, testapp):
     form["extra_claims"] = '{"department": "R&D"}'
     res = form.submit()
     claims = stored(app, "carol-sub")["claims"]
-    assert res.location.endswith(f"/en/personas/{stored(app, 'carol-sub')['id']}")
+    assert res.location.endswith(f"/admin/en/personas/{stored(app, 'carol-sub')['id']}")
     assert claims["preferred_username"] == "carol"
     assert claims["email_verified"] is True
     assert claims["birthdate"] == "1985-04-02"
@@ -49,7 +49,7 @@ def test_create_persona(app, testapp):
 
 
 def test_generated_sub(app, testapp):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["preferred_username"] = "dave"
     form.submit()
     with app.app_context():
@@ -60,20 +60,20 @@ def test_generated_sub(app, testapp):
 
 
 def test_username_must_be_unique(testapp, persona):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["preferred_username"] = persona["preferred_username"]
     assert "already" in text(form.submit(), "#wrap-preferred_username")
 
 
 def test_sub_must_be_unique(testapp, persona):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["sub"] = persona["sub"]
     assert "already" in text(form.submit(), "#wrap-sub")
 
 
 @pytest.mark.parametrize("value", ["[1, 2]", "{not json", '{"email": "x@example.com"}'])
 def test_invalid_extra_claims(app, testapp, value):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["extra_claims"] = value
     res = form.submit()
     assert res.status_int == 200
@@ -84,7 +84,7 @@ def test_invalid_extra_claims(app, testapp, value):
 
 def test_edit_persona(app, testapp, persona):
     before = stored(app, persona["sub"])
-    form = testapp.get(f"/en/personas/{persona['id']}").forms["persona"]
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
     assert form["address_locality"].value == "Paris"
     form["nickname"] = "Al"
     form.submit()
@@ -101,26 +101,26 @@ def test_edit_keeps_the_extra_claims(app, testapp, persona):
         row.claims = {**row.claims, "department": "R&D"}
         db.session.commit()
 
-    form = testapp.get(f"/en/personas/{persona['id']}").forms["persona"]
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
     assert "department" in form["extra_claims"].value
     form.submit()
     assert stored(app, persona["sub"])["claims"]["department"] == "R&D"
 
 
 def test_random_persona_from_admin(app, testapp):
-    form = testapp.get("/en/personas").forms["random"]
+    form = testapp.get("/admin/en/personas").forms["random"]
     form["random-locale"] = "fr_FR"
     res = form.submit()
     with app.app_context():
         persona = Persona.query.order_by(Persona.id.desc()).first()
         assert persona.claims["locale"] == "fr-FR"
 
-    assert res.location.endswith(f"/en/personas/{persona.id}")
+    assert res.location.endswith(f"/admin/en/personas/{persona.id}")
 
 
 def test_redraw_avatar(app, testapp, persona):
     before = stored(app, persona["sub"])["svg"]
-    testapp.get(f"/en/personas/{persona['id']}").forms["avatar"].submit()
+    testapp.get(f"/admin/en/personas/{persona['id']}").forms["avatar"].submit()
     assert stored(app, persona["sub"])["svg"] != before
 
 
@@ -135,33 +135,33 @@ def test_no_picture(testapp, other_persona):
 
 
 def test_unknown_persona(testapp):
-    testapp.get("/en/personas/999", status=404)
+    testapp.get("/admin/en/personas/999", status=404)
     testapp.get("/personas/999/picture.svg", status=404)
 
 
 def test_delete_persona_with_its_tokens(app, testapp, client, persona, legacy_grants):
     password_token(testapp, client, persona)
-    res = testapp.get(f"/en/personas/{persona['id']}").forms["delete"].submit()
-    assert res.location.endswith("/en/personas")
+    res = testapp.get(f"/admin/en/personas/{persona['id']}").forms["delete"].submit()
+    assert res.location.endswith("/admin/en/personas")
     with app.app_context():
         assert db.session.get(Persona, persona["id"]) is None
         assert Token.query.filter_by(persona_id=persona["id"]).count() == 0
 
 
 def test_persona_page_has_unique_ids(testapp, persona):
-    res = testapp.get(f"/en/personas/{persona['id']}")
+    res = testapp.get(f"/admin/en/personas/{persona['id']}")
     ids = [element["id"] for element in res.html.select("[id]")]
     assert len(ids) == len(set(ids))
 
 
 def test_random_persona_from_the_selector(app, testapp):
-    page = testapp.get("/interaction/persona?next=/en/")
+    page = testapp.get("/interaction/persona?next=/admin/en/")
     res = page.forms["random"].submit()
-    assert res.location == "/en/"
+    assert res.location == "/admin/en/"
     with app.app_context():
         assert Persona.query.count() == 3
 
-    assert "Forget persona" in testapp.get("/en/")
+    assert "Forget persona" in testapp.get("/admin/en/")
 
 
 def test_random_persona_follows_the_language(app, testapp):
@@ -178,7 +178,7 @@ def test_selector_shows_the_avatars(testapp, persona):
 
 
 def test_edit_a_minimal_persona(app, testapp, other_persona):
-    form = testapp.get(f"/en/personas/{other_persona['id']}").forms["persona"]
+    form = testapp.get(f"/admin/en/personas/{other_persona['id']}").forms["persona"]
     assert form["birthdate"].value == ""
     form.submit()
     claims = stored(app, other_persona["sub"])["claims"]
@@ -187,48 +187,48 @@ def test_edit_a_minimal_persona(app, testapp, other_persona):
 
 
 def test_picture_claim_replaces_the_avatar(app, testapp, persona):
-    form = testapp.get(f"/en/personas/{persona['id']}").forms["persona"]
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
     form["picture"] = "https://alice.example/photo.png"
     form.submit()
-    res = testapp.get("/en/personas")
+    res = testapp.get("/admin/en/personas")
     assert res.html.select_one('img[src="https://alice.example/photo.png"]')
 
 
 def test_subject_with_a_slash(app, testapp, persona):
-    form = testapp.get(f"/en/personas/{persona['id']}").forms["persona"]
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
     form["sub"] = "users/42"
     form.submit()
-    res = testapp.get("/en/personas")
+    res = testapp.get("/admin/en/personas")
     url = res.html.select_one(f'img[src$="/personas/{persona["id"]}/picture.svg"]')
     testapp.get(url["src"])
 
 
 @pytest.mark.parametrize("value", ["x" * 256, "émile"])
 def test_invalid_subject(testapp, value):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["sub"] = value
     assert "ASCII" in text(form.submit(), "#wrap-sub")
 
 
 @pytest.mark.parametrize("value", ["1990", "0000-12-10", "1990-12-10"])
 def test_partial_birthdate(app, testapp, value):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["sub"] = "born"
     form["birthdate"] = value
     form.submit()
     assert stored(app, "born")["claims"]["birthdate"] == value
-    page = testapp.get(f"/en/personas/{stored(app, 'born')['id']}")
+    page = testapp.get(f"/admin/en/personas/{stored(app, 'born')['id']}")
     assert page.forms["persona"]["birthdate"].value == value
 
 
 def test_invalid_birthdate(testapp):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["birthdate"] = "10/12/1990"
     assert text(form.submit(), "#birthdate-error")
 
 
 def test_blank_extra_claims(app, testapp):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["sub"] = "blank"
     form["extra_claims"] = "  \n "
     form.submit()
@@ -241,16 +241,16 @@ def test_edit_keeps_unknown_address_keys(app, testapp, persona):
         row.claims = {**row.claims, "address": {"locality": "Paris", "floor": "3"}}
         db.session.commit()
 
-    testapp.get(f"/en/personas/{persona['id']}").forms["persona"].submit()
+    testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"].submit()
     address = stored(app, persona["sub"])["claims"]["address"]
     assert address == {"locality": "Paris", "floor": "3"}
 
 
 def test_no_redraw_with_a_picture_claim(testapp, persona):
-    form = testapp.get(f"/en/personas/{persona['id']}").forms["persona"]
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
     form["picture"] = "https://alice.example/photo.png"
     form.submit()
-    assert "avatar" not in testapp.get(f"/en/personas/{persona['id']}").forms
+    assert "avatar" not in testapp.get(f"/admin/en/personas/{persona['id']}").forms
 
 
 def test_redraw_updates_updated_at(app, testapp, persona):
@@ -259,17 +259,17 @@ def test_redraw_updates_updated_at(app, testapp, persona):
         row.claims = {**row.claims, "updated_at": 1}
         db.session.commit()
 
-    testapp.get(f"/en/personas/{persona['id']}").forms["avatar"].submit()
+    testapp.get(f"/admin/en/personas/{persona['id']}").forms["avatar"].submit()
     assert stored(app, persona["sub"])["claims"]["updated_at"] > 1
 
 
 def test_random_form_follows_the_language(testapp):
-    form = testapp.get("/fr/personas").forms["random"]
+    form = testapp.get("/admin/fr/personas").forms["random"]
     assert form["random-locale"].value == "fr_FR"
 
 
 def test_birthdate_that_does_not_exist(testapp):
-    form = testapp.get("/en/personas/new").forms["persona"]
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["birthdate"] = "1990-02-30"
     assert text(form.submit(), "#birthdate-error")
 
@@ -280,7 +280,7 @@ def test_edit_keeps_unknown_zoneinfo_and_locale(app, testapp, persona):
         row.claims = {**row.claims, "zoneinfo": "Etc/Unknown", "locale": "en-us"}
         db.session.commit()
 
-    testapp.get(f"/en/personas/{persona['id']}").forms["persona"].submit()
+    testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"].submit()
     claims = stored(app, persona["sub"])["claims"]
     assert claims["zoneinfo"] == "Etc/Unknown"
     assert claims["locale"] == "en-us"

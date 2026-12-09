@@ -93,6 +93,6 @@ def test_forget_persona_stays_under_the_prefix(app, testapp):
         {"csrf_token": csrf_token(testapp)},
         headers={"X-Forwarded-Prefix": "/auth"},
     )
-    assert urlsplit(res.location).path == "/auth/en/"
+    assert urlsplit(res.location).path == "/auth/admin/en/"
     # A refused token also redirects there, with an error flash.
     assert "_flashes" not in session_of(app, testapp)

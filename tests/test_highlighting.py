@@ -19,5 +19,5 @@ def test_stylesheet(testapp):
 
 
 def test_metadata_is_highlighted(testapp):
-    res = testapp.get("/en/server")
+    res = testapp.get("/admin/en/server")
     assert res.html.select_one("pre.highlight span.nt")

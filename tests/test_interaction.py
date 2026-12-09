@@ -43,7 +43,7 @@ def test_selected_persona_comes_back_to_the_authorization(testapp, client, perso
 
 def test_selection_without_next_goes_home(testapp, persona):
     res = select_form(testapp, "/interaction/persona", persona).submit()
-    assert urlparse(res.location).path == "/en/"
+    assert urlparse(res.location).path == "/"
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,7 @@ def test_external_next_is_ignored(testapp, persona, next_url):
     res = select_form(testapp, url, persona).submit()
     location = urlparse(res.location)
     assert location.netloc in ("", "localhost")
-    assert location.path == "/en/"
+    assert location.path == "/"
 
 
 def test_selector_lists_the_personas(testapp, other_persona):
@@ -91,15 +91,15 @@ def test_consent_denied(logged_in, client):
 
 def test_forget_persona(logged_in, client):
     res = forget(logged_in)
-    assert urlparse(res.location).path == "/en/"
+    assert urlparse(res.location).path == "/admin/en/"
     res = logged_in.get(code_url(client))
     assert urlparse(res.location).path == "/interaction/persona"
 
 
 def test_forget_without_persona(app, testapp):
-    assert not testapp.get("/en/").html.select_one("#forget")
+    assert not testapp.get("/admin/en/").html.select_one("#forget")
     res = testapp.post("/interaction/forget", {"csrf_token": csrf_token(testapp)})
-    assert urlparse(res.location).path == "/en/"
+    assert urlparse(res.location).path == "/admin/en/"
     # A refused token also redirects there, with an error flash.
     assert "_flashes" not in session_of(app, testapp)
 
@@ -110,9 +110,9 @@ def test_forget_refuses_get(logged_in):
 
 def test_forget_needs_the_csrf_token(logged_in, client):
     res = logged_in.post(
-        "/interaction/forget", headers={"Referer": "http://localhost/en/server"}
+        "/interaction/forget", headers={"Referer": "http://localhost/admin/en/server"}
     )
-    assert res.location.endswith("/en/server")
+    assert res.location.endswith("/admin/en/server")
     assert "Alice Martin" in logged_in.get(code_url(client))
 
 
@@ -162,7 +162,7 @@ def test_selector_does_not_name_an_unknown_client(testapp):
 
 
 def test_selector_without_a_client(testapp):
-    res = testapp.get("/interaction/persona?next=/en/")
+    res = testapp.get("/interaction/persona?next=/admin/en/")
     assert "asks you" not in res.html.select_one("main").get_text()
 
 

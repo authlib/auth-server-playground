@@ -3,6 +3,7 @@
 from flask import request
 from flask import url_for
 
+from .settings import is_oidc_enabled
 from .settings import published_metadata
 from .store import current_document
 
@@ -34,3 +35,12 @@ def current_metadata(document=None):
 
     issuer = issuer_for(document["metadata"]["issuer"])
     return published_metadata(document, issuer, endpoint_urls())
+
+
+def discovery_urls(document):
+    """Return the metadata URL, and the OpenID Connect discovery URL or None."""
+    discovery_url = None
+    if is_oidc_enabled(document):
+        discovery_url = url_for("oauth.openid_configuration", _external=True)
+
+    return url_for("oauth.server_metadata", _external=True), discovery_url

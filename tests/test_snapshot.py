@@ -146,7 +146,7 @@ def test_import_from_the_interface(app, testapp, client):
         snapshot = export_snapshot()
 
     snapshot["clients"] = []
-    form = testapp.get("/en/snapshot").forms["import"]
+    form = testapp.get("/admin/en/snapshot").forms["import"]
     form["file"] = Upload(
         "snapshot.json", json.dumps(snapshot).encode(), "application/json"
     )
@@ -171,12 +171,12 @@ def test_import_forgets_the_persona(app, logged_in):
     with app.app_context():
         snapshot = export_snapshot()
 
-    form = logged_in.get("/en/snapshot").forms["import"]
+    form = logged_in.get("/admin/en/snapshot").forms["import"]
     form["file"] = Upload(
         "snapshot.json", json.dumps(snapshot).encode(), "application/json"
     )
     form.submit().forms["confirm"].submit()
-    assert "Forget persona" not in logged_in.get("/en/")
+    assert "Forget persona" not in logged_in.get("/admin/en/")
 
 
 def test_import_a_large_snapshot(app, testapp):
@@ -194,7 +194,7 @@ def test_import_a_large_snapshot(app, testapp):
     ]
     snapshot["personas"].append(template)
     assert len(json.dumps(snapshot)) > 500_000
-    form = testapp.get("/en/snapshot").forms["import"]
+    form = testapp.get("/admin/en/snapshot").forms["import"]
     form["file"] = Upload(
         "snapshot.json", json.dumps(snapshot).encode(), "application/json"
     )
@@ -215,7 +215,7 @@ def test_import_a_large_snapshot(app, testapp):
     ],
 )
 def test_unreadable_file(testapp, content):
-    form = testapp.get("/en/snapshot").forms["import"]
+    form = testapp.get("/admin/en/snapshot").forms["import"]
     form["file"] = Upload("snapshot.json", content, "application/json")
     res = form.submit()
     assert res.status_int == 200
@@ -224,7 +224,7 @@ def test_unreadable_file(testapp, content):
 
 
 def test_import_needs_a_file(testapp):
-    res = testapp.get("/en/snapshot").forms["import"].submit()
+    res = testapp.get("/admin/en/snapshot").forms["import"].submit()
     assert res.status_int == 200
     assert "confirm" not in res.forms
 
@@ -233,7 +233,7 @@ def test_confirm_an_invalid_snapshot(app, testapp, client):
     with app.app_context():
         snapshot = export_snapshot()
 
-    form = testapp.get("/en/snapshot").forms["import"]
+    form = testapp.get("/admin/en/snapshot").forms["import"]
     form["file"] = Upload(
         "snapshot.json", json.dumps(snapshot).encode(), "application/json"
     )
@@ -246,7 +246,7 @@ def test_confirm_an_invalid_snapshot(app, testapp, client):
 
 
 def test_export_download(testapp):
-    res = testapp.get("/en/snapshot/export")
+    res = testapp.get("/admin/en/snapshot/export")
     assert res.content_type == "application/json"
     assert "attachment" in res.headers["Content-Disposition"]
     assert res.json["version"] == 1
@@ -485,7 +485,7 @@ def test_confirm_page_counts_the_keys(app, testapp):
     with app.app_context():
         snapshot = export_snapshot()
 
-    form = testapp.get("/en/snapshot").forms["import"]
+    form = testapp.get("/admin/en/snapshot").forms["import"]
     form["file"] = Upload(
         "snapshot.json", json.dumps(snapshot).encode(), "application/json"
     )

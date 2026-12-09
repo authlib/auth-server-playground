@@ -21,7 +21,7 @@ def text(res, selector):
 
 
 def new_client_form(testapp, **values):
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     form["client_name"] = "Demo"
     form["redirect_uris"] = "https://client.test/callback"
     form["grant_types"] = ["authorization_code", "refresh_token", "client_credentials"]
@@ -46,7 +46,7 @@ def stored(app, client_id):
 
 def test_create_client_with_a_chosen_id(app, testapp):
     res = new_client_form(testapp, client_id="my-client").submit()
-    assert res.location.endswith("/en/clients/my-client")
+    assert res.location.endswith("/admin/en/clients/my-client")
     client = stored(app, "my-client")
     assert client["client_secret"]
     assert client["client_metadata"]["client_name"] == "Demo"
@@ -85,7 +85,7 @@ def test_redirect_uris_must_be_urls(testapp):
 
 
 def test_edit_client(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["client_name"] = "Renamed"
     form["contacts"] = "dev@client.test\nops@client.test"
     form.submit()
@@ -95,48 +95,50 @@ def test_edit_client(app, testapp, client):
 
 
 def test_edit_client_keeps_its_secret(app, testapp, client):
-    testapp.get(f"/en/clients/{client['client_id']}").forms["client"].submit()
+    testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"].submit()
     assert stored(app, client["client_id"])["client_secret"] == client["client_secret"]
 
 
 def test_switch_to_a_confidential_method_creates_a_secret(app, testapp, public_client):
-    form = testapp.get(f"/en/clients/{public_client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{public_client['client_id']}").forms[
+        "client"
+    ]
     form["token_endpoint_auth_method"] = "client_secret_post"
     form.submit()
     assert stored(app, public_client["client_id"])["client_secret"]
 
 
 def test_switch_to_a_public_client_drops_the_secret(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["token_endpoint_auth_method"] = "none"
     form.submit()
     assert stored(app, client["client_id"])["client_secret"] == ""
 
 
 def test_regenerate_secret(app, testapp, client):
-    page = testapp.get(f"/en/clients/{client['client_id']}")
+    page = testapp.get(f"/admin/en/clients/{client['client_id']}")
     page.forms["regenerate"].submit()
     assert stored(app, client["client_id"])["client_secret"] != client["client_secret"]
     client_credentials_token(testapp, client, status=401)
 
 
 def test_public_client_has_no_regenerate_button(testapp, public_client):
-    page = testapp.get(f"/en/clients/{public_client['client_id']}")
+    page = testapp.get(f"/admin/en/clients/{public_client['client_id']}")
     assert "regenerate" not in page.forms
 
 
 def test_delete_client_with_its_tokens(app, testapp, client):
     client_credentials_token(testapp, client)
-    page = testapp.get(f"/en/clients/{client['client_id']}")
+    page = testapp.get(f"/admin/en/clients/{client['client_id']}")
     res = page.forms["delete"].submit()
-    assert res.location.endswith("/en/clients")
+    assert res.location.endswith("/admin/en/clients")
     with app.app_context():
         assert Client.query.filter_by(client_id=client["client_id"]).count() == 0
         assert Token.query.filter_by(client_id=client["client_id"]).count() == 0
 
 
 def test_unsupported_values_are_marked(testapp, client):
-    res = testapp.get(f"/en/clients/{client['client_id']}")
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
     assert "not supported" in text(res, 'label[for="grant_types-2"]')  # password
     assert "not supported" not in text(res, 'label[for="grant_types-0"]')
     password = res.html.select_one("#grant_types-2")
@@ -145,7 +147,7 @@ def test_unsupported_values_are_marked(testapp, client):
 
 
 def test_clients_list(testapp, client, public_client):
-    res = testapp.get("/en/clients")
+    res = testapp.get("/admin/en/clients")
     rows = text(res, "table")
     assert client["client_id"] in rows
     assert public_client["client_id"] in rows
@@ -153,14 +155,14 @@ def test_clients_list(testapp, client, public_client):
 
 
 def test_unknown_client(testapp):
-    testapp.get("/en/clients/unknown", status=404)
+    testapp.get("/admin/en/clients/unknown", status=404)
 
 
 def test_regenerate_without_a_secret(app, testapp, public_client):
-    page = testapp.get(f"/en/clients/{public_client['client_id']}")
+    page = testapp.get(f"/admin/en/clients/{public_client['client_id']}")
     form = page.forms["delete"]
     res = testapp.post(
-        f"/en/clients/{public_client['client_id']}/secret",
+        f"/admin/en/clients/{public_client['client_id']}/secret",
         {"regenerate-csrf_token": form["delete-csrf_token"].value},
     )
     assert "This client has no secret." in text(res.follow(), '[data-type="error"]')
@@ -169,7 +171,7 @@ def test_regenerate_without_a_secret(app, testapp, public_client):
 
 def test_home_without_warning_for_a_supported_client(testapp):
     new_client_form(testapp, client_id="fine").submit()
-    res = testapp.get("/en/")
+    res = testapp.get("/admin/en/")
     assert not res.html.select('[data-type="warning"]')
 
 
@@ -216,14 +218,14 @@ def set_metadata(app, client_id, **metadata):
 
 def test_edit_keeps_the_metadata_without_field(app, testapp, client):
     set_metadata(app, client["client_id"], jwks_uri="https://client.test/jwks")
-    testapp.get(f"/en/clients/{client['client_id']}").forms["client"].submit()
+    testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"].submit()
     metadata = stored(app, client["client_id"])["client_metadata"]
     assert metadata["jwks_uri"] == "https://client.test/jwks"
 
 
 def test_edit_removes_a_cleared_field(app, testapp, client):
     set_metadata(app, client["client_id"], logo_uri="https://client.test/logo.png")
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["logo_uri"] = ""
     form.submit()
     assert "logo_uri" not in stored(app, client["client_id"])["client_metadata"]
@@ -239,7 +241,7 @@ def test_edit_keeps_unknown_values(app, testapp, client):
             "urn:ietf:params:oauth:grant-type:jwt-bearer",
         ],
     )
-    res = testapp.get(f"/en/clients/{client['client_id']}")
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
     assert "not supported" in text(res, "#wrap-token_endpoint_auth_method")
     res.forms["client"].submit()
     metadata = stored(app, client["client_id"])["client_metadata"]
@@ -248,20 +250,20 @@ def test_edit_keeps_unknown_values(app, testapp, client):
 
 
 def test_client_page_has_unique_ids(testapp, client):
-    res = testapp.get(f"/en/clients/{client['client_id']}")
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
     ids = [element["id"] for element in res.html.select("[id]")]
     assert len(ids) == len(set(ids))
 
 
 def test_navigation_marks_the_clients_section(testapp, client):
-    res = testapp.get(f"/en/clients/{client['client_id']}")
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
     assert text(res, 'nav [aria-current="true"]') == "Clients"
     assert not res.html.select('nav [aria-current="page"]')
 
 
 def test_client_openid_fields(app, testapp, configure):
     configure(metadata={"id_token_signing_alg_values_supported": ["RS256", "ES256"]})
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     form["client_id"] = "oidc-client"
     form["redirect_uris"] = "https://client.test/cb"
     form["id_token_signed_response_alg"] = "ES256"
@@ -275,13 +277,13 @@ def test_client_openid_fields(app, testapp, configure):
 
 def test_client_userinfo_algorithm(app, testapp, configure):
     configure(metadata={"userinfo_signing_alg_values_supported": ["RS256", "ES256"]})
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     assert [option[0] for option in form["userinfo_signed_response_alg"].options] == [
         "",
         "RS256",
         "ES256",
     ]
-    assert "Unsigned JSON" in testapp.get("/en/clients/new")
+    assert "Unsigned JSON" in testapp.get("/admin/en/clients/new")
     form["client_id"] = "signed-client"
     form["redirect_uris"] = "https://client.test/cb"
     form["userinfo_signed_response_alg"] = "ES256"
@@ -300,13 +302,13 @@ def test_unpublished_userinfo_algorithm_is_marked(app, testapp, configure):
         client_secret="signed-secret",
         metadata={"userinfo_signed_response_alg": "ES256"},
     )
-    res = testapp.get("/en/clients/signed-client")
+    res = testapp.get("/admin/en/clients/signed-client")
     assert "ES256 (not supported by the server)" in res
-    assert "userinfo_signed_response_alg" in testapp.get("/en/clients")
+    assert "userinfo_signed_response_alg" in testapp.get("/admin/en/clients")
 
 
 def test_client_openid_fields_are_optional(app, testapp):
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     form["client_id"] = "plain-client"
     form.submit().follow()
     with app.app_context():
@@ -319,7 +321,7 @@ def test_client_openid_fields_are_optional(app, testapp):
 
 def test_no_openid_fields_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     assert "id_token_signed_response_alg" not in form.fields
     assert "userinfo_signed_response_alg" not in form.fields
 
@@ -337,7 +339,7 @@ def test_openid_values_are_kept_without_openid(app, testapp, configure, client):
         db.session.commit()
 
     configure(metadata={"scopes_supported": ["profile"]})
-    testapp.get("/en/clients/confidential-client").forms["client"].submit()
+    testapp.get("/admin/en/clients/confidential-client").forms["client"].submit()
     with app.app_context():
         stored = Client.query.filter_by(client_id="confidential-client").one()
         assert stored.client_metadata["default_max_age"] == 60
@@ -353,9 +355,9 @@ def test_disabled_algorithm_is_marked(app, testapp, configure):
         metadata={"id_token_signed_response_alg": "ES256"},
     )
     configure(metadata={"id_token_signing_alg_values_supported": ["RS256"]})
-    res = testapp.get("/en/clients/es-client")
+    res = testapp.get("/admin/en/clients/es-client")
     assert "ES256 (not supported by the server)" in res
-    assert "id_token_signed_response_alg" in testapp.get("/en/clients")
+    assert "id_token_signed_response_alg" in testapp.get("/admin/en/clients")
     res.forms["client"].submit().follow()
     assert (
         stored(app, "es-client")["client_metadata"]["id_token_signed_response_alg"]
@@ -370,7 +372,7 @@ def test_delete_client_deletes_its_assertions(app, testapp, client):
         )
         db.session.commit()
 
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["delete"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["delete"]
     form.submit()
     with app.app_context():
         assert ClientAssertion.query.count() == 0
@@ -392,7 +394,7 @@ def test_is_dynamic(app, client, dynamic_client):
 
 
 def test_private_key_jwt_client_has_no_secret(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["token_endpoint_auth_method"] = "private_key_jwt"
     form["jwks_uri"] = JWKS_URI
     form.submit()
@@ -477,7 +479,7 @@ def test_algorithm_must_fit_the_method(testapp):
 
 
 def test_request_object_settings(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["request_object_signing_alg"] = "RS256"
     form["require_signed_request_object"] = True
     form.submit()
@@ -487,14 +489,14 @@ def test_request_object_settings(app, testapp, client):
 
 
 def test_request_uris(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["request_uris"] = "https://client.test/a.jwt\n\nhttps://client.test/b.jwt\n"
     form.submit()
     assert metadata_of(app, client["client_id"])["request_uris"] == [
         "https://client.test/a.jwt",
         "https://client.test/b.jwt",
     ]
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     assert form["request_uris"].value == (
         "https://client.test/a.jwt\nhttps://client.test/b.jwt"
     )
@@ -523,7 +525,7 @@ def test_stored_request_uris_do_not_block_a_save_without_openid(
         db.session.commit()
 
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     # The OpenID Connect rules do not apply: the form hides request_uris.
     form.submit().follow()
     assert metadata_of(app, client["client_id"])["request_uris"] == [
@@ -532,7 +534,7 @@ def test_stored_request_uris_do_not_block_a_save_without_openid(
 
 
 def test_unsigned_request_objects_by_default(app, testapp, client):
-    testapp.get(f"/en/clients/{client['client_id']}").forms["client"].submit()
+    testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"].submit()
     assert "require_signed_request_object" not in metadata_of(app, client["client_id"])
 
 
@@ -556,7 +558,7 @@ def test_unsupported_algorithm_is_marked(app, testapp, configure):
         client_secret="s",
         metadata={"token_endpoint_auth_signing_alg": "PS256"},
     )
-    res = testapp.get("/en/clients/ps256-client")
+    res = testapp.get("/admin/en/clients/ps256-client")
     option = res.html.select_one(
         '#token_endpoint_auth_signing_alg option[value="PS256"]'
     )
@@ -565,30 +567,30 @@ def test_unsupported_algorithm_is_marked(app, testapp, configure):
 
 def test_no_request_object_fields_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     assert "request_object_signing_alg" not in form.fields
 
 
 def test_dynamic_client_page(testapp, dynamic_client):
-    res = testapp.get("/en/clients/dynamic-client")
+    res = testapp.get("/admin/en/clients/dynamic-client")
     values = {field["value"] for field in res.html.select("input.copy-value")}
     assert "dynamic-registration-token" in values
     assert "http://localhost/oauth/register/dynamic-client" in values
 
 
 def test_static_client_page_has_no_registration(testapp, client):
-    res = testapp.get(f"/en/clients/{client['client_id']}")
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
     assert "/oauth/register/" not in res.text
 
 
 def test_clients_list_marks_dynamic_clients(testapp, client, dynamic_client):
-    rows = testapp.get("/en/clients").html.select("tbody tr")
+    rows = testapp.get("/admin/en/clients").html.select("tbody tr")
     marked = {row.select_one("code").text for row in rows if row.select_one("mark")}
     assert marked == {"dynamic-client"}
 
 
 def test_delete_the_dynamic_clients(app, testapp, client, dynamic_client):
-    page = testapp.get("/en/clients").click(href="/dynamic-clients/delete")
+    page = testapp.get("/admin/en/clients").click(href="/dynamic-clients/delete")
     assert [item.code.text for item in page.html.select("article li")] == [
         "dynamic-client"
     ]
@@ -602,7 +604,7 @@ def test_delete_the_dynamic_clients(app, testapp, client, dynamic_client):
 
 
 def test_client_registered_after_the_confirmation_stays(app, testapp, dynamic_client):
-    form = testapp.get("/en/dynamic-clients/delete").forms["delete-dynamic"]
+    form = testapp.get("/admin/en/dynamic-clients/delete").forms["delete-dynamic"]
     make_client(
         app,
         client_id="late-client",
@@ -618,7 +620,7 @@ def test_client_registered_after_the_confirmation_stays(app, testapp, dynamic_cl
 def test_delete_without_client_ids_shows_the_confirmation(app, testapp, dynamic_client):
     """A POST without the list of the confirmation page deletes nothing."""
     res = testapp.post(
-        "/en/dynamic-clients/delete", {"csrf_token": csrf_token(testapp)}
+        "/admin/en/dynamic-clients/delete", {"csrf_token": csrf_token(testapp)}
     )
     assert res.html.select_one("#delete-dynamic")
     with app.app_context():
@@ -626,12 +628,12 @@ def test_delete_without_client_ids_shows_the_confirmation(app, testapp, dynamic_
 
 
 def test_confirmation_without_dynamic_clients(testapp, client):
-    res = testapp.get("/en/dynamic-clients/delete")
-    assert res.location.endswith("/en/clients")
+    res = testapp.get("/admin/en/dynamic-clients/delete")
+    assert res.location.endswith("/admin/en/clients")
 
 
 def test_no_delete_button_without_dynamic_clients(testapp, client):
-    assert "delete-dynamic" not in testapp.get("/en/clients")
+    assert "delete-dynamic" not in testapp.get("/admin/en/clients")
 
 
 SECTOR_URI = "https://sector.test/uris.json"
@@ -669,9 +671,9 @@ def test_unpublished_subject_type_is_marked(app, testapp):
         client_secret="pairwise-secret",
         metadata={"subject_type": "pairwise"},
     )
-    res = testapp.get("/en/clients/pairwise-client")
+    res = testapp.get("/admin/en/clients/pairwise-client")
     assert "pairwise (not supported by the server)" in res
-    assert "subject_type" in testapp.get("/en/clients")
+    assert "subject_type" in testapp.get("/admin/en/clients")
 
 
 def test_sector_document_must_list_the_redirect_uris(
@@ -723,7 +725,7 @@ def test_client_on_two_hosts_of_a_pairwise_only_server_needs_a_sector(
 )
 def test_default_subject_type_label(testapp, configure, subject_types, label):
     configure(metadata={"subject_types_supported": subject_types})
-    res = testapp.get("/en/clients/new")
+    res = testapp.get("/admin/en/clients/new")
     assert text(res, '#subject_type option[value=""]') == label
 
 
@@ -753,7 +755,7 @@ def test_stored_sector_identifier_uri_is_not_fetched_without_openid(
         metadata={"subject_type": "pairwise", "sector_identifier_uri": SECTOR_URI},
     )
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get("/en/clients/pairwise-client").forms["client"]
+    form = testapp.get("/admin/en/clients/pairwise-client").forms["client"]
     form.submit().follow()
     assert outbound_urls.requested == []
 
@@ -766,7 +768,7 @@ def test_hidden_openid_rules_do_not_block_a_save(app, testapp, configure):
         metadata={"subject_type": "pairwise", "redirect_uris": ["https://a.test/cb"]},
     )
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get("/en/clients/pairwise-client").forms["client"]
+    form = testapp.get("/admin/en/clients/pairwise-client").forms["client"]
     form["redirect_uris"] = "https://a.test/cb\nhttps://b.test/cb"
     form.submit().follow()
     uris = metadata_of(app, "pairwise-client")["redirect_uris"]
@@ -789,7 +791,7 @@ def sector_client(app, pairwise_server, outbound_urls):
 
 
 def test_unchanged_sector_is_not_fetched(app, testapp, sector_client, outbound_urls):
-    form = testapp.get("/en/clients/pairwise-client").forms["client"]
+    form = testapp.get("/admin/en/clients/pairwise-client").forms["client"]
     form["client_name"] = "Renamed"
     form.submit().follow()
     assert metadata_of(app, "pairwise-client")["client_name"] == "Renamed"
@@ -797,7 +799,7 @@ def test_unchanged_sector_is_not_fetched(app, testapp, sector_client, outbound_u
 
 
 def test_changed_redirect_uris_fetch_the_sector(testapp, sector_client, outbound_urls):
-    form = testapp.get("/en/clients/pairwise-client").forms["client"]
+    form = testapp.get("/admin/en/clients/pairwise-client").forms["client"]
     form["redirect_uris"] = "https://client.test/other"
     res = form.submit()
     assert "The sector identifier document is refused" in text(
@@ -842,7 +844,7 @@ def test_unsigned_id_token_with_the_implicit_flow(testapp, oidc_flows, configure
 
 
 def test_response_types_choices_follow_the_server(testapp):
-    res = testapp.get("/en/clients/new")
+    res = testapp.get("/admin/en/clients/new")
     boxes = res.html.select("input[name=response_types]")
     assert [box["value"] for box in boxes] == ["code"]
 
@@ -857,7 +859,7 @@ def test_stored_response_type_in_another_order(app, testapp, oidc_flows):
             "response_types": ["token id_token"],
         },
     )
-    res = testapp.get("/en/clients/unordered-client")
+    res = testapp.get("/admin/en/clients/unordered-client")
     boxes = res.html.select("input[name=response_types]")
     assert [box["value"] for box in boxes].count("id_token token") == 1
     assert "token id_token" not in [box["value"] for box in boxes]
@@ -871,7 +873,7 @@ def test_stored_response_type_in_another_order(app, testapp, oidc_flows):
 
 
 def test_post_logout_redirect_uris(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["post_logout_redirect_uris"] = (
         "https://client.test/a\n\nhttps://client.test/b\n"
     )
@@ -880,7 +882,7 @@ def test_post_logout_redirect_uris(app, testapp, client):
         "https://client.test/a",
         "https://client.test/b",
     ]
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     assert form["post_logout_redirect_uris"].value == (
         "https://client.test/a\nhttps://client.test/b"
     )
@@ -935,7 +937,7 @@ def test_stored_post_logout_uris_do_not_block_a_save_without_openid(
         db.session.commit()
 
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form.submit().follow()
     assert metadata_of(app, client["client_id"])["post_logout_redirect_uris"] == [
         "http://client.test/a"
@@ -944,19 +946,19 @@ def test_stored_post_logout_uris_do_not_block_a_save_without_openid(
 
 def test_no_post_logout_field_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     assert "post_logout_redirect_uris" not in form.fields
 
 
 def test_backchannel_logout_uri(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["backchannel_logout_uri"] = "https://client.test/backchannel"
     form.submit()
     assert (
         metadata_of(app, client["client_id"])["backchannel_logout_uri"]
         == "https://client.test/backchannel"
     )
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     assert form["backchannel_logout_uri"].value == "https://client.test/backchannel"
     form["backchannel_logout_uri"] = ""
     form.submit()
@@ -964,12 +966,12 @@ def test_backchannel_logout_uri(app, testapp, client):
 
 
 def test_backchannel_logout_session_required(app, testapp, client):
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["backchannel_logout_session_required"] = True
     form.submit()
     metadata = metadata_of(app, client["client_id"])
     assert metadata["backchannel_logout_session_required"] is True
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     assert form["backchannel_logout_session_required"].checked
     form["backchannel_logout_session_required"] = False
     form.submit()
@@ -1014,7 +1016,7 @@ def test_stored_backchannel_logout_uri_does_not_block_a_save_without_openid(
         db.session.commit()
 
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get(f"/en/clients/{client['client_id']}").forms["client"]
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form.submit().follow()
     assert (
         metadata_of(app, client["client_id"])["backchannel_logout_uri"]
@@ -1024,6 +1026,6 @@ def test_stored_backchannel_logout_uri_does_not_block_a_save_without_openid(
 
 def test_no_backchannel_logout_field_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get("/en/clients/new").forms["client"]
+    form = testapp.get("/admin/en/clients/new").forms["client"]
     assert "backchannel_logout_uri" not in form.fields
     assert "backchannel_logout_session_required" not in form.fields

@@ -58,7 +58,7 @@ def test_denying_stores_nothing(app, logged_in, client, persona):
 
 def test_persona_page_lists_and_revokes_consents(app, logged_in, client, persona):
     consent(logged_in, code_url(client))
-    page = logged_in.get(f"/en/personas/{persona['id']}")
+    page = logged_in.get(f"/admin/en/personas/{persona['id']}")
     assert "confidential-client" in page
     ids = [element["id"] for element in page.html.select("[id]")]
     assert len(ids) == len(set(ids))
@@ -80,7 +80,7 @@ def test_revoke_through_another_persona_is_refused(
         consent_id = Consent.query.one().id
 
     logged_in.post(
-        f"/en/personas/{other_persona['id']}/consents/{consent_id}/revoke",
+        f"/admin/en/personas/{other_persona['id']}/consents/{consent_id}/revoke",
         {"csrf_token": csrf_token(logged_in)},
         status=404,
     )
@@ -89,7 +89,7 @@ def test_revoke_through_another_persona_is_refused(
 
 def test_revoke_unknown_consent(logged_in, persona):
     logged_in.post(
-        f"/en/personas/{persona['id']}/consents/999/revoke",
+        f"/admin/en/personas/{persona['id']}/consents/999/revoke",
         {"csrf_token": csrf_token(logged_in)},
         status=404,
     )
@@ -97,14 +97,14 @@ def test_revoke_unknown_consent(logged_in, persona):
 
 def test_deleting_the_client_deletes_its_consents(app, logged_in, client, persona):
     consent(logged_in, code_url(client))
-    form = logged_in.get("/en/clients/confidential-client").forms["delete"]
+    form = logged_in.get("/admin/en/clients/confidential-client").forms["delete"]
     form.submit()
     assert consents_of(app, persona) == []
 
 
 def test_deleting_the_persona_deletes_its_consents(app, logged_in, client, persona):
     consent(logged_in, code_url(client))
-    form = logged_in.get(f"/en/personas/{persona['id']}").forms["delete"]
+    form = logged_in.get(f"/admin/en/personas/{persona['id']}").forms["delete"]
     form.submit()
     with app.app_context():
         assert Consent.query.count() == 0

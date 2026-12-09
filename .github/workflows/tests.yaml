@@ -178,7 +178,7 @@ jobs:
             exit 1
           }
 
-          curl -fsSL -o /dev/null http://localhost:3000/en/ || {
+          curl -fsSL -o /dev/null http://localhost:3000/admin/en/ || {
             echo "App failed to respond"
             docker logs test-app
             exit 1

@@ -15,7 +15,7 @@
     <body>
         <header class="container{% block container_class %}{% endblock %}">
             <hgroup>
-                <h1><a href="{{ url_for('admin.index') }}">Auth Server Playground</a></h1>
+                <h1><a href="{{ url_for('admin.index') if request.blueprint == 'admin' else url_for('root') }}">Auth Server Playground</a></h1>
                 <p>{% trans %}OAuth 2.0 demonstration server{% endtrans %}</p>
             </hgroup>
             {% block navigation %}{% endblock %}

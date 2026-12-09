@@ -16,43 +16,43 @@ def revision(app):
         return settings_row().revision
 
 
-def test_root_redirects_to_the_browser_language(testapp):
-    assert testapp.get("/").location.endswith("/en/")
-    res = testapp.get("/", headers={"Accept-Language": "fr"})
-    assert res.location.endswith("/fr/")
+def test_admin_root_redirects_to_the_browser_language(testapp):
+    assert testapp.get("/admin/").location.endswith("/admin/en/")
+    res = testapp.get("/admin/", headers={"Accept-Language": "fr"})
+    assert res.location.endswith("/admin/fr/")
 
 
 def test_unknown_language(testapp):
-    testapp.get("/xx/", status=404)
+    testapp.get("/admin/xx/", status=404)
 
 
 def test_home_shows_the_endpoints(testapp):
-    res = testapp.get("/en/")
+    res = testapp.get("/admin/en/")
     assert "http://localhost/.well-known/oauth-authorization-server" in res
     assert res.html.select_one('input.copy-value[value="http://localhost/oauth/token"]')
 
 
 def test_home_counts(testapp, client, public_client):
-    res = testapp.get("/en/")
+    res = testapp.get("/admin/en/")
     assert text(res, "#client-count") == "2"
     assert text(res, "#persona-count") == "2"
 
 
 def test_home_warns_about_unsupported_client_values(testapp, client):
-    res = testapp.get("/en/")
+    res = testapp.get("/admin/en/")
     warning = text(res, '[data-type="warning"]')
     assert client["client_id"] in warning
     assert "password" in warning
 
 
 def test_home_shows_the_persona(logged_in):
-    res = logged_in.get("/en/")
+    res = logged_in.get("/admin/en/")
     assert "Alice Martin" in text(res, "header")
 
 
 def test_save_server_settings(app, testapp):
     before = revision(app)
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["grant_types_supported"] = ["authorization_code", "implicit"]
     form["response_types_supported"] = ["code", "token", "id_token"]
     form["response_modes_supported"] = ["query", "fragment"]
@@ -68,14 +68,14 @@ def test_save_server_settings(app, testapp):
 
 def test_server_form_shows_the_stored_settings(testapp, configure):
     configure(settings={"refresh_token_lifetime": 600})
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     assert form["refresh_token_lifetime"].value == "600"
     assert form["scopes_supported"].value == "openid profile email address phone"
 
 
 def test_invalid_lifetime_is_refused(app, testapp):
     before = revision(app)
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["access_token_lifetime"] = "0"
     res = form.submit()
     assert res.status_int == 200
@@ -84,7 +84,7 @@ def test_invalid_lifetime_is_refused(app, testapp):
 
 @pytest.mark.parametrize("insecure_transport", [False])
 def test_document_error_goes_to_its_field(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["issuer"] = "http://server.test"
     res = form.submit()
     issuer = text(res, "#wrap-issuer")
@@ -93,39 +93,39 @@ def test_document_error_goes_to_its_field(testapp):
 
 
 def test_document_error_without_field(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["token_endpoint_auth_methods_supported"] = ["none"]
     res = form.submit()
     assert "confidential" in text(res, "#wrap-token_endpoint_auth_methods_supported")
 
 
 def test_preview(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["revocation_enabled"] = False
-    res = testapp.post("/en/server/preview", form.submit_fields())
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
     assert "revocation_endpoint" not in res
     assert "token_endpoint" in res
 
 
 def test_preview_shows_form_errors(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["access_token_lifetime"] = "0"
-    res = testapp.post("/en/server/preview", form.submit_fields())
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
     assert 'role="alert"' in res
 
 
 def test_preview_shows_document_errors(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["token_endpoint_auth_methods_supported"] = ["none"]
-    res = testapp.post("/en/server/preview", form.submit_fields())
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
     assert 'role="alert"' in res
     assert "token_endpoint_auth_methods_supported" in res
 
 
 def test_preview_without_scopes(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     fields = [(k, v) for k, v in form.submit_fields() if k != "scopes_supported"]
-    res = testapp.post("/en/server/preview", fields)
+    res = testapp.post("/admin/en/server/preview", fields)
     assert "token_endpoint" in res
 
 
@@ -134,15 +134,15 @@ def test_metadata_order(testapp):
     assert list(res.json)[:2] == ["issuer", "authorization_endpoint"]
 
 
-def test_root_keeps_the_session_language(testapp):
-    testapp.get("/fr/")
-    assert testapp.get("/").location.endswith("/fr/")
+def test_admin_root_keeps_the_session_language(testapp):
+    testapp.get("/admin/fr/")
+    assert testapp.get("/admin/").location.endswith("/admin/fr/")
 
 
 def test_restore_defaults(testapp, configure):
     configure(settings={"access_token_lifetime": 60})
-    testapp.get("/en/server").forms["defaults"].submit().follow()
-    form = testapp.get("/en/server").forms["server"]
+    testapp.get("/admin/en/server").forms["defaults"].submit().follow()
+    form = testapp.get("/admin/en/server").forms["server"]
     assert form["access_token_lifetime"].value == "3600"
 
 
@@ -154,7 +154,7 @@ def test_document_error_without_a_field_goes_on_top(app):
 
 
 def test_response_type_without_its_grant(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["grant_types_supported"] = ["client_credentials"]
     form["scopes_supported"] = "profile"
     res = form.submit()
@@ -164,7 +164,7 @@ def test_response_type_without_its_grant(testapp):
 
 
 def test_copy_fields_have_a_label(testapp, client):
-    for url in ("/en/", f"/en/clients/{client['client_id']}"):
+    for url in ("/admin/en/", f"/admin/en/clients/{client['client_id']}"):
         res = testapp.get(url)
         fields = res.html.select("input.copy-value")
         assert fields
@@ -173,7 +173,7 @@ def test_copy_fields_have_a_label(testapp, client):
 
 
 def test_copy_button(testapp):
-    res = testapp.get("/en/")
+    res = testapp.get("/admin/en/")
     field = res.html.select_one("#token_endpoint-value")
     group = field.parent
     button = group.select_one("button[data-copy]")
@@ -188,7 +188,7 @@ def test_copy_button(testapp):
 
 
 def test_server_form_sets_the_openid_settings(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["id_token_signing_alg_values_supported"] = ["RS256", "Ed25519"]
     form["id_token_lifetime"] = "600"
     form.submit().follow()
@@ -203,7 +203,7 @@ def test_server_form_sets_the_openid_settings(app, testapp):
 
 
 def test_server_form_offers_unsigned_id_tokens(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["id_token_signing_alg_values_supported"] = ["RS256", "none"]
     form.submit().follow()
     with app.app_context():
@@ -216,7 +216,7 @@ def test_server_form_offers_unsigned_id_tokens(app, testapp):
 
 
 def test_server_form_sets_the_userinfo_algorithms(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["userinfo_signing_alg_values_supported"] = ["RS256", "ES256"]
     form.submit().follow()
     with app.app_context():
@@ -229,7 +229,7 @@ def test_server_form_sets_the_userinfo_algorithms(app, testapp):
 
 
 def test_server_form_answers_in_json_only(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["userinfo_signing_alg_values_supported"] = []
     form.submit().follow()
     with app.app_context():
@@ -238,20 +238,20 @@ def test_server_form_answers_in_json_only(app, testapp):
 
 
 def test_server_form_shows_the_rs256_error(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["id_token_signing_alg_values_supported"] = ["ES256"]
     res = form.submit()
     assert "RS256" in text(res, "#id_token_signing_alg_values_supported-error")
 
 
 def test_home_shows_the_discovery_url(testapp):
-    res = testapp.get("/en/")
+    res = testapp.get("/admin/en/")
     assert "http://localhost/.well-known/openid-configuration" in res
 
 
 def test_home_hides_the_discovery_url_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
-    res = testapp.get("/en/")
+    res = testapp.get("/admin/en/")
     assert "openid-configuration" not in res
 
 
@@ -261,7 +261,7 @@ def stored_settings(app):
 
 
 def test_token_mode_generates_a_token(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["registration"] = "token"
     res = form.submit().follow()
     token = stored_settings(app)["initial_access_token"]
@@ -271,7 +271,7 @@ def test_token_mode_generates_a_token(app, testapp):
 
 def test_open_mode_keeps_the_token(app, testapp, configure):
     configure(settings={"registration": "token", "initial_access_token": "kept"})
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["registration"] = "open"
     res = form.submit().follow()
     assert stored_settings(app)["initial_access_token"] == "kept"
@@ -280,13 +280,13 @@ def test_open_mode_keeps_the_token(app, testapp, configure):
 
 def test_renew_the_initial_access_token(app, testapp, configure):
     configure(settings={"registration": "token", "initial_access_token": "old"})
-    res = testapp.get("/en/server").forms["renew"].submit().follow()
+    res = testapp.get("/admin/en/server").forms["renew"].submit().follow()
     assert 'data-type="success"' in res
     assert stored_settings(app)["initial_access_token"] not in ("old", None)
 
 
 def test_save_registration_settings(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["registration"] = "disabled"
     form["outbound_private_addresses"] = False
     form["require_signed_request_object"] = True
@@ -304,15 +304,15 @@ def test_save_registration_settings(app, testapp):
 
 
 def test_preview_in_token_mode(testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["registration"] = "token"
-    res = testapp.post("/en/server/preview", form.submit_fields())
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
     assert 'role="alert"' not in res
     assert "token_endpoint" in res
 
 
 def test_save_the_remaining_metadata(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["revocation_endpoint_auth_methods_supported"] = ["client_secret_basic"]
     form["prompt_values_supported"] = ["none", "login"]
     form["ui_locales_supported"] = ["fr"]
@@ -337,21 +337,21 @@ def test_save_the_remaining_metadata(app, testapp):
 
 def test_save_and_restore_keep_the_pairwise_salt(app, testapp):
     salt = stored_settings(app)["pairwise_salt"]
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["access_token_lifetime"] = "60"
     form.submit().follow()
     assert stored_settings(app)["pairwise_salt"] == salt
-    testapp.get("/en/server").forms["defaults"].submit().follow()
+    testapp.get("/admin/en/server").forms["defaults"].submit().follow()
     assert stored_settings(app)["pairwise_salt"] == salt
 
 
 def test_server_page_does_not_show_the_pairwise_salt(app, testapp):
     salt = stored_settings(app)["pairwise_salt"]
-    assert salt not in testapp.get("/en/server")
+    assert salt not in testapp.get("/admin/en/server")
 
 
 def test_server_form_saves_the_subject_types(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     form["subject_types_supported"] = ["public", "pairwise"]
     form.submit().follow()
     with app.app_context():
@@ -361,21 +361,25 @@ def test_server_form_saves_the_subject_types(app, testapp):
 
 
 def test_end_session_switch(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     assert form["end_session_enabled"].checked
     form["end_session_enabled"] = False
-    res = testapp.post("/en/server/preview", form.submit_fields())
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
     assert "end_session_endpoint" not in res
     form.submit()
-    assert not testapp.get("/en/server").forms["server"]["end_session_enabled"].checked
+    assert (
+        not testapp.get("/admin/en/server")
+        .forms["server"]["end_session_enabled"]
+        .checked
+    )
 
 
 def test_backchannel_logout_switch(app, testapp):
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     assert form["backchannel_logout_enabled"].checked
     form["backchannel_logout_enabled"] = False
-    res = testapp.post("/en/server/preview", form.submit_fields())
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
     assert "backchannel_logout_supported" not in res
     form.submit()
-    form = testapp.get("/en/server").forms["server"]
+    form = testapp.get("/admin/en/server").forms["server"]
     assert not form["backchannel_logout_enabled"].checked

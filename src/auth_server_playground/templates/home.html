@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% from "_copy.html" import copy_field %}
+{% block title %}{% trans %}Home{% endtrans %}{% endblock %}
+{% block container_class %} narrow{% endblock %}
+{% block content %}
+    <article id="home">
+        <header><h2>{% trans %}OAuth 2.0 and OpenID Connect server{% endtrans %}</h2></header>
+        <p>{% trans %}This server is a playground to test OAuth 2.0 and OpenID Connect clients. A client finds its endpoints in the metadata.{% endtrans %}</p>
+        <div class="copy-rows">
+            {% call copy_field("issuer-value", metadata.issuer, _("Copy the issuer")) %}{% trans %}Issuer{% endtrans %}{% endcall %}
+            {% call copy_field("metadata-value", metadata_url, _("Copy the metadata URL")) %}{% trans %}Metadata{% endtrans %}{% endcall %}
+            {% if discovery_url %}
+                {% call copy_field("discovery-value", discovery_url, _("Copy the discovery URL")) %}{% trans %}Discovery{% endtrans %}{% endcall %}
+            {% endif %}
+        </div>
+        <footer><a href="{{ url_for('admin.index') }}">{% trans %}Configure the server{% endtrans %}</a></footer>
+    </article>
+{% endblock %}

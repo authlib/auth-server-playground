@@ -5,6 +5,7 @@ import os
 from flask import Flask
 from flask import Response
 from flask import redirect
+from flask import render_template
 from flask import request
 from flask import url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -17,8 +18,11 @@ from .highlighting import highlight
 from .highlighting import stylesheet
 from .i18n import preferred_language
 from .i18n import setup_i18n
+from .metadata import current_metadata
+from .metadata import discovery_urls
 from .models import db
 from .outbound import is_web_url
+from .store import current_document
 from .store import init_database
 
 
@@ -103,6 +107,18 @@ def setup_app(app):
 
     @app.route("/")
     def root():
+        """Show the public home page: the issuer and the discovery URLs."""
+        document = current_document()
+        metadata_url, discovery_url = discovery_urls(document)
+        return render_template(
+            "home.html",
+            metadata=current_metadata(document),
+            metadata_url=metadata_url,
+            discovery_url=discovery_url,
+        )
+
+    @app.route("/admin/")
+    def admin_root():
         """Send the browser to the admin home page, in its language."""
         return redirect(url_for("admin.index", lang_code=preferred_language()))
 
