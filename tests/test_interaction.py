@@ -104,6 +104,11 @@ def test_forget_without_persona(app, testapp):
     assert "_flashes" not in session_of(app, testapp)
 
 
+def test_forget_with_a_bad_token_goes_to_the_admin(testapp):
+    res = testapp.post("/interaction/forget")
+    assert urlparse(res.location).path == "/admin/en/"
+
+
 def test_forget_refuses_get(logged_in):
     logged_in.get("/interaction/forget", status=405)
 

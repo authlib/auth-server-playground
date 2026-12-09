@@ -4,6 +4,8 @@ For example, jwks_uri or backchannel_logout_uri.
 """
 
 import ipaddress
+import os
+import re
 import socket
 import time
 from urllib.parse import urlsplit
@@ -17,6 +19,12 @@ TIMEOUT = 5.0
 #: Seconds for the whole request, from the connection to the last byte.
 DEADLINE = 10.0
 MAX_SIZE = 64 * 1024
+#: An entry of OUTBOUND_ALLOWED_HOSTS: a host name, with an optional port.
+#: Labels may hold "_", as Docker service names do.
+ALLOWED_HOST = re.compile(
+    r"(?P<host>[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*\.?)"
+    r"(:(?P<port>[0-9]{1,5}))?"
+)
 HEADERS = {
     "User-Agent": "auth-server-playground",
     # A compressed body could expand far beyond MAX_SIZE in memory.
@@ -107,17 +115,63 @@ class DeadlineBackend(httpcore2.SyncBackend):
         return DeadlineStream(stream, self.deadline)
 
 
+def allowed_host(entry):
+    """Return the (host, port) pair of an OUTBOUND_ALLOWED_HOSTS entry.
+
+    The port is None for an entry without port. Raise ValueError for an entry
+    that is not host or host:port.
+    """
+    match = ALLOWED_HOST.fullmatch(entry)
+    port = int(match["port"]) if match and match["port"] else None
+    if not match or port == 0 or (port or 0) > 65535 or is_ip_address(match["host"]):
+        raise ValueError(
+            f"OUTBOUND_ALLOWED_HOSTS: {entry!r} is not a host name or host:port. "
+            "IP addresses are refused. Write an IDN in its ASCII form."
+        )
+
+    return match["host"].rstrip("."), port
+
+
+def is_ip_address(value):
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+
+    return True
+
+
+def allowed_hosts():
+    """Return the (host, port) pairs of OUTBOUND_ALLOWED_HOSTS, in lower case.
+
+    A None port allows every port of the host.
+    """
+    value = os.environ.get("OUTBOUND_ALLOWED_HOSTS", "")
+    entries = (entry.strip().lower() for entry in value.split(","))
+    return {allowed_host(entry) for entry in entries if entry}
+
+
 class PublicAddressBackend(DeadlineBackend):
-    """Connect only to global addresses.
+    """Connect only to global addresses, except for the allowed host names.
 
     The backend connects to the address it checked, not to the host name.
     So a DNS answer that changes between the check and the connection has
     no effect. TLS still uses the host name, which httpcore passes apart.
     """
 
+    def __init__(self, allowed_hosts=frozenset()):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
     def connect_tcp(
         self, host, port, timeout=None, local_address=None, socket_options=None
     ):
+        name = host.lower().rstrip(".")
+        if {(name, None), (name, port)} & self.allowed_hosts:
+            return super().connect_tcp(
+                host, port, timeout, local_address, socket_options
+            )
+
         try:
             infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
         except socket.gaierror as error:
@@ -160,7 +214,7 @@ def make_transport(allow_private_addresses):
     if allow_private_addresses:
         return BackendTransport(DeadlineBackend())
 
-    return BackendTransport(PublicAddressBackend())
+    return BackendTransport(PublicAddressBackend(allowed_hosts()))
 
 
 def client(allow_private_addresses):

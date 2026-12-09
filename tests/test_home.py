@@ -31,7 +31,9 @@ def test_admin_pages_link_to_the_admin_home_page(testapp):
 
 
 def test_admin_redirects_to_its_language(testapp):
-    assert testapp.get("/admin").location.endswith("/admin/")
+    headers = {"Accept-Language": "fr"}
+    res = testapp.get("/admin", headers=headers).follow(headers=headers)
+    assert res.location.endswith("/admin/fr/")
 
 
 def test_only_the_admin_starts_with_admin(app):

@@ -21,6 +21,7 @@ from .i18n import setup_i18n
 from .metadata import current_metadata
 from .metadata import discovery_urls
 from .models import db
+from .outbound import allowed_hosts
 from .outbound import is_web_url
 from .store import current_document
 from .store import init_database
@@ -67,6 +68,9 @@ def create_app(config=None):
 
     if is_proxy_fix_enabled():
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_prefix=1)
+
+    # A wrong entry stops the server now, not at the first fetch.
+    allowed_hosts()
 
     db.init_app(app)
     stored_key = init_database(app, os.environ.get("INITIAL_SNAPSHOT"))

@@ -7,6 +7,7 @@ import httpcore2
 import httpx2
 import pytest
 
+from auth_server_playground import create_app
 from auth_server_playground import outbound
 from auth_server_playground.outbound import DeadlineBackend
 from auth_server_playground.outbound import DeadlineStream
@@ -215,6 +216,95 @@ def test_backend_refuses_non_global_addresses(monkeypatch, connections, values):
         PublicAddressBackend().connect_tcp("client.test", 443)
 
     assert connections == []
+
+
+def test_backend_connects_to_an_allowed_host(monkeypatch, connections):
+    """An allowed host name skips the address check, on every port."""
+    resolve_to(monkeypatch, "169.254.1.2")
+    backend = PublicAddressBackend({("client.test", None)})
+    assert backend.connect_tcp("Client.Test.", 8443).stream == "stream"
+    assert connections == ["Client.Test."]
+
+
+def test_backend_connects_to_an_allowed_port(monkeypatch, connections):
+    resolve_to(monkeypatch, "169.254.1.2")
+    backend = PublicAddressBackend({("client.test", 443)})
+    assert backend.connect_tcp("client.test", 443).stream == "stream"
+    with pytest.raises(OutboundError, match="is not public"):
+        backend.connect_tcp("client.test", 8443)
+
+    assert connections == ["client.test"]
+
+
+def test_backend_still_checks_the_other_hosts(monkeypatch, connections):
+    resolve_to(monkeypatch, "169.254.1.2")
+    with pytest.raises(OutboundError, match="is not public"):
+        PublicAddressBackend({("client.test", None)}).connect_tcp("other.test", 443)
+
+    assert connections == []
+
+
+def test_allowed_hosts_from_the_environment(monkeypatch):
+    monkeypatch.setenv(
+        "OUTBOUND_ALLOWED_HOSTS",
+        " Client.Test, ,other.test.:8443,xn--bcher-kva.test,my_client",
+    )
+    assert outbound.allowed_hosts() == {
+        ("client.test", None),
+        ("other.test", 8443),
+        ("xn--bcher-kva.test", None),
+        ("my_client", None),
+    }
+
+
+def test_no_allowed_host_by_default(monkeypatch):
+    monkeypatch.delenv("OUTBOUND_ALLOWED_HOSTS", raising=False)
+    assert outbound.allowed_hosts() == set()
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "https://client.test",
+        "client.test/path",
+        "*.client.test",
+        "[::1]",
+        "client.test:0",
+        "client.test:65536",
+        "client.test:",
+        "-client.test",
+        "bücher.test",
+        "127.0.0.1",
+        "169.254.169.254:80",
+    ],
+)
+def test_wrong_allowed_host(monkeypatch, entry):
+    monkeypatch.setenv("OUTBOUND_ALLOWED_HOSTS", f"client.test,{entry}")
+    with pytest.raises(ValueError, match="is not a host name or host:port"):
+        outbound.allowed_hosts()
+
+
+def test_wrong_allowed_host_stops_the_app(monkeypatch):
+    monkeypatch.setenv("OUTBOUND_ALLOWED_HOSTS", "https://client.test")
+    with pytest.raises(ValueError, match="OUTBOUND_ALLOWED_HOSTS"):
+        create_app()
+
+
+def test_allowed_host_end_to_end(monkeypatch):
+    """A fetch connects to an allowed host by name, without the address check."""
+    hosts = []
+
+    def connect_tcp(self, host, port, *args, **kwargs):
+        hosts.append((host, port))
+        raise httpcore2.ConnectError("stop here")
+
+    monkeypatch.setattr(httpcore2.SyncBackend, "connect_tcp", connect_tcp)
+    monkeypatch.setenv("OUTBOUND_ALLOWED_HOSTS", "client.test:443")
+    resolve_to(monkeypatch, "169.254.1.2")
+    with pytest.raises(OutboundError, match="stop here"):
+        fetch("https://client.test/jwks", allow_private_addresses=False)
+
+    assert hosts == [("client.test", 443)]
 
 
 def test_backend_reports_resolution_errors(monkeypatch, connections):

@@ -20,7 +20,8 @@ def previous_page():
     if referrer and referrer.startswith(request.url_root):
         return referrer
 
-    if request.blueprint == "admin":
+    # Only the admin pages show the « Forget persona » form.
+    if request.blueprint == "admin" or request.endpoint == "interaction.forget":
         return url_for("admin.index")
 
     return url_for("root")

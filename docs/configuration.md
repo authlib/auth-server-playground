@@ -14,6 +14,7 @@ Copy it to `.env`: the `auth-server-playground` command loads `.env` from the cu
 | `DATABASE_URL` | `sqlite:///db.sqlite` | SQLAlchemy database URL. A relative SQLite path goes in the Flask instance folder. |
 | `INITIAL_SNAPSHOT` | unset | Snapshot file loaded when the database is empty. An invalid file stops the server. |
 | `PROXY_FIX` | `false` | Set to `true` behind a reverse proxy. |
+| `OUTBOUND_ALLOWED_HOSTS` | unset | Host names or `host:port` pairs, separated by commas, that the server reaches even at a private address. See [Private addresses](#private-addresses). |
 | `AUTHLIB_INSECURE_TRANSPORT` | unset | Set to `1` to accept plain HTTP requests, and `http` URLs for `request_uris` and `sector_identifier_uri`. |
 | `FLASK_RUN_HOST` | `127.0.0.1` | Address of the `auth-server-playground` command. |
 | `FLASK_RUN_PORT` | `3000` | Port of the `auth-server-playground` command. |
@@ -80,3 +81,19 @@ The **Fetch client URLs at private addresses** setting of **Server** controls th
 It is off by default: the server refuses URLs that resolve to private, loopback or link-local addresses.
 Switch it on to let a client on `localhost` work.
 The setting is `outbound_private_addresses` in the configuration document.
+
+`OUTBOUND_ALLOWED_HOSTS` lets the server reach some host names at a private address while the setting is off.
+It fits a deployment where a client runs on the same host, behind a private or link-local address.
+Each entry is a host name, or a host name and a port:
+
+```bash
+OUTBOUND_ALLOWED_HOSTS=client.example.com:443
+```
+
+An entry without port allows every port of the host.
+Any registered client can make the server send requests to these ports, so prefer an entry with a port.
+The match is exact and ignores case.
+Wildcards and IP addresses are not supported.
+An internationalized host name must be in its ASCII form, such as `xn--bcher-kva.example`.
+The other host names are still checked.
+A wrong entry stops the server at start.
