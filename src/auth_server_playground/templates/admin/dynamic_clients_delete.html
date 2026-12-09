@@ -1,0 +1,28 @@
+{% extends "admin/layout.html" %}
+{% set section = "admin.clients" %}
+{% from "_form.html" import render_form %}
+{% block title %}{% trans %}Delete the dynamic clients{% endtrans %}{% endblock %}
+{% block content %}
+    <h2>{% trans %}Delete the dynamic clients{% endtrans %}</h2>
+    <article>
+        <header><h3>{% trans count=clients|length %}Delete {{ count }} client?{% pluralize %}Delete {{ count }} clients?{% endtrans %}</h3></header>
+        <p>{% trans %}These clients registered themselves:{% endtrans %}</p>
+        <ul>
+            {% for client in clients %}
+                <li>{{ client.client_name or client.client_id }} <code>{{ client.client_id }}</code></li>
+            {% endfor %}
+        </ul>
+        <p>{% trans %}Their codes, tokens and consents are deleted too.{% endtrans %}</p>
+        <footer>
+            {% call render_form(form, url_for('admin.remove_dynamic_clients'), id="delete-dynamic") %}
+                {% for client in clients %}
+                    <input type="hidden" name="client_id" value="{{ client.client_id }}">
+                {% endfor %}
+                <div class="grid">
+                    {{ form.submit(value=_("Delete"), class="contrast") }}
+                    <a href="{{ url_for('admin.clients') }}" role="button" class="outline secondary">{% trans %}Cancel{% endtrans %}</a>
+                </div>
+            {% endcall %}
+        </footer>
+    </article>
+{% endblock %}

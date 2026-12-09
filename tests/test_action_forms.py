@@ -50,7 +50,7 @@ def targets(app, logged_in, client, dynamic_client, persona):
         "defaults": ("/en/server/defaults", "/en/server"),
         "rotate": ("/en/keys/RS256/rotate", "/en/keys"),
         "remove_key": (f"/en/keys/{kid}/delete", "/en/keys"),
-        "remove_dynamic": ("/en/dynamic-clients/delete", "/en/clients"),
+        "remove_dynamic": ("/en/dynamic-clients/delete", "/en/dynamic-clients/delete"),
         "regenerate": (f"/en/clients/{cid}/secret", f"/en/clients/{cid}"),
         "remove_client": (f"/en/clients/{cid}/delete", f"/en/clients/{cid}"),
         "random": ("/en/personas/random", "/en/personas"),

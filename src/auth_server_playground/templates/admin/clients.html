@@ -1,14 +1,11 @@
 {% extends "admin/layout.html" %}
-{% from "_form.html" import render_form %}
 {% block title %}{% trans %}Clients{% endtrans %}{% endblock %}
 {% block content %}
     <div class="page-title">
         <h2>{% trans %}Clients{% endtrans %}</h2>
         <div class="actions">
             {% if dynamic_count %}
-                {% call render_form(delete_dynamic_form, url_for('admin.remove_dynamic_clients'), id="delete-dynamic") %}
-                    {{ delete_dynamic_form.submit(value=_("Delete the dynamic clients (%(count)s)", count=dynamic_count), class="outline contrast") }}
-                {% endcall %}
+                <a href="{{ url_for('admin.remove_dynamic_clients') }}" role="button" class="outline contrast" id="delete-dynamic">{% trans count=dynamic_count %}Delete the dynamic clients ({{ count }}){% endtrans %}</a>
             {% endif %}
             <a href="{{ url_for('admin.new_client') }}" role="button">{% trans %}New client{% endtrans %}</a>
         </div>

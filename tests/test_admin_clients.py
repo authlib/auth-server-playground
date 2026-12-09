@@ -11,6 +11,7 @@ from auth_server_playground.models import db
 from auth_server_playground.store import delete_dynamic_clients
 from tests.conftest import make_client
 from tests.utils import client_credentials_token
+from tests.utils import csrf_token
 
 JWKS_URI = "https://client.test/jwks.json"
 
@@ -376,8 +377,9 @@ def test_delete_client_deletes_its_assertions(app, testapp, client):
 
 
 def test_delete_dynamic_clients(app, client, dynamic_client):
+    """A static client in the list stays."""
     with app.app_context():
-        assert delete_dynamic_clients() == 1
+        assert delete_dynamic_clients([client["client_id"], "dynamic-client"]) == 1
         assert [c.client_id for c in Client.query] == [client["client_id"]]
 
 
@@ -586,14 +588,50 @@ def test_clients_list_marks_dynamic_clients(testapp, client, dynamic_client):
 
 
 def test_delete_the_dynamic_clients(app, testapp, client, dynamic_client):
-    res = testapp.get("/en/clients").forms["delete-dynamic"].submit().follow()
+    page = testapp.get("/en/clients").click(href="/dynamic-clients/delete")
+    assert [item.code.text for item in page.html.select("article li")] == [
+        "dynamic-client"
+    ]
+    with app.app_context():
+        assert Client.query.count() == 2
+
+    res = page.forms["delete-dynamic"].submit().follow()
     assert 'data-type="success"' in res
     with app.app_context():
         assert [c.client_id for c in Client.query] == [client["client_id"]]
 
 
+def test_client_registered_after_the_confirmation_stays(app, testapp, dynamic_client):
+    form = testapp.get("/en/dynamic-clients/delete").forms["delete-dynamic"]
+    make_client(
+        app,
+        client_id="late-client",
+        client_secret="late-secret",
+        registration_access_token="late-registration-token",
+        metadata={"grant_types": ["client_credentials"], "response_types": []},
+    )
+    form.submit()
+    with app.app_context():
+        assert [c.client_id for c in Client.query] == ["late-client"]
+
+
+def test_delete_without_client_ids_shows_the_confirmation(app, testapp, dynamic_client):
+    """A POST without the list of the confirmation page deletes nothing."""
+    res = testapp.post(
+        "/en/dynamic-clients/delete", {"csrf_token": csrf_token(testapp)}
+    )
+    assert res.html.select_one("#delete-dynamic")
+    with app.app_context():
+        assert Client.query.count() == 1
+
+
+def test_confirmation_without_dynamic_clients(testapp, client):
+    res = testapp.get("/en/dynamic-clients/delete")
+    assert res.location.endswith("/en/clients")
+
+
 def test_no_delete_button_without_dynamic_clients(testapp, client):
-    assert "delete-dynamic" not in testapp.get("/en/clients").forms
+    assert "delete-dynamic" not in testapp.get("/en/clients")
 
 
 SECTOR_URI = "https://sector.test/uris.json"

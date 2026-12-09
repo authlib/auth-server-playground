@@ -114,9 +114,18 @@ def delete_client(client):
     db.session.commit()
 
 
-def delete_dynamic_clients():
-    """Delete the dynamic clients as delete_client does. Return their number."""
-    clients = Client.query.filter(Client.registration_access_token.is_not(None)).all()
+def dynamic_clients():
+    """Return the clients that registered themselves."""
+    query = Client.query.filter(Client.registration_access_token.is_not(None))
+    return query.order_by(Client.id).all()
+
+
+def delete_dynamic_clients(client_ids):
+    """Delete these dynamic clients as delete_client does. Return their number.
+
+    The other clients in client_ids stay.
+    """
+    clients = [client for client in dynamic_clients() if client.client_id in client_ids]
     for client in clients:
         delete_client_rows(client.client_id)
         db.session.delete(client)

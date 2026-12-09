@@ -50,6 +50,7 @@ from .snapshot import import_snapshot
 from .store import current_document
 from .store import delete_client
 from .store import delete_dynamic_clients
+from .store import dynamic_clients
 from .store import save_document
 
 bp = Blueprint("admin", __name__, url_prefix="/<lang:lang_code>")
@@ -240,13 +241,24 @@ def clients():
         "admin/clients.html",
         rows=rows,
         dynamic_count=sum(client.is_dynamic for client, unused in rows),
-        delete_dynamic_form=ActionForm(prefix="delete-dynamic"),
     )
 
 
-@bp.route("/dynamic-clients/delete", methods=["POST"])
+@bp.route("/dynamic-clients/delete", methods=["GET", "POST"])
 def remove_dynamic_clients():
-    count = delete_dynamic_clients()
+    form = ActionForm()
+    client_ids = request.form.getlist("client_id")
+    if not form.validate_on_submit() or not client_ids:
+        clients = dynamic_clients()
+        if not clients:
+            return redirect(url_for("admin.clients"))
+
+        return render_template(
+            "admin/dynamic_clients_delete.html", form=form, clients=clients
+        )
+
+    # Only the clients of the confirmation page: a client may register after it.
+    count = delete_dynamic_clients(client_ids)
     flash(
         ngettext(
             "%(num)d dynamic client is deleted.",

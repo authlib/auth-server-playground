@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-08 11:15+0100\n"
+"POT-Creation-Date: 2026-12-09 14:22+0100\n"
 "PO-Revision-Date: 2026-11-13 15:51+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -18,89 +18,89 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: src/auth_server_playground/admin.py:131
+#: src/auth_server_playground/admin.py:136
 msgid "The server configuration is saved."
 msgstr "La configuration du serveur est enregistrée."
 
-#: src/auth_server_playground/admin.py:157
+#: src/auth_server_playground/admin.py:162
 msgid "A new initial access token replaces the old one."
 msgstr "Un nouveau jeton d'accès initial remplace l'ancien."
 
-#: src/auth_server_playground/admin.py:182
+#: src/auth_server_playground/admin.py:187
 msgid "The default configuration is restored."
 msgstr "La configuration par défaut est rétablie."
 
-#: src/auth_server_playground/admin.py:215
+#: src/auth_server_playground/admin.py:220
 #, python-format
 msgid "A new %(alg)s key is active."
 msgstr "Une nouvelle clé %(alg)s est active."
 
-#: src/auth_server_playground/admin.py:225
+#: src/auth_server_playground/admin.py:230
 msgid "This key is active. Rotate it first."
 msgstr "Cette clé est active. Renouvelez-la d'abord."
 
-#: src/auth_server_playground/admin.py:227
+#: src/auth_server_playground/admin.py:232
 msgid "The key is deleted."
 msgstr "La clé est supprimée."
 
-#: src/auth_server_playground/admin.py:248
+#: src/auth_server_playground/admin.py:263
 #, python-format
 msgid "%(num)d dynamic client is deleted."
 msgid_plural "%(num)d dynamic clients are deleted."
 msgstr[0] "%(num)d client dynamique est supprimé."
 msgstr[1] "%(num)d clients dynamiques sont supprimés."
 
-#: src/auth_server_playground/admin.py:264
+#: src/auth_server_playground/admin.py:279
 msgid "The client is created."
 msgstr "Le client est créé."
 
-#: src/auth_server_playground/admin.py:293
+#: src/auth_server_playground/admin.py:308
 msgid "The client is saved."
 msgstr "Le client est enregistré."
 
-#: src/auth_server_playground/admin.py:301
+#: src/auth_server_playground/admin.py:316
 msgid "This client has no secret."
 msgstr "Ce client n'a pas de secret."
 
-#: src/auth_server_playground/admin.py:306
+#: src/auth_server_playground/admin.py:321
 msgid "The client secret is regenerated."
 msgstr "Le secret du client est régénéré."
 
-#: src/auth_server_playground/admin.py:314
+#: src/auth_server_playground/admin.py:329
 msgid "The client is deleted."
 msgstr "Le client est supprimé."
 
-#: src/auth_server_playground/admin.py:336
+#: src/auth_server_playground/admin.py:351
 msgid "The persona is created."
 msgstr "La persona est créée."
 
-#: src/auth_server_playground/admin.py:344
+#: src/auth_server_playground/admin.py:359
 msgid "Choose a locale from the list."
 msgstr "Choisissez une langue dans la liste."
 
-#: src/auth_server_playground/admin.py:348
+#: src/auth_server_playground/admin.py:363
 msgid "A random persona is created."
 msgstr "Une persona aléatoire est créée."
 
-#: src/auth_server_playground/admin.py:375
+#: src/auth_server_playground/admin.py:390
 msgid "The persona is saved."
 msgstr "La persona est enregistrée."
 
-#: src/auth_server_playground/admin.py:398
+#: src/auth_server_playground/admin.py:413
 msgid "The consent is revoked."
 msgstr "Le consentement est révoqué."
 
-#: src/auth_server_playground/admin.py:408
+#: src/auth_server_playground/admin.py:423
 msgid "The persona is deleted."
 msgstr "La persona est supprimée."
 
-#: src/auth_server_playground/admin.py:423
-#: src/auth_server_playground/admin.py:436
+#: src/auth_server_playground/admin.py:438
+#: src/auth_server_playground/admin.py:451
 #, python-format
 msgid "This snapshot cannot be imported: %(error)s"
 msgstr "Impossible d'importer cet instantané : %(error)s"
 
-#: src/auth_server_playground/admin.py:438
+#: src/auth_server_playground/admin.py:453
 msgid "The snapshot is imported."
 msgstr "L'instantané est importé."
 
@@ -112,7 +112,7 @@ msgstr ""
 "Le jeton du formulaire n'est pas valide. Vérifiez que les cookies sont "
 "autorisés, puis rechargez la page."
 
-#: src/auth_server_playground/endpoints.py:101
+#: src/auth_server_playground/endpoints.py:96
 msgid "The persona changed since this page was shown."
 msgstr "La persona a changé depuis l'affichage de cette page."
 
@@ -147,7 +147,7 @@ msgstr "Laisser vide pour utiliser l'URL de chaque requête."
 
 #: src/auth_server_playground/forms.py:180
 #: src/auth_server_playground/forms.py:584
-#: src/auth_server_playground/templates/admin/clients.html:24
+#: src/auth_server_playground/templates/admin/clients.html:22
 msgid "Grant types"
 msgstr "Types de grant"
 
@@ -382,7 +382,7 @@ msgstr "%(value)s (non pris en charge par le serveur)"
 
 #: src/auth_server_playground/forms.py:565
 #: src/auth_server_playground/templates/admin/client.html:63
-#: src/auth_server_playground/templates/admin/clients.html:22
+#: src/auth_server_playground/templates/admin/clients.html:20
 msgid "Client ID"
 msgstr "ID du client"
 
@@ -391,7 +391,7 @@ msgid "Leave empty to generate one. Letters, digits, and . _ ~ -"
 msgstr "Laisser vide pour en générer un. Lettres, chiffres et . _ ~ -"
 
 #: src/auth_server_playground/forms.py:570
-#: src/auth_server_playground/templates/admin/clients.html:21
+#: src/auth_server_playground/templates/admin/clients.html:19
 msgid "Name"
 msgstr "Nom"
 
@@ -428,7 +428,7 @@ msgstr "URL du jeu de clés"
 #: src/auth_server_playground/forms.py:602
 #: src/auth_server_playground/templates/admin/keys.html:4
 #: src/auth_server_playground/templates/admin/keys.html:7
-#: src/auth_server_playground/templates/admin/layout.html:3
+#: src/auth_server_playground/templates/admin/layout.html:4
 msgid "Keys"
 msgstr "Clés"
 
@@ -780,12 +780,12 @@ msgstr "Importer"
 msgid "Replace everything"
 msgstr "Tout remplacer"
 
-#: src/auth_server_playground/interaction.py:165
+#: src/auth_server_playground/interaction.py:168
 #, python-format
 msgid "Back-channel logout sent to %(client)s: HTTP %(status)s."
 msgstr "Déconnexion back-channel envoyée à %(client)s : HTTP %(status)s."
 
-#: src/auth_server_playground/interaction.py:175
+#: src/auth_server_playground/interaction.py:178
 #, python-format
 msgid "Back-channel logout to %(client)s failed: %(reason)s."
 msgstr "La déconnexion back-channel vers %(client)s a échoué : %(reason)s."
@@ -810,7 +810,7 @@ msgstr "Serveur de démonstration OAuth 2.0"
 msgid "Error:"
 msgstr "Erreur :"
 
-#: src/auth_server_playground/templates/admin/clients.html:39
+#: src/auth_server_playground/templates/admin/clients.html:37
 #: src/auth_server_playground/templates/admin/index.html:39
 #: src/auth_server_playground/templates/layout.html:26
 msgid "Warning:"
@@ -833,7 +833,7 @@ msgid "Published metadata"
 msgstr "Métadonnées publiées"
 
 #: src/auth_server_playground/templates/admin/client.html:5
-#: src/auth_server_playground/templates/admin/clients.html:13
+#: src/auth_server_playground/templates/admin/clients.html:11
 msgid "New client"
 msgstr "Nouveau client"
 
@@ -891,6 +891,7 @@ msgid "Registration access token"
 msgstr "Jeton d'accès d'enregistrement"
 
 #: src/auth_server_playground/templates/admin/client.html:84
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:22
 #: src/auth_server_playground/templates/admin/keys.html:41
 #: src/auth_server_playground/templates/admin/persona.html:80
 msgid "Delete"
@@ -907,38 +908,63 @@ msgstr "Supprimer le client"
 #: src/auth_server_playground/templates/admin/clients.html:3
 #: src/auth_server_playground/templates/admin/clients.html:6
 #: src/auth_server_playground/templates/admin/index.html:26
-#: src/auth_server_playground/templates/admin/layout.html:3
+#: src/auth_server_playground/templates/admin/layout.html:4
 msgid "Clients"
 msgstr "Clients"
 
-#: src/auth_server_playground/templates/admin/clients.html:10
+#: src/auth_server_playground/templates/admin/clients.html:9
 #, python-format
 msgid "Delete the dynamic clients (%(count)s)"
 msgstr "Supprimer les clients dynamiques (%(count)s)"
 
-#: src/auth_server_playground/templates/admin/clients.html:23
+#: src/auth_server_playground/templates/admin/clients.html:21
 msgid "Authentication"
 msgstr "Authentification"
 
-#: src/auth_server_playground/templates/admin/clients.html:30
+#: src/auth_server_playground/templates/admin/clients.html:28
 msgid "dynamic"
 msgstr "dynamique"
 
-#: src/auth_server_playground/templates/admin/clients.html:40
+#: src/auth_server_playground/templates/admin/clients.html:38
 msgid "The server does not support:"
 msgstr "Le serveur ne prend pas en charge :"
 
-#: src/auth_server_playground/templates/admin/clients.html:53
+#: src/auth_server_playground/templates/admin/clients.html:51
 msgid "No client yet."
 msgstr "Aucun client pour l'instant."
 
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:4
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:6
+msgid "Delete the dynamic clients"
+msgstr "Supprimer les clients dynamiques"
+
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:8
+#, python-format
+msgid "Delete %(count)s client?"
+msgid_plural "Delete %(count)s clients?"
+msgstr[0] "Supprimer %(count)s client ?"
+msgstr[1] "Supprimer %(count)s clients ?"
+
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:9
+msgid "These clients registered themselves:"
+msgstr "Ces clients se sont enregistrés eux-mêmes :"
+
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:15
+msgid "Their codes, tokens and consents are deleted too."
+msgstr "Leurs codes, tokens et consentements sont supprimés aussi."
+
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:23
+#: src/auth_server_playground/templates/admin/snapshot_confirm.html:21
+msgid "Cancel"
+msgstr "Annuler"
+
 #: src/auth_server_playground/templates/admin/index.html:3
-#: src/auth_server_playground/templates/admin/layout.html:3
+#: src/auth_server_playground/templates/admin/layout.html:4
 msgid "Home"
 msgstr "Accueil"
 
 #: src/auth_server_playground/templates/admin/index.html:6
-#: src/auth_server_playground/templates/admin/layout.html:3
+#: src/auth_server_playground/templates/admin/layout.html:4
 #: src/auth_server_playground/templates/admin/server.html:4
 #: src/auth_server_playground/templates/admin/server.html:7
 msgid "Server"
@@ -982,7 +1008,7 @@ msgid "Manage the clients"
 msgstr "Gérer les clients"
 
 #: src/auth_server_playground/templates/admin/index.html:31
-#: src/auth_server_playground/templates/admin/layout.html:3
+#: src/auth_server_playground/templates/admin/layout.html:4
 #: src/auth_server_playground/templates/admin/personas.html:3
 #: src/auth_server_playground/templates/admin/personas.html:6
 msgid "Personas"
@@ -1059,18 +1085,18 @@ msgstr "Supprimer la clé %(alg)s %(kid)s"
 msgid "Copy the JWKS URL"
 msgstr "Copier l'URL du JWKS"
 
-#: src/auth_server_playground/templates/admin/layout.html:3
+#: src/auth_server_playground/templates/admin/layout.html:4
 #: src/auth_server_playground/templates/admin/snapshot.html:2
 #: src/auth_server_playground/templates/admin/snapshot.html:4
 msgid "Snapshot"
 msgstr "Instantané"
 
-#: src/auth_server_playground/templates/admin/layout.html:20
+#: src/auth_server_playground/templates/admin/layout.html:21
 #, python-format
 msgid "Acting as <strong>%(persona)s</strong>"
 msgstr "En tant que <strong>%(persona)s</strong>"
 
-#: src/auth_server_playground/templates/admin/layout.html:21
+#: src/auth_server_playground/templates/admin/layout.html:25
 msgid "Forget persona"
 msgstr "Oublier la persona"
 
@@ -1248,10 +1274,6 @@ msgstr ""
 "Les personas, clients et clés actuels sont supprimés, avec tous les "
 "codes, jetons et consentements. La persona choisie est oubliée."
 
-#: src/auth_server_playground/templates/admin/snapshot_confirm.html:21
-msgid "Cancel"
-msgstr "Annuler"
-
 #: src/auth_server_playground/templates/interaction/_client.html:4
 #, python-format
 msgid "Logo of %(client)s"
@@ -1350,3 +1372,4 @@ msgstr ""
 #: src/auth_server_playground/templates/interaction/select_persona.html:53
 msgid "Continue with a new random persona"
 msgstr "Nouvelle persona aléatoire"
+
