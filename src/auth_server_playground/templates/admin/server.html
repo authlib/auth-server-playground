@@ -19,42 +19,47 @@
             {% for message in form.form_errors %}
                 <p role="alert" data-type="error">{{ message }}</p>
             {% endfor %}
-            {{ form.issuer() }}
-            {{ form.grant_types_supported() }}
-            {{ form.response_types_supported() }}
-            {{ form.response_modes_supported() }}
-            {{ form.authorization_response_iss_parameter_supported() }}
-            {{ form.token_endpoint_auth_methods_supported() }}
-            {{ form.token_endpoint_auth_signing_alg_values_supported() }}
-            {{ form.code_challenge_methods_supported() }}
-            {{ form.pkce_required() }}
-            <div class="grid">
-                {{ form.access_token_lifetime() }}
-                {{ form.refresh_token_lifetime() }}
-            </div>
-            {{ form.refresh_token_rotation() }}
-            {{ form.revocation_enabled() }}
-            {{ form.revocation_endpoint_auth_methods_supported() }}
-            {{ form.scopes_supported() }}
-            <h3>{% trans %}OpenID Connect{% endtrans %}</h3>
-            <p><small>{% trans %}On when the scopes hold <code>openid</code>.{% endtrans %}</small></p>
-            {{ form.id_token_signing_alg_values_supported() }}
-            {{ form.id_token_lifetime() }}
-            {{ form.subject_types_supported() }}
-            {{ form.userinfo_signing_alg_values_supported() }}
-            {{ form.prompt_values_supported() }}
-            {{ form.ui_locales_supported() }}
-            {{ form.request_object_signing_alg_values_supported() }}
-            {{ form.require_signed_request_object() }}
-            {{ form.request_parameter_supported() }}
-            {{ form.request_uri_parameter_supported() }}
-            {{ form.require_request_uri_registration() }}
-            {{ form.claims_parameter_supported() }}
-            {{ form.end_session_enabled() }}
-            {{ form.backchannel_logout_enabled() }}
-            <h3>{% trans %}Dynamic registration{% endtrans %}</h3>
-            {{ form.registration() }}
-            {{ form.outbound_private_addresses() }}
+            <section class="form-section">
+                <h3>{% trans %}General{% endtrans %}</h3>
+                {{ form.issuer() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Grants and responses{% endtrans %}</h3>
+                {{ form.grant_types_supported() }}
+                {{ form.response_types_supported() }}
+                {{ form.response_modes_supported() }}
+                {{ form.authorization_response_iss_parameter_supported() }}
+                {{ form.scopes_supported() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Client authentication{% endtrans %}</h3>
+                {{ form.token_endpoint_auth_methods_supported() }}
+                {{ form.token_endpoint_auth_signing_alg_values_supported() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}PKCE{% endtrans %}</h3>
+                {{ form.code_challenge_methods_supported() }}
+                {{ form.pkce_required() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Tokens{% endtrans %}</h3>
+                <div class="grid">
+                    {{ form.access_token_lifetime() }}
+                    {{ form.refresh_token_lifetime() }}
+                </div>
+                {{ form.refresh_token_rotation() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Revocation{% endtrans %}</h3>
+                {{ form.revocation_enabled() }}
+                {{ form.revocation_endpoint_auth_methods_supported() }}
+            </section>
+            {% include "admin/_server_oidc.html" %}
+            <section class="form-section">
+                <h3>{% trans %}Dynamic registration{% endtrans %}</h3>
+                {{ form.registration() }}
+                {{ form.outbound_private_addresses() }}
+            </section>
             {{ form.save() }}
         </form>
         <section id="metadata-preview" aria-live="polite">

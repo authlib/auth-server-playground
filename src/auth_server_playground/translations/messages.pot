@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 11:16+0100\n"
+"POT-Creation-Date: 2026-12-10 15:33+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -867,6 +867,30 @@ msgstr ""
 msgid "Published metadata"
 msgstr ""
 
+#: src/auth_server_playground/templates/admin/_server_oidc.html:3
+msgid "OpenID Connect"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:4
+msgid "On when the scopes hold <code>openid</code>."
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:5
+msgid "ID tokens and UserInfo"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:11
+msgid "Authorization requests"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:14
+msgid "Request objects"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:20
+msgid "Logout"
+msgstr ""
+
 #: src/auth_server_playground/templates/admin/client.html:5
 #: src/auth_server_playground/templates/admin/clients.html:10
 msgid "New client"
@@ -897,7 +921,7 @@ msgid "A public client has no secret."
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/client.html:77
-#: src/auth_server_playground/templates/admin/server.html:55
+#: src/auth_server_playground/templates/admin/server.html:59
 msgid "Dynamic registration"
 msgstr ""
 
@@ -924,7 +948,7 @@ msgid "Registration access token"
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/client.html:84
-#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:22
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:23
 #: src/auth_server_playground/templates/admin/keys.html:41
 #: src/auth_server_playground/templates/admin/persona.html:80
 msgid "Delete"
@@ -986,8 +1010,8 @@ msgstr ""
 msgid "Their codes, tokens and consents are deleted too."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:23
-#: src/auth_server_playground/templates/admin/snapshot_confirm.html:21
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:22
+#: src/auth_server_playground/templates/admin/snapshot_confirm.html:20
 msgid "Cancel"
 msgstr ""
 
@@ -1176,28 +1200,44 @@ msgstr ""
 msgid "Restore the defaults"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/server.html:39
-msgid "OpenID Connect"
+#: src/auth_server_playground/templates/admin/server.html:23
+msgid "General"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/server.html:27
+msgid "Grants and responses"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/server.html:35
+msgid "Client authentication"
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/server.html:40
-msgid "On when the scopes hold <code>openid</code>."
+msgid "PKCE"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/server.html:66
-#: src/auth_server_playground/templates/admin/server.html:68
-msgid "Initial access token"
+#: src/auth_server_playground/templates/admin/server.html:45
+msgid "Tokens"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/server.html:67
-msgid "Clients send it as a Bearer token to register."
-msgstr ""
-
-#: src/auth_server_playground/templates/admin/server.html:68
-msgid "Copy the initial access token"
+#: src/auth_server_playground/templates/admin/server.html:53
+msgid "Revocation"
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/server.html:71
+#: src/auth_server_playground/templates/admin/server.html:73
+msgid "Initial access token"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/server.html:72
+msgid "Clients send it as a Bearer token to register."
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/server.html:73
+msgid "Copy the initial access token"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/server.html:76
 msgid "Renew the token"
 msgstr ""
 
@@ -1320,7 +1360,7 @@ msgstr ""
 msgid "A request asks to log you out"
 msgstr ""
 
-#: src/auth_server_playground/templates/interaction/end_session.html:22
+#: src/auth_server_playground/templates/interaction/end_session.html:21
 msgid "Stay logged in"
 msgstr ""
 

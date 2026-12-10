@@ -1,0 +1,23 @@
+{#- Rendered in the server page, and alone when the scopes change. -#}
+<section id="oidc-section" class="form-section">
+    <h3>{% trans %}OpenID Connect{% endtrans %}</h3>
+    <p><small>{% trans %}On when the scopes hold <code>openid</code>.{% endtrans %}</small></p>
+    <h4>{% trans %}ID tokens and UserInfo{% endtrans %}</h4>
+    {{ form.id_token_signing_alg_values_supported() }}
+    {{ form.id_token_lifetime() }}
+    {{ form.subject_types_supported() }}
+    {{ form.userinfo_signing_alg_values_supported() }}
+    {{ form.claims_parameter_supported() }}
+    <h4>{% trans %}Authorization requests{% endtrans %}</h4>
+    {{ form.prompt_values_supported() }}
+    {{ form.ui_locales_supported() }}
+    <h4>{% trans %}Request objects{% endtrans %}</h4>
+    {{ form.request_parameter_supported() }}
+    {{ form.request_uri_parameter_supported() }}
+    {{ form.require_request_uri_registration() }}
+    {{ form.request_object_signing_alg_values_supported() }}
+    {{ form.require_signed_request_object() }}
+    <h4>{% trans %}Logout{% endtrans %}</h4>
+    {{ form.end_session_enabled() }}
+    {{ form.backchannel_logout_enabled() }}
+</section>

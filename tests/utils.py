@@ -148,3 +148,9 @@ def decode_id_token(testapp, id_token):
     return jwt.decode(
         id_token, key_set, algorithms=["RS256", "PS256", "ES256", "Ed25519"]
     )
+
+
+def section_of(res, field_id):
+    """Return the heading of the form section that holds the field."""
+    section = res.html.select_one(f"#wrap-{field_id}").find_parent("section")
+    return section.find("h3").get_text(" ", strip=True)

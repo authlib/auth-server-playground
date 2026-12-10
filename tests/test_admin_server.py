@@ -5,6 +5,7 @@ from auth_server_playground.forms import ServerForm
 from auth_server_playground.settings import default_document
 from auth_server_playground.store import current_document
 from auth_server_playground.store import settings_row
+from tests.utils import section_of
 
 
 def text(res, selector):
@@ -385,3 +386,31 @@ def test_backchannel_logout_switch(app, testapp):
     form.submit()
     form = testapp.get("/admin/en/server").forms["server"]
     assert not form["backchannel_logout_enabled"].checked
+
+
+def test_server_form_sections(testapp):
+    res = testapp.get("/admin/en/server")
+    headings = [h.get_text(strip=True) for h in res.html.select("#server section > h3")]
+    assert headings == [
+        "General",
+        "Grants and responses",
+        "Client authentication",
+        "PKCE",
+        "Tokens",
+        "Revocation",
+        "OpenID Connect",
+        "Dynamic registration",
+    ]
+    subheadings = [h.get_text(strip=True) for h in res.html.select("#oidc-section h4")]
+    assert subheadings == [
+        "ID tokens and UserInfo",
+        "Authorization requests",
+        "Request objects",
+        "Logout",
+    ]
+    assert section_of(res, "issuer") == "General"
+    assert section_of(res, "scopes_supported") == "Grants and responses"
+    assert section_of(res, "pkce_required") == "PKCE"
+    assert section_of(res, "refresh_token_rotation") == "Tokens"
+    assert section_of(res, "end_session_enabled") == "OpenID Connect"
+    assert section_of(res, "outbound_private_addresses") == "Dynamic registration"

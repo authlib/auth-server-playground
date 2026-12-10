@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 11:16+0100\n"
+"POT-Creation-Date: 2026-12-10 15:33+0100\n"
 "PO-Revision-Date: 2026-11-13 15:51+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -228,8 +228,8 @@ msgid ""
 "The iss parameter of RFC 9207. It protects the clients against mix-up "
 "attacks."
 msgstr ""
-"Le paramètre iss de la RFC 9207. Il protège les clients contre les attaques "
-"par confusion de serveur (mix-up)."
+"Le paramètre iss de la RFC 9207. Il protège les clients contre les "
+"attaques par confusion de serveur (mix-up)."
 
 #: src/auth_server_playground/forms.py:244
 msgid "Issue a new refresh token on each refresh"
@@ -893,6 +893,30 @@ msgstr "Propulsé par"
 msgid "Published metadata"
 msgstr "Métadonnées publiées"
 
+#: src/auth_server_playground/templates/admin/_server_oidc.html:3
+msgid "OpenID Connect"
+msgstr "OpenID Connect"
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:4
+msgid "On when the scopes hold <code>openid</code>."
+msgstr "Actif quand les portées contiennent <code>openid</code>."
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:5
+msgid "ID tokens and UserInfo"
+msgstr "Jetons d'identité et UserInfo"
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:11
+msgid "Authorization requests"
+msgstr "Demandes d'autorisation"
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:14
+msgid "Request objects"
+msgstr "Objets de requête"
+
+#: src/auth_server_playground/templates/admin/_server_oidc.html:20
+msgid "Logout"
+msgstr "Déconnexion"
+
 #: src/auth_server_playground/templates/admin/client.html:5
 #: src/auth_server_playground/templates/admin/clients.html:10
 msgid "New client"
@@ -923,7 +947,7 @@ msgid "A public client has no secret."
 msgstr "Un client public n'a pas de secret."
 
 #: src/auth_server_playground/templates/admin/client.html:77
-#: src/auth_server_playground/templates/admin/server.html:55
+#: src/auth_server_playground/templates/admin/server.html:59
 msgid "Dynamic registration"
 msgstr "Enregistrement dynamique"
 
@@ -952,7 +976,7 @@ msgid "Registration access token"
 msgstr "Jeton d'accès d'enregistrement"
 
 #: src/auth_server_playground/templates/admin/client.html:84
-#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:22
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:23
 #: src/auth_server_playground/templates/admin/keys.html:41
 #: src/auth_server_playground/templates/admin/persona.html:80
 msgid "Delete"
@@ -1014,8 +1038,8 @@ msgstr "Ces clients se sont enregistrés eux-mêmes :"
 msgid "Their codes, tokens and consents are deleted too."
 msgstr "Leurs codes, tokens et consentements sont supprimés aussi."
 
-#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:23
-#: src/auth_server_playground/templates/admin/snapshot_confirm.html:21
+#: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:22
+#: src/auth_server_playground/templates/admin/snapshot_confirm.html:20
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -1207,28 +1231,44 @@ msgstr "Langue de la persona aléatoire"
 msgid "Restore the defaults"
 msgstr "Rétablir les valeurs par défaut"
 
-#: src/auth_server_playground/templates/admin/server.html:39
-msgid "OpenID Connect"
-msgstr "OpenID Connect"
+#: src/auth_server_playground/templates/admin/server.html:23
+msgid "General"
+msgstr "Général"
+
+#: src/auth_server_playground/templates/admin/server.html:27
+msgid "Grants and responses"
+msgstr "Autorisations et réponses"
+
+#: src/auth_server_playground/templates/admin/server.html:35
+msgid "Client authentication"
+msgstr "Authentification des clients"
 
 #: src/auth_server_playground/templates/admin/server.html:40
-msgid "On when the scopes hold <code>openid</code>."
-msgstr "Actif quand les portées contiennent <code>openid</code>."
+msgid "PKCE"
+msgstr "PKCE"
 
-#: src/auth_server_playground/templates/admin/server.html:66
-#: src/auth_server_playground/templates/admin/server.html:68
+#: src/auth_server_playground/templates/admin/server.html:45
+msgid "Tokens"
+msgstr "Jetons"
+
+#: src/auth_server_playground/templates/admin/server.html:53
+msgid "Revocation"
+msgstr "Révocation"
+
+#: src/auth_server_playground/templates/admin/server.html:71
+#: src/auth_server_playground/templates/admin/server.html:73
 msgid "Initial access token"
 msgstr "Jeton d'accès initial"
 
-#: src/auth_server_playground/templates/admin/server.html:67
+#: src/auth_server_playground/templates/admin/server.html:72
 msgid "Clients send it as a Bearer token to register."
 msgstr "Les clients l'envoient comme jeton Bearer pour s'enregistrer."
 
-#: src/auth_server_playground/templates/admin/server.html:68
+#: src/auth_server_playground/templates/admin/server.html:73
 msgid "Copy the initial access token"
 msgstr "Copier le jeton d'accès initial"
 
-#: src/auth_server_playground/templates/admin/server.html:71
+#: src/auth_server_playground/templates/admin/server.html:76
 msgid "Renew the token"
 msgstr "Renouveler le jeton"
 
@@ -1355,7 +1395,7 @@ msgstr "%(name)s demande à vous déconnecter"
 msgid "A request asks to log you out"
 msgstr "Une requête demande à vous déconnecter"
 
-#: src/auth_server_playground/templates/interaction/end_session.html:22
+#: src/auth_server_playground/templates/interaction/end_session.html:21
 msgid "Stay logged in"
 msgstr "Rester connecté"
 

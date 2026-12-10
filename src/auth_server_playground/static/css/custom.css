@@ -310,3 +310,32 @@ fieldset li > :is([type="checkbox"], [type="radio"]) {
 #end-session [role="group"] > * {
     height: auto;
 }
+
+/* Admin forms: one heading per section. */
+.form-section {
+    margin-block-end: calc(var(--pico-spacing) * 2);
+}
+
+.form-section > h3 {
+    padding-block-end: calc(var(--pico-spacing) / 4);
+    border-block-end: var(--pico-border-width) solid var(--pico-muted-border-color);
+}
+
+.form-section h4 {
+    margin-block-start: var(--pico-spacing);
+    font-size: 1rem;
+}
+
+/* The options of a checkbox or radio list sit on one line and wrap. */
+.form-section fieldset > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--pico-spacing) / 4) calc(var(--pico-spacing) * 1.75);
+    padding: 0;
+    list-style: none;
+}
+
+.form-section fieldset > ul > li {
+    margin: 0;
+    list-style: none;
+}
