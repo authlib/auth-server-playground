@@ -12,6 +12,7 @@ from auth_server_playground.store import delete_dynamic_clients
 from tests.conftest import make_client
 from tests.utils import client_credentials_token
 from tests.utils import csrf_token
+from tests.utils import htmx_post
 from tests.utils import section_of
 
 JWKS_URI = "https://client.test/jwks.json"
@@ -1062,3 +1063,34 @@ def test_client_form_without_openid_has_no_oidc_section(testapp, configure):
     res = testapp.get("/admin/en/clients/new")
     headings = [h.get_text(strip=True) for h in res.html.select("#client section > h3")]
     assert "OpenID Connect" not in headings
+
+
+def wrapper_hidden(res, field_id):
+    return res.html.select_one(f"#wrap-{field_id}").has_attr("hidden")
+
+
+def test_assertion_algorithm_follows_the_method(testapp, client):
+    url = f"/admin/en/clients/{client['client_id']}"
+    res = testapp.get(url)
+    assert wrapper_hidden(res, "token_endpoint_auth_signing_alg")
+    form = res.forms["client"]
+    form["token_endpoint_auth_method"] = "private_key_jwt"
+    res = htmx_post(form, "token_endpoint_auth_method")
+    assert not wrapper_hidden(res, "token_endpoint_auth_signing_alg")
+
+
+def test_sector_identifier_follows_the_subject_type(testapp, client, pairwise_server):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    assert wrapper_hidden(form.response, "sector_identifier_uri")
+    form["subject_type"] = "pairwise"
+    res = htmx_post(form, "subject_type")
+    assert not wrapper_hidden(res, "sector_identifier_uri")
+
+
+def test_session_required_follows_the_backchannel_uri(testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    assert wrapper_hidden(form.response, "backchannel_logout_session_required")
+    form["backchannel_logout_uri"] = "https://client.test/logout"
+    # The target listens to the typing: it sends the request itself.
+    res = htmx_post(form, "backchannel_logout_session_required")
+    assert not wrapper_hidden(res, "backchannel_logout_session_required")

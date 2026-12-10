@@ -3,6 +3,7 @@ import pytest
 from auth_server_playground.models import Persona
 from auth_server_playground.models import Token
 from auth_server_playground.models import db
+from tests.utils import htmx_post
 from tests.utils import password_token
 from tests.utils import section_of
 
@@ -306,3 +307,17 @@ def test_persona_form_sections(testapp, persona):
     assert section_of(res, "locale") == "Language and time zone"
     assert section_of(res, "address_region") == "Address address"
     assert section_of(res, "extra_claims") == "Other claims"
+
+
+def test_verified_flags_follow_their_claim(testapp):
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    assert form.response.html.select_one("#wrap-email_verified").has_attr("hidden")
+    assert form.response.html.select_one("#wrap-phone_number_verified").has_attr(
+        "hidden"
+    )
+    form["email"] = "eve@example.com"
+    res = htmx_post(form, "email_verified")
+    assert not res.html.select_one("#wrap-email_verified").has_attr("hidden")
+    form["phone_number"] = "+33 1 23 45 67 89"
+    res = htmx_post(form, "phone_number_verified")
+    assert not res.html.select_one("#wrap-phone_number_verified").has_attr("hidden")

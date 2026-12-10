@@ -67,6 +67,7 @@ from .settings import CLIENT_JWT_ALGORITHMS
 from .settings import ENDPOINTS
 from .settings import GRANT_TYPES
 from .settings import ID_TOKEN_ALGORITHMS
+from .settings import JWT_AUTH_METHODS
 from .settings import MAX_LIFETIME
 from .settings import PKCE_METHODS
 from .settings import PROMPT_VALUES
@@ -638,7 +639,7 @@ class ClientForm(BaseForm):
     token_endpoint_auth_signing_alg = SelectField(
         _("Client assertion signing algorithm"),
         render_kw={"param": "token_endpoint_auth_signing_alg"},
-    )
+    ).triggered_by("token_endpoint_auth_method", on="change")
     jwks_uri = URLField(
         _("Key set URL"), validators=[check_url], render_kw={"param": "jwks_uri"}
     )
@@ -677,7 +678,7 @@ class ClientForm(BaseForm):
             "Its host is the sector of pairwise subjects."
         ),
         render_kw={"param": "sector_identifier_uri"},
-    )
+    ).triggered_by("subject_type", on="change")
     default_max_age = IntegerField(
         _("Maximum authentication age"),
         validators=[Optional(), NumberRange(min=0)],
@@ -714,7 +715,7 @@ class ClientForm(BaseForm):
     backchannel_logout_session_required = BooleanField(
         _("Requires a session ID"),
         render_kw={"role": "switch", "param": "backchannel_logout_session_required"},
-    )
+    ).triggered_by("backchannel_logout_uri", on="input delay:300ms")
     save = SubmitField(_("Save"))
 
     OIDC_METADATA = (
@@ -764,6 +765,23 @@ class ClientForm(BaseForm):
             "authorization_code and implicit each need a response type that uses them."
         ),
     }
+
+    def inactive_fields(self):
+        inactive = set()
+        if self.token_endpoint_auth_method.data not in JWT_AUTH_METHODS:
+            inactive.add("token_endpoint_auth_signing_alg")
+
+        if not self.oidc:
+            return inactive
+
+        subject_type = {"subject_type": self.subject_type.data}
+        if subject_type_of(subject_type, self.document["metadata"]) != "pairwise":
+            inactive.add("sector_identifier_uri")
+
+        if not self.backchannel_logout_uri.data:
+            inactive.add("backchannel_logout_session_required")
+
+        return inactive
 
     def __init__(self, document, client=None, **kwargs):
         if client is not None:
@@ -1112,11 +1130,11 @@ class PersonaForm(BaseForm):
     email = StringField(_("Email"), render_kw={"param": "email"})
     email_verified = BooleanField(
         _("Email verified"), render_kw={"param": "email_verified"}
-    )
+    ).triggered_by("email", on="input delay:300ms")
     phone_number = StringField(_("Phone number"), render_kw={"param": "phone_number"})
     phone_number_verified = BooleanField(
         _("Phone number verified"), render_kw={"param": "phone_number_verified"}
-    )
+    ).triggered_by("phone_number", on="input delay:300ms")
     zoneinfo = SelectField(_("Time zone"), render_kw={"param": "zoneinfo"})
     locale = SelectField(_("Locale"), render_kw={"param": "locale"})
     address_formatted = TextAreaField(
@@ -1140,6 +1158,16 @@ class PersonaForm(BaseForm):
 
     # The birthdate field has its own validation.
     TEXT_CLAIMS = tuple(claim for claim in STRING_CLAIMS if claim != "birthdate")
+
+    def inactive_fields(self):
+        inactive = set()
+        if not self.email.data:
+            inactive.add("email_verified")
+
+        if not self.phone_number.data:
+            inactive.add("phone_number_verified")
+
+        return inactive
 
     def __init__(self, persona=None, **kwargs):
         if persona is not None and "data" not in kwargs:
