@@ -6,7 +6,7 @@
 {% block content %}
     <h2>{{ title }}</h2>
     <div class="with-aside">
-        {% call render_form(form, request.path, id="persona") %}
+        {% call render_form(form, request.path, id="persona", novalidate=True) %}
             <section class="form-section">
                 <h3>{% trans %}Identity{% endtrans %}</h3>
                 {{ form.sub() }}

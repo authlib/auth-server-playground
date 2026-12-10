@@ -747,6 +747,21 @@ def test_sector_identifier_uri_must_be_https(testapp, pairwise_server):
     assert "Use an https URL." in text(res, "#sector_identifier_uri-error")
 
 
+@pytest.mark.parametrize("insecure_transport", [False])
+def test_sector_error_shows_when_the_field_is_hidden(testapp):
+    form = new_client_form(
+        testapp, sector_identifier_uri="http://sector.test/uris.json"
+    )
+    res = form.submit()
+    assert not wrapper_hidden(res, "sector_identifier_uri")
+    assert "Use an https URL." in text(res, "#sector_identifier_uri-error")
+
+
+def test_client_form_has_no_browser_validation(testapp):
+    res = testapp.get("/admin/en/clients/new")
+    assert res.html.select_one("form#client").has_attr("novalidate")
+
+
 def test_stored_sector_identifier_uri_is_not_fetched_without_openid(
     app, testapp, configure, pairwise_server, outbound_urls
 ):

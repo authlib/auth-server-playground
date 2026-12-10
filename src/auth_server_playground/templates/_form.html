@@ -1,5 +1,5 @@
-{% macro render_form(form, action, id=None) -%}
-    <form method="POST" action="{{ action }}"{% if id %} id="{{ id }}"{% endif %}>
+{% macro render_form(form, action, id=None, novalidate=False) -%}
+    <form method="POST" action="{{ action }}"{% if id %} id="{{ id }}"{% endif %}{% if novalidate %} novalidate{% endif %}>
         {{ form.hidden_tag() }}
         {{ caller() }}
     </form>

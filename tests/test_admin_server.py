@@ -456,7 +456,13 @@ def test_stored_settings_hide_their_dependent_fields(testapp, configure):
             "token_endpoint_auth_methods_supported",
             ["client_secret_basic"],
             "token_endpoint_auth_signing_alg_values_supported",
-            True,
+            False,
+        ),
+        (
+            "revocation_endpoint_auth_methods_supported",
+            ["client_secret_basic"],
+            "token_endpoint_auth_signing_alg_values_supported",
+            False,
         ),
         ("code_challenge_methods_supported", [], "pkce_required", True),
         (
@@ -497,6 +503,44 @@ def test_source_change_renders_its_dependent_field(
     assert res.headers.get("HX-Retarget") == f"#wrap-{target}" or (
         f'hx-target="#wrap-{target}"' in res.text
     )
+
+
+@pytest.mark.parametrize(
+    ("source", "value"),
+    [
+        ("revocation_endpoint_auth_methods_supported", ["client_secret_basic"]),
+        ("revocation_enabled", False),
+        ("token_endpoint_auth_methods_supported", ["client_secret_basic"]),
+    ],
+)
+def test_assertion_algorithms_hide_without_any_jwt_method(testapp, source, value):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["token_endpoint_auth_methods_supported"] = ["client_secret_basic"]
+    form["revocation_endpoint_auth_methods_supported"] = ["client_secret_basic"]
+    if source == "revocation_enabled":
+        form["revocation_endpoint_auth_methods_supported"] = ["private_key_jwt"]
+
+    form[source] = value
+    res = htmx_post(form, source)
+    wrapper = res.html.select_one(
+        "#wrap-token_endpoint_auth_signing_alg_values_supported"
+    )
+    assert wrapper.has_attr("hidden")
+
+
+def test_error_shows_in_the_hidden_openid_section(testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported"] = "profile"
+    form["id_token_lifetime"] = "0"
+    res = form.submit()
+    assert not res.html.select_one("#oidc-section").has_attr("hidden")
+    assert not res.html.select_one("#wrap-id_token_lifetime").has_attr("hidden")
+    assert res.html.select_one("#id_token_lifetime-error")
+
+
+def test_server_form_has_no_browser_validation(testapp):
+    res = testapp.get("/admin/en/server")
+    assert res.html.select_one("form#server").has_attr("novalidate")
 
 
 def test_one_change_renders_every_dependent_field(testapp):

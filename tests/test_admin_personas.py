@@ -321,3 +321,8 @@ def test_verified_flags_follow_their_claim(testapp):
     form["phone_number"] = "+33 1 23 45 67 89"
     res = htmx_post(form, "phone_number_verified")
     assert not res.html.select_one("#wrap-phone_number_verified").has_attr("hidden")
+
+
+def test_persona_form_has_no_browser_validation(testapp):
+    res = testapp.get("/admin/en/personas/new")
+    assert res.html.select_one("form#persona").has_attr("novalidate")

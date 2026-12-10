@@ -249,8 +249,12 @@ def inactive_keys(document):
     if not is_oidc_enabled(document):
         inactive.update(OIDC_METADATA, OIDC_SETTINGS)
 
+    jwt_methods = set(JWT_AUTH_METHODS)
     methods = set(metadata["token_endpoint_auth_methods_supported"])
-    if not methods & set(JWT_AUTH_METHODS):
+    if settings["revocation_enabled"]:
+        methods |= set(metadata["revocation_endpoint_auth_methods_supported"])
+
+    if not methods & jwt_methods:
         inactive.add("token_endpoint_auth_signing_alg_values_supported")
 
     if not settings["revocation_enabled"]:
@@ -302,6 +306,10 @@ def published_metadata(document, issuer, endpoint_urls):
             metadata["backchannel_logout_session_supported"] = True
 
     hidden = inactive_keys(document)
+    # Per RFC 8414 §2, this key describes the token endpoint only.
+    token_methods = set(stored["token_endpoint_auth_methods_supported"])
+    if not token_methods & set(JWT_AUTH_METHODS):
+        hidden.add("token_endpoint_auth_signing_alg_values_supported")
 
     # RFC 8414 §2 marks response_types_supported as REQUIRED, even when empty.
     metadata.update(

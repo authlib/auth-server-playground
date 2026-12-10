@@ -69,6 +69,8 @@ from .settings import GRANT_TYPES
 from .settings import ID_TOKEN_ALGORITHMS
 from .settings import JWT_AUTH_METHODS
 from .settings import MAX_LIFETIME
+from .settings import OIDC_METADATA
+from .settings import OIDC_SETTINGS
 from .settings import PKCE_METHODS
 from .settings import PROMPT_VALUES
 from .settings import REQUEST_OBJECT_ALGORITHMS
@@ -92,9 +94,12 @@ BARE_FIELDS = (
 
 
 def is_inactive(field):
-    """Tell whether the rules of its form hide the field."""
+    """Tell whether the rules of its form hide the field.
+
+    A field with an error stays shown.
+    """
     rules = getattr(getattr(field, "_form", None), "inactive_fields", None)
-    return rules is not None and field.name in rules()
+    return rules is not None and not field.errors and field.name in rules()
 
 
 class BaseForm(HtmxFlaskForm):
@@ -224,7 +229,14 @@ class ServerForm(BaseForm):
         choices=[SelectChoice(alg, alg) for alg in CLIENT_JWT_ALGORITHMS],
         description=_("For private_key_jwt and client_secret_jwt."),
         render_kw={"param": "token_endpoint_auth_signing_alg_values_supported"},
-    ).triggered_by("token_endpoint_auth_methods_supported", on="change")
+    ).triggered_by(
+        [
+            "token_endpoint_auth_methods_supported",
+            "revocation_enabled",
+            "revocation_endpoint_auth_methods_supported",
+        ],
+        on="change",
+    )
     code_challenge_methods_supported = MultiCheckboxField(
         _("PKCE methods"),
         choices=[SelectChoice(method, method) for method in PKCE_METHODS],
@@ -451,9 +463,16 @@ class ServerForm(BaseForm):
             "settings": {name: self[name].data for name in self.SETTINGS},
         }
 
-    def has_oidc(self):
-        """Tell whether the form data enables OpenID Connect."""
-        return is_oidc_enabled(self.draft_document())
+    def oidc_section_hidden(self):
+        """Hide the OpenID Connect section without openid, unless a field in it has an error."""
+        if is_oidc_enabled(self.draft_document()):
+            return False
+
+        return not any(
+            self[name].errors
+            for name in (*OIDC_METADATA, *OIDC_SETTINGS)
+            if name in self._fields
+        )
 
     def inactive_fields(self):
         return inactive_keys(self.draft_document())

@@ -1056,12 +1056,6 @@ def test_inactive_keys_without_openid():
     ("section", "key", "value", "inactive"),
     [
         (
-            "metadata",
-            "token_endpoint_auth_methods_supported",
-            ["client_secret_basic"],
-            "token_endpoint_auth_signing_alg_values_supported",
-        ),
-        (
             "settings",
             "revocation_enabled",
             False,
@@ -1086,3 +1080,33 @@ def test_inactive_keys(section, key, value, inactive):
     document = default_document()
     document[section][key] = value
     assert inactive in inactive_keys(document)
+
+
+def test_assertion_algorithms_are_inactive_without_any_jwt_method():
+    document = changed(
+        metadata={
+            "token_endpoint_auth_methods_supported": ["client_secret_basic"],
+            "revocation_endpoint_auth_methods_supported": ["client_secret_basic"],
+        }
+    )
+    assert "token_endpoint_auth_signing_alg_values_supported" in inactive_keys(document)
+
+
+def test_assertion_algorithms_are_inactive_without_token_jwt_method_and_revocation():
+    document = changed(
+        metadata={"token_endpoint_auth_methods_supported": ["client_secret_basic"]},
+        settings={"revocation_enabled": False},
+    )
+    assert "token_endpoint_auth_signing_alg_values_supported" in inactive_keys(document)
+
+
+def test_assertion_algorithms_serve_the_revocation_endpoint():
+    document = changed(
+        metadata={"token_endpoint_auth_methods_supported": ["client_secret_basic"]}
+    )
+    assert "token_endpoint_auth_signing_alg_values_supported" not in inactive_keys(
+        document
+    )
+    metadata = published_metadata(document, "https://server.test", URLS)
+    assert "revocation_endpoint_auth_signing_alg_values_supported" in metadata
+    assert "token_endpoint_auth_signing_alg_values_supported" not in metadata
