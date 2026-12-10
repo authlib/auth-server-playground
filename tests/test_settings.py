@@ -11,6 +11,7 @@ from auth_server_playground.settings import claims_supported
 from auth_server_playground.settings import default_document
 from auth_server_playground.settings import default_response_mode
 from auth_server_playground.settings import grant_types_of
+from auth_server_playground.settings import inactive_keys
 from auth_server_playground.settings import is_oidc_enabled
 from auth_server_playground.settings import published_metadata
 from auth_server_playground.settings import signing_algorithms
@@ -1029,3 +1030,59 @@ def test_issuer_parameter_must_be_a_boolean():
         changed(metadata={"authorization_response_iss_parameter_supported": "yes"})
     )
     assert "authorization_response_iss_parameter_supported" in errors
+
+
+def test_inactive_keys_of_the_default_document():
+    assert inactive_keys(default_document()) == {"require_request_uri_registration"}
+
+
+def test_request_uri_registration_is_active_with_request_uri():
+    document = default_document()
+    document["metadata"]["request_uri_parameter_supported"] = True
+    assert inactive_keys(document) == set()
+
+
+def test_inactive_keys_without_openid():
+    document = default_document()
+    document["metadata"]["scopes_supported"] = ["profile"]
+    inactive = inactive_keys(document)
+    assert "id_token_signing_alg_values_supported" in inactive
+    assert "id_token_lifetime" in inactive
+    assert "end_session_enabled" in inactive
+    assert "backchannel_logout_enabled" in inactive
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value", "inactive"),
+    [
+        (
+            "metadata",
+            "token_endpoint_auth_methods_supported",
+            ["client_secret_basic"],
+            "token_endpoint_auth_signing_alg_values_supported",
+        ),
+        (
+            "settings",
+            "revocation_enabled",
+            False,
+            "revocation_endpoint_auth_methods_supported",
+        ),
+        (
+            "metadata",
+            "grant_types_supported",
+            ["client_credentials"],
+            "authorization_response_iss_parameter_supported",
+        ),
+        ("metadata", "code_challenge_methods_supported", [], "pkce_required"),
+        (
+            "metadata",
+            "grant_types_supported",
+            ["authorization_code"],
+            "refresh_token_rotation",
+        ),
+    ],
+)
+def test_inactive_keys(section, key, value, inactive):
+    document = default_document()
+    document[section][key] = value
+    assert inactive in inactive_keys(document)

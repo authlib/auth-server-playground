@@ -87,6 +87,12 @@ OIDC_METADATA = (
     "request_uri_parameter_supported",
     "require_request_uri_registration",
 )
+#: The settings that only OpenID Connect uses.
+OIDC_SETTINGS = (
+    "id_token_lifetime",
+    "end_session_enabled",
+    "backchannel_logout_enabled",
+)
 
 #: The client authentication methods that sign a JWT.
 JWT_AUTH_METHODS = {
@@ -234,6 +240,37 @@ def claims_supported(scopes):
     return claims
 
 
+def inactive_keys(document):
+    """Return the metadata and settings keys that have no effect in the document."""
+    metadata = document["metadata"]
+    settings = document["settings"]
+    grant_types = set(metadata["grant_types_supported"])
+    inactive = set()
+    if not is_oidc_enabled(document):
+        inactive.update(OIDC_METADATA, OIDC_SETTINGS)
+
+    methods = set(metadata["token_endpoint_auth_methods_supported"])
+    if not methods & set(JWT_AUTH_METHODS):
+        inactive.add("token_endpoint_auth_signing_alg_values_supported")
+
+    if not settings["revocation_enabled"]:
+        inactive.add("revocation_endpoint_auth_methods_supported")
+
+    if not metadata["request_uri_parameter_supported"]:
+        inactive.add("require_request_uri_registration")
+
+    if not grant_types & {"authorization_code", "implicit"}:
+        inactive.add("authorization_response_iss_parameter_supported")
+
+    if not metadata["code_challenge_methods_supported"]:
+        inactive.add("pkce_required")
+
+    if "refresh_token" not in grant_types:
+        inactive.add("refresh_token_rotation")
+
+    return inactive
+
+
 def published_metadata(document, issuer, endpoint_urls):
     """Return the metadata that the server publishes."""
     stored = document["metadata"]
@@ -264,20 +301,7 @@ def published_metadata(document, issuer, endpoint_urls):
             metadata["backchannel_logout_supported"] = True
             metadata["backchannel_logout_session_supported"] = True
 
-    methods = stored["token_endpoint_auth_methods_supported"]
-    jwt_methods = set(methods) & set(JWT_AUTH_METHODS)
-    hidden = set() if oidc else set(OIDC_METADATA)
-    if not jwt_methods:
-        hidden.add("token_endpoint_auth_signing_alg_values_supported")
-
-    if not settings["revocation_enabled"]:
-        hidden.add("revocation_endpoint_auth_methods_supported")
-
-    if not stored["request_uri_parameter_supported"]:
-        hidden.add("require_request_uri_registration")
-
-    if "authorization_endpoint" not in metadata:
-        hidden.add("authorization_response_iss_parameter_supported")
+    hidden = inactive_keys(document)
 
     # RFC 8414 §2 marks response_types_supported as REQUIRED, even when empty.
     metadata.update(
