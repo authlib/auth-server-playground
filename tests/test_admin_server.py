@@ -5,6 +5,7 @@ from auth_server_playground.forms import ServerForm
 from auth_server_playground.settings import default_document
 from auth_server_playground.store import current_document
 from auth_server_playground.store import settings_row
+from tests.utils import htmx_post
 from tests.utils import section_of
 
 
@@ -414,3 +415,122 @@ def test_server_form_sections(testapp):
     assert section_of(res, "refresh_token_rotation") == "Tokens"
     assert section_of(res, "end_session_enabled") == "OpenID Connect"
     assert section_of(res, "outbound_private_addresses") == "Dynamic registration"
+
+
+DEPENDENT_FIELDS = [
+    "token_endpoint_auth_signing_alg_values_supported",
+    "pkce_required",
+    "refresh_token_rotation",
+    "authorization_response_iss_parameter_supported",
+    "revocation_endpoint_auth_methods_supported",
+]
+
+
+def is_hidden(res, field_id):
+    return res.html.select_one(f"#wrap-{field_id}").has_attr("hidden")
+
+
+def test_dependent_fields_shown_by_default(testapp):
+    res = testapp.get("/admin/en/server")
+    for field_id in DEPENDENT_FIELDS:
+        assert not is_hidden(res, field_id)
+
+    assert is_hidden(res, "require_request_uri_registration")
+    assert not res.html.select_one("#oidc-section").has_attr("hidden")
+
+
+def test_stored_settings_hide_their_dependent_fields(testapp, configure):
+    configure(
+        metadata={"token_endpoint_auth_methods_supported": ["client_secret_basic"]},
+        settings={"revocation_enabled": False},
+    )
+    res = testapp.get("/admin/en/server")
+    assert is_hidden(res, "token_endpoint_auth_signing_alg_values_supported")
+    assert is_hidden(res, "revocation_endpoint_auth_methods_supported")
+
+
+@pytest.mark.parametrize(
+    ("source", "value", "target", "hidden"),
+    [
+        (
+            "token_endpoint_auth_methods_supported",
+            ["client_secret_basic"],
+            "token_endpoint_auth_signing_alg_values_supported",
+            True,
+        ),
+        ("code_challenge_methods_supported", [], "pkce_required", True),
+        (
+            "grant_types_supported",
+            ["client_credentials"],
+            "refresh_token_rotation",
+            True,
+        ),
+        (
+            "grant_types_supported",
+            ["client_credentials"],
+            "authorization_response_iss_parameter_supported",
+            True,
+        ),
+        (
+            "revocation_enabled",
+            False,
+            "revocation_endpoint_auth_methods_supported",
+            True,
+        ),
+        (
+            "request_uri_parameter_supported",
+            True,
+            "require_request_uri_registration",
+            False,
+        ),
+    ],
+)
+def test_source_change_renders_its_dependent_field(
+    testapp, source, value, target, hidden
+):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form[source] = value
+    res = htmx_post(form, source)
+    assert res.html.select_one("form#server") is None
+    assert res.html.select_one(f"#wrap-{target}").has_attr("hidden") is hidden
+    # The main swap has the header. The other fields come in hx-partial elements.
+    assert res.headers.get("HX-Retarget") == f"#wrap-{target}" or (
+        f'hx-target="#wrap-{target}"' in res.text
+    )
+
+
+def test_one_change_renders_every_dependent_field(testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["grant_types_supported"] = ["client_credentials"]
+    res = htmx_post(form, "grant_types_supported")
+    assert res.html.select_one("#wrap-authorization_response_iss_parameter_supported")
+    assert 'hx-target="#wrap-refresh_token_rotation"' in res.text
+
+
+def test_scopes_render_the_openid_section(testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported"] = "profile"
+    res = htmx_post(form, "scopes_supported")
+    assert res.html.select_one("section#oidc-section").has_attr("hidden")
+    form["scopes_supported"] = "openid profile"
+    res = htmx_post(form, "scopes_supported")
+    assert not res.html.select_one("section#oidc-section").has_attr("hidden")
+
+
+def test_hidden_field_keeps_its_value(app, testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["revocation_enabled"] = False
+    form["revocation_endpoint_auth_methods_supported"] = ["client_secret_basic"]
+    form["scopes_supported"] = "profile"
+    form["id_token_lifetime"] = "120"
+    form.submit().follow()
+    with app.app_context():
+        document = current_document()
+
+    assert document["metadata"]["revocation_endpoint_auth_methods_supported"] == [
+        "client_secret_basic"
+    ]
+    assert document["settings"]["id_token_lifetime"] == 120
+    res = testapp.get("/admin/en/server")
+    assert is_hidden(res, "revocation_endpoint_auth_methods_supported")
+    assert res.html.select_one("#oidc-section").has_attr("hidden")

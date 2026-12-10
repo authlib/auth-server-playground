@@ -154,3 +154,14 @@ def section_of(res, field_id):
     """Return the heading of the form section that holds the field."""
     section = res.html.select_one(f"#wrap-{field_id}").find_parent("section")
     return section.find("h3").get_text(" ", strip=True)
+
+
+def htmx_post(form, source_id, **kwargs):
+    """Post the WebTest form as htmx does when the element with this id fires."""
+    return form.response.goto(
+        form.action,
+        method="post",
+        params=form.submit_fields(),
+        headers={"HX-Request": "true", "HX-Source": f"#{source_id}"},
+        **kwargs,
+    )

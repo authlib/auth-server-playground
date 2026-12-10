@@ -1,5 +1,5 @@
 {#- Rendered in the server page, and alone when the scopes change. -#}
-<section id="oidc-section" class="form-section">
+<section id="oidc-section" class="form-section"{% if not form.has_oidc() %} hidden{% endif %}>
     <h3>{% trans %}OpenID Connect{% endtrans %}</h3>
     <p><small>{% trans %}On when the scopes hold <code>openid</code>.{% endtrans %}</small></p>
     <h4>{% trans %}ID tokens and UserInfo{% endtrans %}</h4>

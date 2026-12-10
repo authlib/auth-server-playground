@@ -14,6 +14,7 @@ from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadata
 from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from babel import localedata
 from flask import current_app
+from flask import render_template
 from flask_babel import lazy_gettext as _
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField
@@ -75,6 +76,7 @@ from .settings import RESPONSE_TYPES
 from .settings import SUBJECT_TYPES
 from .settings import UI_LOCALES
 from .settings import USERINFO_ALGORITHMS
+from .settings import inactive_keys
 from .settings import is_oidc_enabled
 
 # The render_kw keys that field_wrapper reads, and that are not HTML attributes.
@@ -88,6 +90,12 @@ BARE_FIELDS = (
 )
 
 
+def is_inactive(field):
+    """Tell whether the rules of its form hide the field."""
+    rules = getattr(getattr(field, "_form", None), "inactive_fields", None)
+    return rules is not None and field.name in rules()
+
+
 class BaseForm(HtmxFlaskForm):
     """Form whose fields are rendered through the _field.html template.
 
@@ -96,6 +104,10 @@ class BaseForm(HtmxFlaskForm):
     next to its input, and ``render_kw={"param": "<name>"}`` to show the
     protocol parameter it sets after its label.
     """
+
+    def inactive_fields(self):
+        """Return the names of the fields that have no effect with the form data."""
+        return set()
 
     class Meta:
         htmx_inline_validation = False
@@ -140,7 +152,7 @@ class BaseForm(HtmxFlaskForm):
                     field_id=field_id,
                     fieldset=fieldset,
                     error_id=error_id,
-                    hidden=wrapper_kw["hidden"],
+                    hidden=wrapper_kw["hidden"] or is_inactive(field),
                     param=wrapper_kw["param"],
                     button=field._form[group_with] if group_with else None,
                 )
@@ -167,6 +179,11 @@ class ConsentForm(FlaskForm):
     persona_id = IntegerField(widget=HiddenInput())
     accept = SubmitField(_("Accept"))
     deny = SubmitField(_("Deny"))
+
+
+def render_oidc_section(form, source, target):
+    """Render the OpenID Connect section of the server form."""
+    return render_template("admin/_server_oidc.html", form=form)
 
 
 class ServerForm(BaseForm):
@@ -206,7 +223,7 @@ class ServerForm(BaseForm):
         choices=[SelectChoice(alg, alg) for alg in CLIENT_JWT_ALGORITHMS],
         description=_("For private_key_jwt and client_secret_jwt."),
         render_kw={"param": "token_endpoint_auth_signing_alg_values_supported"},
-    )
+    ).triggered_by("token_endpoint_auth_methods_supported", on="change")
     code_challenge_methods_supported = MultiCheckboxField(
         _("PKCE methods"),
         choices=[SelectChoice(method, method) for method in PKCE_METHODS],
@@ -219,7 +236,7 @@ class ServerForm(BaseForm):
             SelectChoice("all", _("All clients")),
             SelectChoice("public", _("Public clients only")),
         ],
-    )
+    ).triggered_by("code_challenge_methods_supported", on="change")
     access_token_lifetime = IntegerField(
         _("Access token lifetime"),
         validators=[InputRequired(), NumberRange(min=1, max=MAX_LIFETIME)],
@@ -239,11 +256,11 @@ class ServerForm(BaseForm):
             "role": "switch",
             "param": "authorization_response_iss_parameter_supported",
         },
-    )
+    ).triggered_by("grant_types_supported", on="change")
     refresh_token_rotation = BooleanField(
         _("Issue a new refresh token on each refresh"),
         render_kw={"role": "switch"},
-    )
+    ).triggered_by("grant_types_supported", on="change")
     revocation_enabled = BooleanField(
         _("Token revocation endpoint"),
         render_kw={"role": "switch", "param": "revocation_endpoint"},
@@ -253,7 +270,7 @@ class ServerForm(BaseForm):
         choices=[SelectChoice(method, method) for method in AUTH_METHODS],
         description=_("The client authentication methods of the revocation endpoint."),
         render_kw={"param": "revocation_endpoint_auth_methods_supported"},
-    )
+    ).triggered_by("revocation_enabled", on="change")
     end_session_enabled = BooleanField(
         _("End session endpoint"),
         description=_("RP-Initiated Logout. Needs OpenID Connect."),
@@ -268,7 +285,7 @@ class ServerForm(BaseForm):
         _("Scopes"),
         description=_("Separated by spaces. Leave empty to accept any scope."),
         render_kw={"param": "scopes_supported"},
-    )
+    ).triggers("#oidc-section", render_oidc_section, on="input changed delay:300ms")
     id_token_signing_alg_values_supported = MultiCheckboxField(
         _("ID token signing algorithms"),
         choices=[SelectChoice(alg, alg) for alg in ID_TOKEN_ALGORITHMS],
@@ -317,7 +334,7 @@ class ServerForm(BaseForm):
     require_request_uri_registration = BooleanField(
         _("Accept registered request URIs only"),
         render_kw={"role": "switch", "param": "require_request_uri_registration"},
-    )
+    ).triggered_by("request_uri_parameter_supported", on="change")
     prompt_values_supported = MultiCheckboxField(
         _("Prompt values"),
         choices=[SelectChoice(value, value) for value in PROMPT_VALUES],
@@ -371,60 +388,74 @@ class ServerForm(BaseForm):
 
         The token mode gets a new initial access token if it has none.
         """
-        settings = {name: self[name].data for name in self.SETTINGS}
+        document = self.draft_document()
+        settings = document["settings"]
         if settings["registration"] == "token" and not initial_access_token:
             initial_access_token = secrets.token_urlsafe(32)
 
         settings["initial_access_token"] = initial_access_token
         settings["pairwise_salt"] = pairwise_salt
+        return document
+
+    def document_metadata(self):
+        """Return the metadata of the form."""
         return {
-            "metadata": {
-                "issuer": self.issuer.data or None,
-                "scopes_supported": (self.scopes_supported.data or "").split(),
-                "response_types_supported": self.response_types_supported.data,
-                "response_modes_supported": self.response_modes_supported.data,
-                "grant_types_supported": self.grant_types_supported.data,
-                "token_endpoint_auth_methods_supported": (
-                    self.token_endpoint_auth_methods_supported.data
-                ),
-                "token_endpoint_auth_signing_alg_values_supported": (
-                    self.token_endpoint_auth_signing_alg_values_supported.data
-                ),
-                "code_challenge_methods_supported": (
-                    self.code_challenge_methods_supported.data
-                ),
-                "id_token_signing_alg_values_supported": (
-                    self.id_token_signing_alg_values_supported.data
-                ),
-                "subject_types_supported": self.subject_types_supported.data,
-                "userinfo_signing_alg_values_supported": (
-                    self.userinfo_signing_alg_values_supported.data
-                ),
-                "request_object_signing_alg_values_supported": (
-                    self.request_object_signing_alg_values_supported.data
-                ),
-                "require_signed_request_object": (
-                    self.require_signed_request_object.data
-                ),
-                "prompt_values_supported": self.prompt_values_supported.data,
-                "ui_locales_supported": self.ui_locales_supported.data,
-                "claims_parameter_supported": self.claims_parameter_supported.data,
-                "request_parameter_supported": self.request_parameter_supported.data,
-                "request_uri_parameter_supported": (
-                    self.request_uri_parameter_supported.data
-                ),
-                "authorization_response_iss_parameter_supported": (
-                    self.authorization_response_iss_parameter_supported.data
-                ),
-                "require_request_uri_registration": (
-                    self.require_request_uri_registration.data
-                ),
-                "revocation_endpoint_auth_methods_supported": (
-                    self.revocation_endpoint_auth_methods_supported.data
-                ),
-            },
-            "settings": settings,
+            "issuer": self.issuer.data or None,
+            "scopes_supported": (self.scopes_supported.data or "").split(),
+            "response_types_supported": self.response_types_supported.data,
+            "response_modes_supported": self.response_modes_supported.data,
+            "grant_types_supported": self.grant_types_supported.data,
+            "token_endpoint_auth_methods_supported": (
+                self.token_endpoint_auth_methods_supported.data
+            ),
+            "token_endpoint_auth_signing_alg_values_supported": (
+                self.token_endpoint_auth_signing_alg_values_supported.data
+            ),
+            "code_challenge_methods_supported": (
+                self.code_challenge_methods_supported.data
+            ),
+            "id_token_signing_alg_values_supported": (
+                self.id_token_signing_alg_values_supported.data
+            ),
+            "subject_types_supported": self.subject_types_supported.data,
+            "userinfo_signing_alg_values_supported": (
+                self.userinfo_signing_alg_values_supported.data
+            ),
+            "request_object_signing_alg_values_supported": (
+                self.request_object_signing_alg_values_supported.data
+            ),
+            "require_signed_request_object": self.require_signed_request_object.data,
+            "prompt_values_supported": self.prompt_values_supported.data,
+            "ui_locales_supported": self.ui_locales_supported.data,
+            "claims_parameter_supported": self.claims_parameter_supported.data,
+            "request_parameter_supported": self.request_parameter_supported.data,
+            "request_uri_parameter_supported": (
+                self.request_uri_parameter_supported.data
+            ),
+            "authorization_response_iss_parameter_supported": (
+                self.authorization_response_iss_parameter_supported.data
+            ),
+            "require_request_uri_registration": (
+                self.require_request_uri_registration.data
+            ),
+            "revocation_endpoint_auth_methods_supported": (
+                self.revocation_endpoint_auth_methods_supported.data
+            ),
         }
+
+    def draft_document(self):
+        """Return the document of the form data, without the secrets."""
+        return {
+            "metadata": self.document_metadata(),
+            "settings": {name: self[name].data for name in self.SETTINGS},
+        }
+
+    def has_oidc(self):
+        """Tell whether the form data enables OpenID Connect."""
+        return is_oidc_enabled(self.draft_document())
+
+    def inactive_fields(self):
+        return inactive_keys(self.draft_document())
 
     def add_document_errors(self, errors):
         """Show the errors of the document on their fields, or on the form."""
