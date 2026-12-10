@@ -1,12 +1,36 @@
 {#- Blades colors a <small> red when it comes right after an invalid element. -#}
-{% macro errors() -%}
-    {%- if error_id %}<small id="{{ error_id }}">{{ field.errors|join(" ") }}</small>{% endif -%}
+{% macro error_message() -%}
+    {%- if error_id %}<small id="{{ error_id }}">{{ errors|join(" ") }}</small>{% endif -%}
 {%- endmacro %}
 {% macro label_text() -%}
     {{ field.label.text }}{% if param %} <code class="param-name">{{ param }}</code>{% endif %}
 {%- endmacro %}
 <div id="wrap-{{ field_id }}"{% if hidden %} hidden{% endif %}>
-    {% if fieldset %}
+    {% if is_list %}
+        <fieldset id="{{ field_id }}"{% if error_id %} aria-invalid="true" aria-describedby="{{ error_id }}"{% endif %}>
+            <legend>{{ label_text() }}</legend>
+            {% if field.description %}
+                <small>{{ field.description }}</small>
+            {% endif %}
+            {% for entry in field %}
+                {% set row_kw = {"aria-label": _("%(list)s, row %(number)s", list=field.label.text, number=loop.index)} %}
+                {% if entry.errors %}
+                    {% set _unused = row_kw.update({"aria-invalid": "true", "aria-describedby": entry.id ~ "-error"}) %}
+                {% endif %}
+                <div class="list-row" role="group">
+                    {{ entry.widget(entry, **row_kw) }}
+                    {% if remove %}
+                        {{ remove(value=loop.index0, id=False, class="outline secondary", **{"aria-label": _("Remove row %(number)s of %(list)s", number=loop.index, list=field.label.text)}) }}
+                    {% endif %}
+                </div>
+                {% if entry.errors %}<small id="{{ entry.id }}-error">{{ entry.errors|join(" ") }}</small>{% endif %}
+            {% endfor %}
+            {% if add %}
+                {{ add(class="outline", **{"aria-label": _("Add a row to %(list)s", list=field.label.text)}) }}
+            {% endif %}
+        </fieldset>
+        {{ error_message() }}
+    {% elif fieldset %}
         <fieldset{% if error_id %} aria-invalid="true" aria-describedby="{{ error_id }}"{% endif %}>
             <legend>{{ label_text() }}</legend>
             {% if field.description %}
@@ -14,7 +38,7 @@
             {% endif %}
             {{ field.widget(field, **render_kw) }}
         </fieldset>
-        {{ errors() }}
+        {{ error_message() }}
     {% elif button %}
         <label for="{{ field_id }}">
             {{ label_text() }}
@@ -26,14 +50,14 @@
             {{ field.widget(field, **render_kw) }}
             {{ button() }}
         </div>
-        {{ errors() }}
+        {{ error_message() }}
     {% elif field.type == "BooleanField" %}
         {#- Blades draws checkboxes and switches before their label. -#}
         <label for="{{ field_id }}">
             {{ field.widget(field, **render_kw) }}
             {{ label_text() }}
         </label>
-        {{ errors() }}
+        {{ error_message() }}
         {% if field.description %}
             <small>{{ field.description }}</small>
         {% endif %}
@@ -41,7 +65,7 @@
         <label for="{{ field_id }}">
             {{ label_text() }}
             {{ field.widget(field, **render_kw) }}
-            {{ errors() }}
+            {{ error_message() }}
             {% if field.description %}
                 <small>{{ field.description }}</small>
             {% endif %}

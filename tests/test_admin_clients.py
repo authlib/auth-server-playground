@@ -14,6 +14,7 @@ from tests.utils import client_credentials_token
 from tests.utils import csrf_token
 from tests.utils import htmx_post
 from tests.utils import section_of
+from tests.utils import submit_with
 
 JWKS_URI = "https://client.test/jwks.json"
 
@@ -23,15 +24,16 @@ def text(res, selector):
 
 
 def new_client_form(testapp, **values):
+    """Return the new client form. The name of a list sets its first row."""
     form = testapp.get("/admin/en/clients/new").forms["client"]
     form["client_name"] = "Demo"
-    form["redirect_uris"] = "https://client.test/callback"
+    form["redirect_uris-0"] = "https://client.test/callback"
     form["grant_types"] = ["authorization_code", "refresh_token", "client_credentials"]
     form["response_types"] = ["code"]
     form["scope"] = "profile"
     form["token_endpoint_auth_method"] = "client_secret_basic"
     for key, value in values.items():
-        form[key] = value
+        form[f"{key}-0" if f"{key}-0" in form.fields else key] = value
 
     return form
 
@@ -83,14 +85,13 @@ def test_duplicate_client_id_is_refused(testapp, client):
 def test_redirect_uris_must_be_urls(testapp):
     res = new_client_form(testapp, redirect_uris="not a url").submit()
     assert res.status_int == 200
-    assert "not a url" in text(res, "#wrap-redirect_uris")
+    assert "http or https" in text(res, "#redirect_uris-0-error")
 
 
 def test_edit_client(app, testapp, client):
     form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
     form["client_name"] = "Renamed"
-    form["contacts"] = "dev@client.test\nops@client.test"
-    form.submit()
+    submit_with(form, rows={"contacts": ["dev@client.test", "ops@client.test"]})
     metadata = stored(app, client["client_id"])["client_metadata"]
     assert metadata["client_name"] == "Renamed"
     assert metadata["contacts"] == ["dev@client.test", "ops@client.test"]
@@ -202,7 +203,8 @@ def test_client_id_is_stripped(app, testapp):
 def test_invalid_redirect_uri(testapp, value):
     res = new_client_form(testapp, redirect_uris=value).submit()
     assert res.status_int == 200
-    assert value in text(res, "#wrap-redirect_uris")
+    assert "http or https" in text(res, "#redirect_uris-0-error")
+    assert res.html.select_one("#redirect_uris-0")["value"] == value
 
 
 def test_invalid_logo_uri(testapp):
@@ -267,7 +269,7 @@ def test_client_openid_fields(app, testapp, configure):
     configure(metadata={"id_token_signing_alg_values_supported": ["RS256", "ES256"]})
     form = testapp.get("/admin/en/clients/new").forms["client"]
     form["client_id"] = "oidc-client"
-    form["redirect_uris"] = "https://client.test/cb"
+    form["redirect_uris-0"] = "https://client.test/cb"
     form["id_token_signed_response_alg"] = "ES256"
     form["default_max_age"] = "600"
     form.submit().follow()
@@ -287,7 +289,7 @@ def test_client_userinfo_algorithm(app, testapp, configure):
     ]
     assert "Unsigned JSON" in testapp.get("/admin/en/clients/new")
     form["client_id"] = "signed-client"
-    form["redirect_uris"] = "https://client.test/cb"
+    form["redirect_uris-0"] = "https://client.test/cb"
     form["userinfo_signed_response_alg"] = "ES256"
     form.submit().follow()
     with app.app_context():
@@ -492,18 +494,26 @@ def test_request_object_settings(app, testapp, client):
 
 def test_request_uris(app, testapp, client):
     form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
-    form["request_uris"] = "https://client.test/a.jwt\n\nhttps://client.test/b.jwt\n"
-    form.submit()
+    submit_with(
+        form,
+        rows={
+            "request_uris": [
+                "https://client.test/a.jwt",
+                "",
+                "https://client.test/b.jwt",
+            ]
+        },
+    )
     assert metadata_of(app, client["client_id"])["request_uris"] == [
         "https://client.test/a.jwt",
         "https://client.test/b.jwt",
     ]
     form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
-    assert form["request_uris"].value == (
-        "https://client.test/a.jwt\nhttps://client.test/b.jwt"
-    )
-    form["request_uris"] = ""
-    form.submit()
+    assert [form[f"request_uris-{i}"].value for i in range(2)] == [
+        "https://client.test/a.jwt",
+        "https://client.test/b.jwt",
+    ]
+    submit_with(form, rows={"request_uris": []})
     assert "request_uris" not in metadata_of(app, client["client_id"])
 
 
@@ -694,12 +704,10 @@ def test_sector_document_must_list_the_redirect_uris(
 
 
 def test_pairwise_client_on_two_hosts_needs_a_sector(testapp, pairwise_server):
-    form = new_client_form(
-        testapp,
-        subject_type="pairwise",
-        redirect_uris="https://a.test/cb\nhttps://b.test/cb",
+    form = new_client_form(testapp, subject_type="pairwise")
+    res = submit_with(
+        form, rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]}
     )
-    res = form.submit()
     assert "needs all its redirect URIs on one host" in text(
         res, "#redirect_uris-error"
     )
@@ -709,10 +717,10 @@ def test_client_on_two_hosts_of_a_pairwise_only_server_needs_a_sector(
     testapp, configure
 ):
     configure(metadata={"subject_types_supported": ["pairwise"]})
-    form = new_client_form(
-        testapp, redirect_uris="https://a.test/cb\nhttps://b.test/cb"
+    form = new_client_form(testapp)
+    res = submit_with(
+        form, rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]}
     )
-    res = form.submit()
     assert "needs all its redirect URIs on one host" in text(
         res, "#redirect_uris-error"
     )
@@ -786,8 +794,9 @@ def test_hidden_openid_rules_do_not_block_a_save(app, testapp, configure):
     )
     configure(metadata={"scopes_supported": ["profile"]})
     form = testapp.get("/admin/en/clients/pairwise-client").forms["client"]
-    form["redirect_uris"] = "https://a.test/cb\nhttps://b.test/cb"
-    form.submit().follow()
+    submit_with(
+        form, rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]}
+    ).follow()
     uris = metadata_of(app, "pairwise-client")["redirect_uris"]
     assert uris == ["https://a.test/cb", "https://b.test/cb"]
 
@@ -817,7 +826,7 @@ def test_unchanged_sector_is_not_fetched(app, testapp, sector_client, outbound_u
 
 def test_changed_redirect_uris_fetch_the_sector(testapp, sector_client, outbound_urls):
     form = testapp.get("/admin/en/clients/pairwise-client").forms["client"]
-    form["redirect_uris"] = "https://client.test/other"
+    form["redirect_uris-0"] = "https://client.test/other"
     res = form.submit()
     assert "The sector identifier document is refused" in text(
         res, "#sector_identifier_uri-error"
@@ -891,20 +900,26 @@ def test_stored_response_type_in_another_order(app, testapp, oidc_flows):
 
 def test_post_logout_redirect_uris(app, testapp, client):
     form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
-    form["post_logout_redirect_uris"] = (
-        "https://client.test/a\n\nhttps://client.test/b\n"
+    submit_with(
+        form,
+        rows={
+            "post_logout_redirect_uris": [
+                "https://client.test/a",
+                "",
+                "https://client.test/b",
+            ]
+        },
     )
-    form.submit()
     assert metadata_of(app, client["client_id"])["post_logout_redirect_uris"] == [
         "https://client.test/a",
         "https://client.test/b",
     ]
     form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
-    assert form["post_logout_redirect_uris"].value == (
-        "https://client.test/a\nhttps://client.test/b"
-    )
-    form["post_logout_redirect_uris"] = ""
-    form.submit()
+    assert [form[f"post_logout_redirect_uris-{i}"].value for i in range(2)] == [
+        "https://client.test/a",
+        "https://client.test/b",
+    ]
+    submit_with(form, rows={"post_logout_redirect_uris": []})
     assert "post_logout_redirect_uris" not in metadata_of(app, client["client_id"])
 
 
@@ -912,7 +927,7 @@ def test_invalid_post_logout_redirect_uri(testapp):
     res = new_client_form(
         testapp, post_logout_redirect_uris="ftp://client.test/a"
     ).submit()
-    assert res.html.select_one("#post_logout_redirect_uris-error")
+    assert res.html.select_one("#post_logout_redirect_uris-0-error")
 
 
 @pytest.mark.parametrize("insecure_transport", [False])
@@ -925,7 +940,7 @@ def test_public_client_needs_https_post_logout_uris(testapp):
     ).submit()
     error = res.html.select_one("#post_logout_redirect_uris-error")
     assert error.get_text(strip=True) == (
-        "Each line must be a valid URL. A public client needs https URLs."
+        "Each URI must be a valid URL. A public client needs https URLs."
     )
 
 
@@ -935,7 +950,7 @@ def test_post_logout_redirect_uri_with_userinfo(testapp):
     ).submit()
     error = res.html.select_one("#post_logout_redirect_uris-error")
     assert error.get_text(strip=True) == (
-        "Each line must be a valid URL. A public client needs https URLs."
+        "Each URI must be a valid URL. A public client needs https URLs."
     )
 
 
@@ -963,8 +978,16 @@ def test_stored_post_logout_uris_do_not_block_a_save_without_openid(
 
 def test_no_post_logout_field_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
-    form = testapp.get("/admin/en/clients/new").forms["client"]
-    assert "post_logout_redirect_uris" not in form.fields
+    res = testapp.get("/admin/en/clients/new")
+    assert "post_logout_redirect_uris-0" not in res.forms["client"].fields
+    assert not res.html.select("#post_logout_redirect_uris, #request_uris")
+    for name in (
+        "add_post_logout_uri",
+        "remove_post_logout_uri",
+        "add_request_uri",
+        "remove_request_uri",
+    ):
+        assert name not in res.forms["client"].fields
 
 
 def test_backchannel_logout_uri(app, testapp, client):
@@ -1109,3 +1132,75 @@ def test_session_required_follows_the_backchannel_uri(testapp, client):
     # The target listens to the typing: it sends the request itself.
     res = htmx_post(form, "backchannel_logout_session_required")
     assert not wrapper_hidden(res, "backchannel_logout_session_required")
+
+
+def test_save_several_redirect_uris(app, testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    submit_with(
+        form, rows={"redirect_uris": ["https://a.test/cb", "", "https://b.test/cb"]}
+    ).follow()
+    metadata = stored(app, client["client_id"])["client_metadata"]
+    assert metadata["redirect_uris"] == ["https://a.test/cb", "https://b.test/cb"]
+
+
+def test_redirect_uri_error_shows_on_its_row(testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    res = submit_with(
+        form, rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb#x"]}
+    )
+    assert res.html.select_one("#redirect_uris-1")["aria-invalid"] == "true"
+    assert "fragment" in res.html.select_one("#redirect_uris-1-error").text
+    assert not res.html.select_one("#redirect_uris-0").has_attr("aria-invalid")
+
+
+def test_add_a_row_without_javascript(app, testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    res = form.submit("add_redirect_uri")
+    assert res.status_code == 200
+    rows = res.html.select("#redirect_uris input[name^=redirect_uris-]")
+    assert len(rows) == len(form.response.html.select("#redirect_uris input")) + 1
+
+
+def test_remove_a_row_with_htmx(testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    params = [*form.submit_fields(), ("remove_redirect_uri", "0")]
+    res = testapp.post(
+        form.action,
+        params,
+        headers={"HX-Request": "true", "HX-Source": "#remove_redirect_uri"},
+    )
+    assert res.html.select_one("#redirect_uris")
+    assert not res.html.select("#redirect_uris input[name^=redirect_uris-]")
+
+
+def test_enter_saves_the_client_form(testapp, client):
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
+    first = res.html.select_one("#client [type=submit]")
+    assert first["name"] == "save"
+    assert not first.has_attr("id")
+    assert "default-submit" in first["class"]
+
+
+def test_remove_a_row_without_javascript(app, testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    before = stored(app, client["client_id"])["client_metadata"]
+    res = submit_with(
+        form,
+        rows={"redirect_uris": ["https://a.test/cb"]},
+        submitter="remove_redirect_uri",
+    )
+    assert res.status_code == 200
+    assert not res.html.select("#redirect_uris input[name^=redirect_uris-]")
+    assert stored(app, client["client_id"])["client_metadata"] == before
+
+
+def test_stale_page_adds_a_row_to_a_deleted_list(testapp, client, configure):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    configure(metadata={"scopes_supported": ["profile"]})
+    params = [*form.submit_fields(), ("add_request_uri", "")]
+    res = testapp.post(
+        form.action,
+        params,
+        headers={"HX-Request": "true", "HX-Source": "#add_request_uri"},
+    )
+    assert res.status_code < 500

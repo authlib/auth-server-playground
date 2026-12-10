@@ -8,6 +8,8 @@
     <h2>{{ title }}</h2>
     <div class="with-aside">
         {% call render_form(form, request.path, id="client", novalidate=True) %}
+            {#- The Enter key clicks the first submit button. -#}
+            {{ form.save(id=False, class="default-submit", tabindex="-1", **{"aria-hidden": "true"}) }}
             {% for message in form.form_errors %}
                 <p role="alert" data-type="error">{{ message }}</p>
             {% endfor %}

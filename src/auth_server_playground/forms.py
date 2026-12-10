@@ -24,6 +24,7 @@ from joserfc.errors import JoseError
 from markupsafe import Markup
 from wtforms import BooleanField
 from wtforms import ButtonField
+from wtforms import FieldList
 from wtforms import HiddenField
 from wtforms import IntegerField
 from wtforms import RadioField
@@ -44,6 +45,8 @@ from wtforms.validators import Optional
 from wtforms.widgets import CheckboxInput
 from wtforms.widgets import HiddenInput
 from wtforms.widgets import ListWidget
+from wtforms_htmx.mutations import list_add
+from wtforms_htmx.mutations import list_remove
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
@@ -83,7 +86,12 @@ from .settings import inactive_keys
 from .settings import is_oidc_enabled
 
 # The render_kw keys that field_wrapper reads, and that are not HTML attributes.
-WRAPPER_DEFAULTS = {"group_with": None, "hidden": False, "param": None}
+WRAPPER_DEFAULTS = {
+    "group_with": None,
+    "hidden": False,
+    "list_buttons": None,
+    "param": None,
+}
 
 BARE_FIELDS = (
     HiddenField,
@@ -142,7 +150,16 @@ class BaseForm(HtmxFlaskForm):
 
             field_id = render_kw.get("id", field.id)
             fieldset = isinstance(field.widget, ListWidget)
-            error_id = f"{field_id}-error" if field.errors else None
+            errors = field.errors
+            if isinstance(field, FieldList):
+                # A FieldList holds the errors of its rows as lists.
+                errors = [
+                    error for error in field.errors if not isinstance(error, list)
+                ]
+
+            error_id = f"{field_id}-error" if errors else None
+            list_buttons = wrapper_kw["list_buttons"]
+            buttons = field._form._fields
             if error_id and not fieldset:
                 render_kw = {
                     **render_kw,
@@ -158,6 +175,10 @@ class BaseForm(HtmxFlaskForm):
                     field_id=field_id,
                     fieldset=fieldset,
                     error_id=error_id,
+                    errors=errors,
+                    is_list=bool(list_buttons),
+                    add=buttons.get(list_buttons[0]) if list_buttons else None,
+                    remove=buttons.get(list_buttons[1]) if list_buttons else None,
                     hidden=wrapper_kw["hidden"] or is_inactive(field),
                     param=wrapper_kw["param"],
                     button=field._form[group_with] if group_with else None,
@@ -497,8 +518,9 @@ class ActionForm(FlaskForm):
     submit = SubmitField()
 
 
-def lines(text):
-    return [line.strip() for line in (text or "").splitlines() if line.strip()]
+def list_values(field):
+    """Return the non-empty rows of a list field."""
+    return [value.strip() for value in field.data if value and value.strip()]
 
 
 def unsigned_id_token_error(metadata):
@@ -570,16 +592,10 @@ def check_url(form, field):
         raise ValidationError(_("This is not an http or https URL."))
 
 
-def check_urls(form, field):
-    for url in lines(field.data):
-        # Redirection endpoints have no fragment (RFC 6749 §3.1.2).
-        if not is_web_url(url) or "#" in url:
-            raise ValidationError(
-                _(
-                    "Each line must be an http or https URL without fragment: %(url)s",
-                    url=url,
-                )
-            )
+def check_redirect_uri(form, field):
+    # Redirection endpoints have no fragment (RFC 6749 §3.1.2).
+    if field.data and (not is_web_url(field.data) or "#" in field.data):
+        raise ValidationError(_("Use an http or https URL without fragment."))
 
 
 def normalized_types(response_types):
@@ -638,11 +654,18 @@ class ClientForm(BaseForm):
     logo_uri = URLField(
         _("Logo"), validators=[check_url], render_kw={"param": "logo_uri"}
     )
-    redirect_uris = TextAreaField(
+    redirect_uris = FieldList(
+        URLField(validators=[check_redirect_uri]),
         _("Redirect URIs"),
-        validators=[check_urls],
-        description=_("One per line."),
-        render_kw={"param": "redirect_uris", "rows": 3},
+        min_entries=1,
+        render_kw={
+            "param": "redirect_uris",
+            "list_buttons": ("add_redirect_uri", "remove_redirect_uri"),
+        },
+    )
+    add_redirect_uri = ButtonField(_("Add")).triggers("redirect_uris", list_add)
+    remove_redirect_uri = ButtonField(_("Remove")).triggers(
+        "redirect_uris", list_remove
     )
     grant_types = MultiCheckboxField(
         _("Grant types"), render_kw={"param": "grant_types"}
@@ -667,11 +690,17 @@ class ClientForm(BaseForm):
         description=_("A JSON Web Key Set of public keys."),
         render_kw={"param": "jwks", "rows": 4},
     )
-    contacts = TextAreaField(
+    contacts = FieldList(
+        StringField(),
         _("Contacts"),
-        description=_("One per line."),
-        render_kw={"param": "contacts", "rows": 2},
+        min_entries=1,
+        render_kw={
+            "param": "contacts",
+            "list_buttons": ("add_contact", "remove_contact"),
+        },
     )
+    add_contact = ButtonField(_("Add")).triggers("contacts", list_add)
+    remove_contact = ButtonField(_("Remove")).triggers("contacts", list_remove)
     tos_uri = URLField(
         _("Terms of service"), validators=[check_url], render_kw={"param": "tos_uri"}
     )
@@ -712,18 +741,33 @@ class ClientForm(BaseForm):
         _("Refuse unsigned request objects"),
         render_kw={"role": "switch", "param": "require_signed_request_object"},
     )
-    request_uris = TextAreaField(
+    request_uris = FieldList(
+        URLField(),
         _("Request URIs"),
-        description=_("One per line. The URLs of the request objects."),
-        render_kw={"param": "request_uris", "rows": 2},
+        min_entries=1,
+        description=_("The URLs of the request objects."),
+        render_kw={
+            "param": "request_uris",
+            "list_buttons": ("add_request_uri", "remove_request_uri"),
+        },
     )
-    post_logout_redirect_uris = TextAreaField(
+    add_request_uri = ButtonField(_("Add")).triggers("request_uris", list_add)
+    remove_request_uri = ButtonField(_("Remove")).triggers("request_uris", list_remove)
+    post_logout_redirect_uris = FieldList(
+        URLField(validators=[check_redirect_uri]),
         _("Post-logout redirect URIs"),
-        validators=[check_urls],
-        description=_(
-            "One per line. The end session endpoint redirects only to these URIs."
-        ),
-        render_kw={"param": "post_logout_redirect_uris", "rows": 2},
+        min_entries=1,
+        description=_("The end session endpoint redirects only to these URIs."),
+        render_kw={
+            "param": "post_logout_redirect_uris",
+            "list_buttons": ("add_post_logout_uri", "remove_post_logout_uri"),
+        },
+    )
+    add_post_logout_uri = ButtonField(_("Add")).triggers(
+        "post_logout_redirect_uris", list_add
+    )
+    remove_post_logout_uri = ButtonField(_("Remove")).triggers(
+        "post_logout_redirect_uris", list_remove
     )
     backchannel_logout_uri = StringField(
         _("Back-channel logout URI"),
@@ -767,7 +811,7 @@ class ClientForm(BaseForm):
 
     #: The messages of the errors that client_metadata_errors returns.
     RULE_ERRORS = {
-        "request_uris": _("Each line must be an https URL."),
+        "request_uris": _("Each request URI must be an https URL."),
         "sector_identifier_uri": _("Use an https URL."),
         "redirect_uris": _(
             "A pairwise client without sector identifier URI needs all its "
@@ -805,12 +849,14 @@ class ClientForm(BaseForm):
     def __init__(self, document, client=None, **kwargs):
         if client is not None:
             data = dict(client.client_metadata)
-            data["redirect_uris"] = "\n".join(data.get("redirect_uris", []))
-            data["contacts"] = "\n".join(data.get("contacts", []))
-            data["request_uris"] = "\n".join(data.get("request_uris", []))
-            data["post_logout_redirect_uris"] = "\n".join(
-                data.get("post_logout_redirect_uris", [])
-            )
+            for name in (
+                "redirect_uris",
+                "contacts",
+                "request_uris",
+                "post_logout_redirect_uris",
+            ):
+                data.setdefault(name, [])
+
             data["response_types"] = normalized_types(data.get("response_types", []))
             data["jwks"] = (
                 json.dumps(data["jwks"], indent=2) if data.get("jwks") else ""
@@ -862,7 +908,11 @@ class ClientForm(BaseForm):
             del self.request_object_signing_alg
             del self.require_signed_request_object
             del self.request_uris
+            del self.add_request_uri
+            del self.remove_request_uri
             del self.post_logout_redirect_uris
+            del self.add_post_logout_uri
+            del self.remove_post_logout_uri
             del self.backchannel_logout_uri
             del self.backchannel_logout_session_required
             return
@@ -970,7 +1020,7 @@ class ClientForm(BaseForm):
         logout_error = self.oidc and post_logout_uri_error(metadata)
         if logout_error:
             self.post_logout_redirect_uris.errors.append(
-                _("Each line must be a valid URL. A public client needs https URLs.")
+                _("Each URI must be a valid URL. A public client needs https URLs.")
             )
 
         backchannel_error = self.oidc and backchannel_uri_error(metadata)
@@ -1026,8 +1076,8 @@ class ClientForm(BaseForm):
         if (self.jwks.data or "").strip():
             metadata["jwks"] = json.loads(self.jwks.data)
 
-        metadata["redirect_uris"] = lines(self.redirect_uris.data)
-        metadata["contacts"] = lines(self.contacts.data)
+        metadata["redirect_uris"] = list_values(self.redirect_uris)
+        metadata["contacts"] = list_values(self.contacts)
         metadata["grant_types"] = self.grant_types.data
         metadata["response_types"] = self.response_types.data
         if not self.oidc:
@@ -1043,11 +1093,11 @@ class ClientForm(BaseForm):
             metadata["require_signed_request_object"] = True
 
         metadata.pop("request_uris", None)
-        if uris := lines(self.request_uris.data):
+        if uris := list_values(self.request_uris):
             metadata["request_uris"] = uris
 
         metadata.pop("post_logout_redirect_uris", None)
-        if uris := lines(self.post_logout_redirect_uris.data):
+        if uris := list_values(self.post_logout_redirect_uris):
             metadata["post_logout_redirect_uris"] = uris
 
         metadata.pop("backchannel_logout_uri", None)

@@ -136,7 +136,7 @@ A client can send a request object at a URL, in the `request_uri` parameter (RFC
 To enable it:
 
 1. In **Server**, switch on **Accept the request_uri parameter**.
-2. In the client form, list the URLs in **Request URIs**, one per line.
+2. In the client form, add each URL to **Request URIs**.
 
 By default, **Accept registered request URIs only** is on: the server refuses a `request_uri` that is not in the list of the client.
 Switch it off to accept a URL that is not in the list.

@@ -165,3 +165,21 @@ def htmx_post(form, source_id, **kwargs):
         headers={"HX-Request": "true", "HX-Source": f"#{source_id}"},
         **kwargs,
     )
+
+
+def submit_with(form, rows=None, submitter="save", **kwargs):
+    """Submit the WebTest form with the values of its lists.
+
+    ``rows`` maps a FieldList name to its values. The posted fields of
+    these names are replaced.
+    """
+    rows = rows or {}
+    params = [
+        (key, value)
+        for key, value in form.submit_fields(submitter)
+        if not any(key == name or key.startswith(f"{name}-") for name in rows)
+    ]
+    for name, values in rows.items():
+        params.extend((f"{name}-{index}", value) for index, value in enumerate(values))
+
+    return form.response.goto(form.action, method=form.method, params=params, **kwargs)
