@@ -31,9 +31,10 @@ def test_code_and_id_token(logged_in, hybrid_client):
     assert "access_token" not in params
     claims = decode_id_token(logged_in, params["id_token"]).claims
     assert claims["c_hash"] == create_half_hash(params["code"], "RS256").decode()
+    assert "name" not in claims
     token = exchange_code(logged_in, hybrid_client, params["code"]).json
     assert "access_token" in token
-    assert "id_token" in token
+    assert "name" not in decode_id_token(logged_in, token["id_token"]).claims
 
 
 def test_code_and_token(logged_in, hybrid_client):
@@ -50,6 +51,7 @@ def test_code_id_token_and_token(logged_in, hybrid_client):
     assert (
         claims["at_hash"] == create_half_hash(params["access_token"], "RS256").decode()
     )
+    assert "name" not in claims
 
 
 def test_nonce_is_required(logged_in, hybrid_client):

@@ -42,8 +42,7 @@ def test_id_token(app, logged_in, client):
     assert claims["nonce"] == "n-0S6_WzA2Mj"
     assert claims["exp"] - claims["iat"] == 3600
     assert time.time() - 70 < claims["auth_time"] < time.time() - 50
-    assert claims["name"] == "Alice Martin"
-    assert "email" not in claims
+    assert "name" not in claims
     with app.app_context():
         assert token.header["kid"] == keys.active_kid("RS256")
 

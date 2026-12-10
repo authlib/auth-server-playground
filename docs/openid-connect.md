@@ -52,18 +52,19 @@ The ID token is a JWT, shortened in this output.
 Read some of its claims:
 
 ```console
-$ jq '.id_token | split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | {iss, aud, sub, nonce, auth_time, name}' token.json
+$ jq '.id_token | split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | {iss, aud, sub, nonce, auth_time}' token.json
 {
   "iss": "http://127.0.0.1:3000",
-  "aud": [
-    "demo"
-  ],
+  "aud": "demo",
   "sub": "c0a1e3d2-7b5f-4e7a-9d2c-1f6b8a4e5c3d",
   "nonce": "n-0S6_WzA2Mj",
-  "auth_time": 1794764875,
-  "name": "Alice Martin"
+  "auth_time": 1794764875
 }
 ```
+
+The ID token holds no claims of the `profile` scope.
+Per OIDC Core §5.4, these claims are in the UserInfo response when an access token is issued.
+The `id_token` member of the `claims` parameter (OIDC Core §5.5) adds a claim to the ID token.
 
 Call the UserInfo endpoint with the access token:
 

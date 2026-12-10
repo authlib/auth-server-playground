@@ -133,7 +133,15 @@ class IDTokenHooks:
         return header
 
     def generate_user_info(self, user, scope, claims):
-        return user_info(user, scope, claims)
+        return user_info(user, self.id_token_scope(scope), claims)
+
+    def id_token_scope(self, scope):
+        """Return the scope whose claims go in the ID token.
+
+        Per OIDC Core §5.4, the scope claims are in the UserInfo response when
+        an access token is issued. The code and hybrid flows always issue one.
+        """
+        return "openid"
 
     def get_client_sub(self, client, sub):
         return client_sub(client, sub)
@@ -184,6 +192,16 @@ class PlaygroundOpenIDImplicitGrant(
         Per OIDC Core §15.5.2, the client checks the nonce.
         """
         return False
+
+    def id_token_scope(self, scope):
+        """Give the scope claims to the ID token of response_type=id_token.
+
+        Per OIDC Core §5.4, no access token is issued, so UserInfo cannot give them.
+        """
+        if self.request.payload.response_type == "id_token":
+            return scope
+
+        return super().id_token_scope(scope)
 
 
 class PlaygroundOpenIDHybridGrant(

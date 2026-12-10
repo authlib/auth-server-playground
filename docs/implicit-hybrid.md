@@ -36,9 +36,8 @@ http://127.0.0.1:8000/callback#token_type=Bearer&access_token=WTF4M5ALtSX7FaxK54
 
 The access token works as in the code flow.
 The ID token has an `at_hash` claim.
-The ID token of `id_token token` also holds the claims of the scopes, such as `name`.
-Per OIDC Core §5.4, these claims belong to the UserInfo response when an access token is issued.
-The playground follows the documented `generate_user_info` of Authlib, as in the code flow.
+Per OIDC Core §5.4, the claims of the scopes, such as `name`, are in the UserInfo response when an access token is issued.
+They are in the ID token only with `response_type=id_token`.
 
 Per OIDC Core §3.2.2.1, the `nonce` parameter is required for `id_token` and `id_token token`.
 The server does not check that a nonce is used once.
@@ -59,6 +58,8 @@ echo "http://127.0.0.1:3000/oauth/authorize?response_type=code%20id_token&client
 Open the URL in a browser.
 The browser goes to the redirect URI, with the code and the ID token in the fragment, such as `http://127.0.0.1:8000/callback#code=tarcahbJgos5t2ZzYdFLqprGBk5pdEJyxHsTT5KkJN2IerSj&expires_in=3600&scope=openid+profile&id_token=eyJ0eXAi...&state=xyz`.
 The ID token has a `c_hash` claim.
+The ID tokens of the hybrid flow hold no claims of the scopes.
+The code gives an access token, so these claims are in the UserInfo response.
 In the same shell, exchange the code as in the code flow:
 
 ```console

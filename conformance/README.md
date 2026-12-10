@@ -171,8 +171,6 @@ The Implicit, Hybrid and Form Post plans have these entries:
 
 - `oidcc-userinfo-post-body`: Authlib reads the access token from the Authorization header only.
   This is a warning in every plan that issues an access token.
-- `oidcc-scope-email` and `oidcc-alternate-happy-flow`: the ID token holds the email claims when an access token is issued.
-  This is a warning in the plans with the `token` response type, and in the Hybrid plans.
 - `oidcc-ensure-request-without-nonce-succeeds-for-code-flow` with `code token`: `OpenIDHybridGrant` requires a nonce for every response type.
   The Hybrid and `formpost-hybrid` plans fail on it.
 - `oidcc-ensure-request-without-nonce-fails` with `form_post`: Authlib sends the error in the default response mode, not in `form_post`.

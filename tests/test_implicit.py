@@ -37,10 +37,12 @@ def test_id_token_and_token(logged_in, implicit_client):
     assert (
         claims["at_hash"] == create_half_hash(params["access_token"], "RS256").decode()
     )
+    assert "name" not in claims
     userinfo = logged_in.get(
         "/oauth/userinfo", headers=bearer(params["access_token"])
     ).json
     assert userinfo["sub"] == COMPLETE_SUB
+    assert userinfo["name"] == "Alice Martin"
 
 
 def test_no_refresh_token(logged_in, implicit_client):
