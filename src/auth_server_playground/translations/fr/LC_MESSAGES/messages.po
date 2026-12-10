@@ -939,7 +939,7 @@ msgstr "Autorisation"
 #: src/auth_server_playground/templates/admin/client.html:32
 #: src/auth_server_playground/templates/admin/server.html:35
 msgid "Client authentication"
-msgstr "Authentification des clients"
+msgstr "Authentification du client"
 
 #: src/auth_server_playground/templates/admin/client.html:37
 msgid "Client keys"
@@ -1260,7 +1260,7 @@ msgstr "Rétablir les valeurs par défaut"
 
 #: src/auth_server_playground/templates/admin/server.html:27
 msgid "Grants and responses"
-msgstr "Autorisations et réponses"
+msgstr "Grants et réponses"
 
 #: src/auth_server_playground/templates/admin/server.html:40
 msgid "PKCE"
@@ -1481,7 +1481,4 @@ msgstr ""
 #: src/auth_server_playground/templates/interaction/select_persona.html:53
 msgid "Continue with a new random persona"
 msgstr "Nouvelle persona aléatoire"
-
-#~ msgid "Regional settings"
-#~ msgstr "Paramètres régionaux"
 
