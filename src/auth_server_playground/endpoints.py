@@ -9,6 +9,7 @@ from flask import abort
 from flask import flash
 from flask import g
 from flask import jsonify
+from flask import make_response
 from flask import redirect
 from flask import render_template
 from flask import request
@@ -42,6 +43,22 @@ bp = Blueprint("oauth", __name__)
 CONSENT_FIELDS = {"csrf_token", "persona_id", "accept", "deny"}
 
 
+def error_response(server, error):
+    """Redirect the error to the client, or show it to the user.
+
+    Per RFC 6749 §4.1.2.1, an error without a valid redirect URI is shown to the
+    user, not redirected.
+    """
+    if error.redirect_uri:
+        return server.handle_error_response(request, error)
+
+    response = make_response(
+        render_template("interaction/error.html", error=error), error.status_code
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.route("/oauth/authorize", methods=["GET", "POST"])
 @csrf.exempt
 def authorize():
@@ -61,7 +78,7 @@ def authorize():
     try:
         grant = server.get_consent_grant(session=PlaygroundSession(persona, session))
     except OAuth2Error as error:
-        return server.handle_error_response(request, error)
+        return error_response(server, error)
 
     # With a request object, Authlib reads the parameters from the object, not
     # from the URL. The consent page and its language follow Authlib.
@@ -307,7 +324,7 @@ def end_session():
     try:
         end_session_request = server.validate_endpoint_request("end_session")
     except OAuth2Error as error:
-        return server.handle_error_response(request, error)
+        return error_response(server, error)
 
     if (
         not confirmed

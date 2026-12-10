@@ -10,6 +10,7 @@ from auth_server_playground.server import get_server
 from tests.conftest import make_client
 from tests.utils import callback_params
 from tests.utils import consent
+from tests.utils import error_page_code
 from tests.utils import exchange_code
 from tests.utils import forget
 from tests.utils import oidc_url
@@ -239,7 +240,7 @@ def test_hint_of_another_key(logged_in, logout_client, persona):
     claims = {"iss": "http://localhost", "aud": "logout-client", "sub": persona["sub"]}
     hint = jwt.encode({"alg": "ES256"}, claims, other)
     res = logged_in.get("/oauth/end-session", {"id_token_hint": hint}, status=400)
-    assert res.json["error"] == "invalid_request"
+    assert error_page_code(res) == "invalid_request"
     assert is_logged_in(logged_in, logout_client)
 
 

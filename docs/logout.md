@@ -35,7 +35,7 @@ curl has no persona in its session, so this logs nothing out.
 
 The server redirects only to one of the registered URIs.
 With a valid hint and no URI, or an unregistered one, the server logs the persona out and shows the **You are logged out** page.
-An invalid hint gets an HTTP 400 response with `invalid_request`.
+An invalid hint gets an error page with `invalid_request` and HTTP 400.
 
 Without `id_token_hint`, the server asks the user to confirm the logout.
 Per RP-Initiated Logout §3, a server must not redirect without a valid `id_token_hint`, unless it has other means to trust the URI.

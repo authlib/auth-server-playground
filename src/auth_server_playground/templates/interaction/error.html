@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}{% trans %}Error{% endtrans %}{% endblock %}
+{% block container_class %} narrow{% endblock %}
+{% block content %}
+    <article id="error">
+        <header><h2>{% trans %}The request failed{% endtrans %}</h2></header>
+        <p>{% trans %}The server does not send this error to the application.{% endtrans %}</p>
+        <dl>
+            <dt>{% trans %}Error{% endtrans %}</dt>
+            <dd><code id="error-code">{{ error.error }}</code></dd>
+            {% if error.description %}
+                <dt>{% trans %}Description{% endtrans %}</dt>
+                <dd id="error-description">{{ error.description }}</dd>
+            {% endif %}
+        </dl>
+        <p><a href="{{ url_for('root') }}">{% trans %}Back to the playground{% endtrans %}</a></p>
+    </article>
+{% endblock %}

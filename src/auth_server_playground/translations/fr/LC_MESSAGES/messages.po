@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 15:51+0100\n"
+"POT-Creation-Date: 2026-12-10 10:54+0100\n"
 "PO-Revision-Date: 2026-11-13 15:51+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -18,93 +18,93 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: src/auth_server_playground/admin.py:136
+#: src/auth_server_playground/admin.py:133
 msgid "The server configuration is saved."
 msgstr "La configuration du serveur est enregistrée."
 
-#: src/auth_server_playground/admin.py:162
+#: src/auth_server_playground/admin.py:159
 msgid "A new initial access token replaces the old one."
 msgstr "Un nouveau jeton d'accès initial remplace l'ancien."
 
-#: src/auth_server_playground/admin.py:187
+#: src/auth_server_playground/admin.py:184
 msgid "The default configuration is restored."
 msgstr "La configuration par défaut est rétablie."
 
-#: src/auth_server_playground/admin.py:220
+#: src/auth_server_playground/admin.py:217
 #, python-format
 msgid "A new %(alg)s key is active."
 msgstr "Une nouvelle clé %(alg)s est active."
 
-#: src/auth_server_playground/admin.py:230
+#: src/auth_server_playground/admin.py:227
 msgid "This key is active. Rotate it first."
 msgstr "Cette clé est active. Renouvelez-la d'abord."
 
-#: src/auth_server_playground/admin.py:232
+#: src/auth_server_playground/admin.py:229
 msgid "The key is deleted."
 msgstr "La clé est supprimée."
 
-#: src/auth_server_playground/admin.py:264
+#: src/auth_server_playground/admin.py:261
 #, python-format
 msgid "%(num)d dynamic client is deleted."
 msgid_plural "%(num)d dynamic clients are deleted."
 msgstr[0] "%(num)d client dynamique est supprimé."
 msgstr[1] "%(num)d clients dynamiques sont supprimés."
 
-#: src/auth_server_playground/admin.py:280
+#: src/auth_server_playground/admin.py:277
 msgid "The client is created."
 msgstr "Le client est créé."
 
-#: src/auth_server_playground/admin.py:309
+#: src/auth_server_playground/admin.py:306
 msgid "The client is saved."
 msgstr "Le client est enregistré."
 
-#: src/auth_server_playground/admin.py:317
+#: src/auth_server_playground/admin.py:314
 msgid "This client has no secret."
 msgstr "Ce client n'a pas de secret."
 
-#: src/auth_server_playground/admin.py:322
+#: src/auth_server_playground/admin.py:319
 msgid "The client secret is regenerated."
 msgstr "Le secret du client est régénéré."
 
-#: src/auth_server_playground/admin.py:330
+#: src/auth_server_playground/admin.py:327
 msgid "The client is deleted."
 msgstr "Le client est supprimé."
 
-#: src/auth_server_playground/admin.py:352
+#: src/auth_server_playground/admin.py:349
 msgid "The persona is created."
 msgstr "La persona est créée."
 
-#: src/auth_server_playground/admin.py:360
+#: src/auth_server_playground/admin.py:357
 msgid "Choose a locale from the list."
 msgstr "Choisissez une langue dans la liste."
 
-#: src/auth_server_playground/admin.py:364
+#: src/auth_server_playground/admin.py:361
 msgid "A random persona is created."
 msgstr "Une persona aléatoire est créée."
 
-#: src/auth_server_playground/admin.py:391
+#: src/auth_server_playground/admin.py:388
 msgid "The persona is saved."
 msgstr "La persona est enregistrée."
 
-#: src/auth_server_playground/admin.py:414
+#: src/auth_server_playground/admin.py:411
 msgid "The consent is revoked."
 msgstr "Le consentement est révoqué."
 
-#: src/auth_server_playground/admin.py:424
+#: src/auth_server_playground/admin.py:421
 msgid "The persona is deleted."
 msgstr "La persona est supprimée."
 
-#: src/auth_server_playground/admin.py:439
-#: src/auth_server_playground/admin.py:452
+#: src/auth_server_playground/admin.py:436
+#: src/auth_server_playground/admin.py:449
 #, python-format
 msgid "This snapshot cannot be imported: %(error)s"
 msgstr "Impossible d'importer cet instantané : %(error)s"
 
-#: src/auth_server_playground/admin.py:454
+#: src/auth_server_playground/admin.py:451
 msgid "The snapshot is imported."
 msgstr "L'instantané est importé."
 
-#: src/auth_server_playground/csrf.py:27
+#: src/auth_server_playground/csrf.py:34
 msgid ""
 "The form token is not valid. Check that cookies are allowed, then reload "
 "the page."
@@ -112,7 +112,7 @@ msgstr ""
 "Le jeton du formulaire n'est pas valide. Vérifiez que les cookies sont "
 "autorisés, puis rechargez la page."
 
-#: src/auth_server_playground/endpoints.py:96
+#: src/auth_server_playground/endpoints.py:113
 msgid "The persona changed since this page was shown."
 msgstr "La persona a changé depuis l'affichage de cette page."
 
@@ -1347,6 +1347,28 @@ msgstr "Une requête demande à vous déconnecter"
 msgid "Stay logged in"
 msgstr "Rester connecté"
 
+#: src/auth_server_playground/templates/interaction/error.html:2
+#: src/auth_server_playground/templates/interaction/error.html:9
+msgid "Error"
+msgstr "Erreur"
+
+#: src/auth_server_playground/templates/interaction/error.html:6
+msgid "The request failed"
+msgstr "La requête a échoué"
+
+#: src/auth_server_playground/templates/interaction/error.html:7
+msgid "The server does not send this error to the application."
+msgstr "Le serveur n'envoie pas cette erreur à l'application."
+
+#: src/auth_server_playground/templates/interaction/error.html:12
+msgid "Description"
+msgstr "Description"
+
+#: src/auth_server_playground/templates/interaction/error.html:16
+#: src/auth_server_playground/templates/interaction/logged_out.html:21
+msgid "Back to the playground"
+msgstr "Retour au playground"
+
 #: src/auth_server_playground/templates/interaction/logged_out.html:2
 msgid "Logged out"
 msgstr "Déconnecté"
@@ -1368,10 +1390,6 @@ msgstr "%(client)s : HTTP %(status)s."
 #, python-format
 msgid "%(client)s: failed, %(reason)s."
 msgstr "%(client)s : échec, %(reason)s."
-
-#: src/auth_server_playground/templates/interaction/logged_out.html:21
-msgid "Back to the playground"
-msgstr "Retour au playground"
 
 #: src/auth_server_playground/templates/interaction/select_persona.html:4
 #: src/auth_server_playground/templates/interaction/select_persona.html:9

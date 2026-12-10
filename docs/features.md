@@ -15,6 +15,7 @@ The server supports these grants and endpoints:
 
 - Authorization code grant, with PKCE (RFC 7636).
   Authorization errors redirect to the client with HTTP 303.
+  An error that cannot go to the client, such as an unknown client or an unregistered redirect URI, shows an error page instead (RFC 6749 §4.1.2.1).
 - Implicit grant, off by default.
 - Resource owner password credentials grant, off by default.
 - Client credentials grant.

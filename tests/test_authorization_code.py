@@ -12,6 +12,7 @@ from tests.utils import basic_auth
 from tests.utils import bearer
 from tests.utils import callback_params
 from tests.utils import consent
+from tests.utils import error_page_code
 from tests.utils import exchange_code
 
 
@@ -198,4 +199,4 @@ def test_unknown_client(logged_in, configure, client_id, scopes):
 
     url = code_url({"client_id": "unknown"}, client_id=client_id)
     res = logged_in.get(url, status=400)
-    assert res.json["error"] == "invalid_client"
+    assert error_page_code(res) == "invalid_client"

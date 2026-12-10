@@ -28,6 +28,11 @@ def bearer(access_token):
     return {"Authorization": f"Bearer {access_token}"}
 
 
+def error_page_code(res):
+    """Return the error code that the HTML error page shows."""
+    return res.html.select_one("#error-code").text
+
+
 def authorize_url(**params):
     """Build an authorization URL. Parameters set to None are left out."""
     query = {key: value for key, value in params.items() if value is not None}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 15:51+0100\n"
+"POT-Creation-Date: 2026-12-10 10:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,99 +17,99 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: src/auth_server_playground/admin.py:136
+#: src/auth_server_playground/admin.py:133
 msgid "The server configuration is saved."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:162
+#: src/auth_server_playground/admin.py:159
 msgid "A new initial access token replaces the old one."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:187
+#: src/auth_server_playground/admin.py:184
 msgid "The default configuration is restored."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:220
+#: src/auth_server_playground/admin.py:217
 #, python-format
 msgid "A new %(alg)s key is active."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:230
+#: src/auth_server_playground/admin.py:227
 msgid "This key is active. Rotate it first."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:232
+#: src/auth_server_playground/admin.py:229
 msgid "The key is deleted."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:264
+#: src/auth_server_playground/admin.py:261
 #, python-format
 msgid "%(num)d dynamic client is deleted."
 msgid_plural "%(num)d dynamic clients are deleted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/auth_server_playground/admin.py:280
+#: src/auth_server_playground/admin.py:277
 msgid "The client is created."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:309
+#: src/auth_server_playground/admin.py:306
 msgid "The client is saved."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:317
+#: src/auth_server_playground/admin.py:314
 msgid "This client has no secret."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:322
+#: src/auth_server_playground/admin.py:319
 msgid "The client secret is regenerated."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:330
+#: src/auth_server_playground/admin.py:327
 msgid "The client is deleted."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:352
+#: src/auth_server_playground/admin.py:349
 msgid "The persona is created."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:360
+#: src/auth_server_playground/admin.py:357
 msgid "Choose a locale from the list."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:364
+#: src/auth_server_playground/admin.py:361
 msgid "A random persona is created."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:391
+#: src/auth_server_playground/admin.py:388
 msgid "The persona is saved."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:414
+#: src/auth_server_playground/admin.py:411
 msgid "The consent is revoked."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:424
+#: src/auth_server_playground/admin.py:421
 msgid "The persona is deleted."
 msgstr ""
 
-#: src/auth_server_playground/admin.py:439
-#: src/auth_server_playground/admin.py:452
+#: src/auth_server_playground/admin.py:436
+#: src/auth_server_playground/admin.py:449
 #, python-format
 msgid "This snapshot cannot be imported: %(error)s"
 msgstr ""
 
-#: src/auth_server_playground/admin.py:454
+#: src/auth_server_playground/admin.py:451
 msgid "The snapshot is imported."
 msgstr ""
 
-#: src/auth_server_playground/csrf.py:27
+#: src/auth_server_playground/csrf.py:34
 msgid ""
 "The form token is not valid. Check that cookies are allowed, then reload "
 "the page."
 msgstr ""
 
-#: src/auth_server_playground/endpoints.py:96
+#: src/auth_server_playground/endpoints.py:113
 msgid "The persona changed since this page was shown."
 msgstr ""
 
@@ -1314,6 +1314,28 @@ msgstr ""
 msgid "Stay logged in"
 msgstr ""
 
+#: src/auth_server_playground/templates/interaction/error.html:2
+#: src/auth_server_playground/templates/interaction/error.html:9
+msgid "Error"
+msgstr ""
+
+#: src/auth_server_playground/templates/interaction/error.html:6
+msgid "The request failed"
+msgstr ""
+
+#: src/auth_server_playground/templates/interaction/error.html:7
+msgid "The server does not send this error to the application."
+msgstr ""
+
+#: src/auth_server_playground/templates/interaction/error.html:12
+msgid "Description"
+msgstr ""
+
+#: src/auth_server_playground/templates/interaction/error.html:16
+#: src/auth_server_playground/templates/interaction/logged_out.html:21
+msgid "Back to the playground"
+msgstr ""
+
 #: src/auth_server_playground/templates/interaction/logged_out.html:2
 msgid "Logged out"
 msgstr ""
@@ -1334,10 +1356,6 @@ msgstr ""
 #: src/auth_server_playground/templates/interaction/logged_out.html:15
 #, python-format
 msgid "%(client)s: failed, %(reason)s."
-msgstr ""
-
-#: src/auth_server_playground/templates/interaction/logged_out.html:21
-msgid "Back to the playground"
 msgstr ""
 
 #: src/auth_server_playground/templates/interaction/select_persona.html:4

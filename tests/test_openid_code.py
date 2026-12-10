@@ -20,6 +20,7 @@ from tests.utils import basic_auth
 from tests.utils import callback_params
 from tests.utils import consent
 from tests.utils import decode_id_token
+from tests.utils import error_page_code
 from tests.utils import exchange_code
 from tests.utils import oidc_url
 from tests.utils import select_persona
@@ -452,6 +453,6 @@ def test_post_authorization_request_with_a_persona(logged_in, client):
 def test_prompt_value_outside_the_supported_list(logged_in, client, configure):
     configure(metadata={"prompt_values_supported": ["none", "consent"]})
     res = logged_in.get(oidc_url(client, prompt="login"), status=400)
-    assert res.json["error"] == "invalid_request"
+    assert error_page_code(res) == "invalid_request"
     res = logged_in.get(oidc_url(client, prompt="consent"))
     assert "consent" in res.forms
