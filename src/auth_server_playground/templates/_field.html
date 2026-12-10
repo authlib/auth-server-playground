@@ -30,6 +30,14 @@
             {% endif %}
         </fieldset>
         {{ error_message() }}
+    {% elif combobox %}
+        {#- The label points to the query input. -#}
+        <label for="{{ field_id }}-query">{{ label_text() }}</label>
+        {% if field.description %}
+            <small>{{ field.description }}</small>
+        {% endif %}
+        {{ field.widget(field, **render_kw) }}
+        {{ error_message() }}
     {% elif fieldset %}
         <fieldset{% if error_id %} aria-invalid="true" aria-describedby="{{ error_id }}"{% endif %}>
             <legend>{{ label_text() }}</legend>

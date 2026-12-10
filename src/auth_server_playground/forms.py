@@ -12,6 +12,8 @@ from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from authlib.oidc.backchannel import ClientMetadataClaims as BackchannelClaims
 from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
 from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
+from babel import Locale
+from babel import UnknownLocaleError
 from babel import localedata
 from flask import current_app
 from flask import render_template
@@ -47,6 +49,10 @@ from wtforms.widgets import HiddenInput
 from wtforms.widgets import ListWidget
 from wtforms_htmx.mutations import list_add
 from wtforms_htmx.mutations import list_remove
+from wtforms_htmx_components import ChipsWidget
+from wtforms_htmx_components import ComboboxField
+from wtforms_htmx_components import ComboboxMultiField
+from wtforms_htmx_components import ComboboxSingleField
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
@@ -84,6 +90,7 @@ from .settings import UI_LOCALES
 from .settings import USERINFO_ALGORITHMS
 from .settings import inactive_keys
 from .settings import is_oidc_enabled
+from .store import current_document
 
 # The render_kw keys that field_wrapper reads, and that are not HTML attributes.
 WRAPPER_DEFAULTS = {
@@ -150,6 +157,7 @@ class BaseForm(HtmxFlaskForm):
 
             field_id = render_kw.get("id", field.id)
             fieldset = isinstance(field.widget, ListWidget)
+            combobox = isinstance(field, ComboboxField)
             errors = field.errors
             if isinstance(field, FieldList):
                 # A FieldList holds the errors of its rows as lists.
@@ -160,7 +168,8 @@ class BaseForm(HtmxFlaskForm):
             error_id = f"{field_id}-error" if errors else None
             list_buttons = wrapper_kw["list_buttons"]
             buttons = field._form._fields
-            if error_id and not fieldset:
+            # The outer element of a fieldset or a combobox is not the control.
+            if error_id and not fieldset and not combobox:
                 render_kw = {
                     **render_kw,
                     "aria-invalid": "true",
@@ -174,6 +183,7 @@ class BaseForm(HtmxFlaskForm):
                     render_kw=render_kw,
                     field_id=field_id,
                     fieldset=fieldset,
+                    combobox=combobox,
                     error_id=error_id,
                     errors=errors,
                     is_list=bool(list_buttons),
@@ -640,6 +650,33 @@ def marked_options(values, supported):
     ]
 
 
+def remove_label(label):
+    """Return the accessible name of the remove button of a chip."""
+    return str(_("Remove %(value)s", value=label))
+
+
+def suggest_scopes(query, form):
+    """Suggest the scopes of the server."""
+    # The combobox may call it before the form has its document.
+    scopes = current_document()["metadata"]["scopes_supported"]
+    return [SelectChoice(scope, scope) for scope in scopes if query in scope]
+
+
+class ScopeChipsWidget(ChipsWidget):
+    """Chips that mark the scopes the server does not support."""
+
+    def __init__(self, supported):
+        super().__init__(remove_label=remove_label)
+        self.supported = supported
+
+    def render_chip(self, field, value, label, remove):
+        chip = Markup(super().render_chip(field, value, label, remove))
+        if not self.supported or value in self.supported:
+            return chip
+
+        return chip + Markup("<mark>{}</mark>").format(_("not supported by the server"))
+
+
 class ClientForm(BaseForm):
     client_id = StringField(
         _("Client ID"),
@@ -673,7 +710,14 @@ class ClientForm(BaseForm):
     response_types = MultiCheckboxField(
         _("Response types"), render_kw={"param": "response_types"}
     )
-    scope = StringField(_("Scopes"), render_kw={"param": "scope"})
+    scope = ComboboxMultiField(
+        _("Scopes"),
+        suggest=suggest_scopes,
+        allow_custom_value=True,
+        custom_value_label=lambda query: str(_('Add "%(scope)s"', scope=query)),
+        search_label=_("Search"),
+        render_kw={"param": "scope"},
+    )
     token_endpoint_auth_method = SelectField(
         _("Authentication method"),
         render_kw={"param": "token_endpoint_auth_method"},
@@ -793,7 +837,6 @@ class ClientForm(BaseForm):
         "client_name",
         "client_uri",
         "logo_uri",
-        "scope",
         "token_endpoint_auth_method",
         "token_endpoint_auth_signing_alg",
         "jwks_uri",
@@ -858,6 +901,7 @@ class ClientForm(BaseForm):
                 data.setdefault(name, [])
 
             data["response_types"] = normalized_types(data.get("response_types", []))
+            data["scope"] = (data.get("scope") or "").split()
             data["jwks"] = (
                 json.dumps(data["jwks"], indent=2) if data.get("jwks") else ""
             )
@@ -866,6 +910,9 @@ class ClientForm(BaseForm):
         super().__init__(**kwargs)
         self.client = client
         self.document = document
+        self.scope.form.value.widget = ScopeChipsWidget(
+            document["metadata"]["scopes_supported"]
+        )
         if client is not None:
             del self.client_id
 
@@ -1072,6 +1119,10 @@ class ClientForm(BaseForm):
             if self[name].data:
                 metadata[name] = self[name].data
 
+        metadata.pop("scope", None)
+        if self.scope.data:
+            metadata["scope"] = " ".join(self.scope.data)
+
         metadata.pop("jwks", None)
         if (self.jwks.data or "").strip():
             metadata["jwks"] = json.loads(self.jwks.data)
@@ -1130,10 +1181,6 @@ class ClientForm(BaseForm):
 BIRTHDATE_PATTERN = re.compile(r"\d{4}(-\d{2}-\d{2})?")
 
 
-def optional_choices(values):
-    return [SelectChoice("", "—"), *(SelectChoice(value, value) for value in values)]
-
-
 @functools.cache
 def time_zones():
     return sorted(zoneinfo.available_timezones())
@@ -1142,6 +1189,46 @@ def time_zones():
 @functools.cache
 def locales():
     return sorted(tag.replace("_", "-") for tag in localedata.locale_identifiers())
+
+
+def build_locale_label(tag):
+    """Return the tag with the name of its locale, such as fr-FR — français (France)."""
+    try:
+        name = Locale.parse(tag, sep="-").display_name
+    except (ValueError, UnknownLocaleError):
+        return tag
+
+    return f"{tag} — {name}" if name else tag
+
+
+@functools.cache
+def locale_labels():
+    """Return the label of each known locale tag."""
+    return {tag: build_locale_label(tag) for tag in locales()}
+
+
+def locale_label(tag):
+    """Return the label of a locale tag. An unknown tag is not cached."""
+    labels = locale_labels()
+    return labels[tag] if tag in labels else build_locale_label(tag)
+
+
+def suggest_time_zones(query, form):
+    """Suggest the time zones whose name holds the query."""
+    query = query.lower()
+    return [SelectChoice(zone, zone) for zone in time_zones() if query in zone.lower()]
+
+
+def suggest_locales(query, form):
+    """Suggest the locales whose tag or name holds the query.
+
+    The tags that start with the query come first, so fr comes before af.
+    """
+    query = query.lower()
+    labels = locale_labels()
+    tags = [tag for tag, label in labels.items() if query in label.lower()]
+    tags.sort(key=lambda tag: not tag.lower().startswith(query))
+    return [SelectChoice(tag, labels[tag]) for tag in tags]
 
 
 def check_birthdate(form, field):
@@ -1204,8 +1291,23 @@ class PersonaForm(BaseForm):
     phone_number_verified = BooleanField(
         _("Phone number verified"), render_kw={"param": "phone_number_verified"}
     ).triggered_by("phone_number", on="input delay:300ms")
-    zoneinfo = SelectField(_("Time zone"), render_kw={"param": "zoneinfo"})
-    locale = SelectField(_("Locale"), render_kw={"param": "locale"})
+    zoneinfo = ComboboxSingleField(
+        _("Time zone"),
+        suggest=suggest_time_zones,
+        max_suggestions=50,
+        search_label=_("Search"),
+        remove_label=remove_label,
+        render_kw={"param": "zoneinfo"},
+    )
+    locale = ComboboxSingleField(
+        _("Locale"),
+        suggest=suggest_locales,
+        label_for=locale_label,
+        max_suggestions=50,
+        search_label=_("Search"),
+        remove_label=remove_label,
+        render_kw={"param": "locale"},
+    )
     address_formatted = TextAreaField(
         _("Formatted address"), render_kw={"param": "formatted", "rows": 3}
     )
@@ -1244,16 +1346,6 @@ class PersonaForm(BaseForm):
 
         super().__init__(**kwargs)
         self.persona = persona
-        # A stored value outside the lists stays selected.
-        claims = persona.claims if persona is not None else {}
-        self.zoneinfo.choices = optional_choices(
-            with_stored(
-                time_zones(), [claims["zoneinfo"]] if claims.get("zoneinfo") else []
-            )
-        )
-        self.locale.choices = optional_choices(
-            with_stored(locales(), [claims["locale"]] if claims.get("locale") else [])
-        )
 
     @staticmethod
     def persona_data(persona):

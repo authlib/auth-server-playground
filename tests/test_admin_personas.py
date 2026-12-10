@@ -32,7 +32,7 @@ def test_create_persona(app, testapp):
     form["email"] = "carol@example.com"
     form["email_verified"] = True
     form["birthdate"] = "1985-04-02"
-    form["zoneinfo"] = "Europe/Paris"
+    form["zoneinfo-value"].force_value("Europe/Paris")
     form["address_locality"] = "Lyon"
     form["extra_claims"] = '{"department": "R&D"}'
     res = form.submit()
@@ -274,6 +274,56 @@ def test_birthdate_that_does_not_exist(testapp):
     form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["birthdate"] = "1990-02-30"
     assert text(form.submit(), "#birthdate-error")
+
+
+def test_locale_shows_its_name(testapp, persona):
+    res = testapp.get(f"/admin/en/personas/{persona['id']}")
+    assert "fr-FR — français (France)" in res.html.select_one("#locale-value").text
+
+
+def test_time_zone_suggestions(testapp):
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    form["zoneinfo-query"] = "europe/par"
+    res = htmx_post(form, "zoneinfo-suggestions")
+    assert "Europe/Paris" in res.text
+
+
+def test_clear_the_time_zone(app, testapp, persona):
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
+    form["zoneinfo-value"].force_value("")
+    form.submit()
+    assert "zoneinfo" not in stored(app, persona["sub"])["claims"]
+
+
+def test_time_zone_suggestions_go_past_ten(testapp):
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    form["zoneinfo-query"] = "europe"
+    res = htmx_post(form, "zoneinfo-suggestions")
+    assert "Europe/Paris" in res.text
+
+
+def test_locale_suggestions_go_past_ten(testapp):
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    form["locale-query"] = "fr"
+    res = htmx_post(form, "locale-suggestions")
+    assert "fr-FR — français (France)" in res.text
+
+
+def test_locale_suggestions_start_with_the_tags_that_match(testapp):
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    form["locale-query"] = "fr"
+    res = htmx_post(form, "locale-suggestions")
+    assert res.html.select_one("button").text == "fr — français"
+
+
+def test_unknown_locale_shows_its_tag(app, testapp, persona):
+    with app.app_context():
+        row = db.session.get(Persona, persona["id"])
+        row.claims = {**row.claims, "locale": "xx-YY"}
+        db.session.commit()
+
+    res = testapp.get(f"/admin/en/personas/{persona['id']}")
+    assert res.html.select_one("#locale-value span[data-value] span").text == "xx-YY"
 
 
 def test_edit_keeps_unknown_zoneinfo_and_locale(app, testapp, persona):

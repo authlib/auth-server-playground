@@ -167,19 +167,25 @@ def htmx_post(form, source_id, **kwargs):
     )
 
 
-def submit_with(form, rows=None, submitter="save", **kwargs):
-    """Submit the WebTest form with the values of its lists.
+def submit_with(form, rows=None, picks=None, submitter="save", **kwargs):
+    """Submit the WebTest form with the values of its lists and comboboxes.
 
-    ``rows`` maps a FieldList name to its values. The posted fields of
-    these names are replaced.
+    ``rows`` maps a FieldList name to its values. ``picks`` maps a
+    combobox name to its values. The posted fields of these names are
+    replaced.
     """
     rows = rows or {}
+    picks = picks or {}
+    names = {*rows, *picks}
     params = [
         (key, value)
         for key, value in form.submit_fields(submitter)
-        if not any(key == name or key.startswith(f"{name}-") for name in rows)
+        if not any(key == name or key.startswith(f"{name}-") for name in names)
     ]
     for name, values in rows.items():
         params.extend((f"{name}-{index}", value) for index, value in enumerate(values))
+
+    for name, values in picks.items():
+        params.extend((f"{name}-value", value) for value in values)
 
     return form.response.goto(form.action, method=form.method, params=params, **kwargs)

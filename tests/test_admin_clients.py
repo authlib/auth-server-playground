@@ -30,12 +30,16 @@ def new_client_form(testapp, **values):
     form["redirect_uris-0"] = "https://client.test/callback"
     form["grant_types"] = ["authorization_code", "refresh_token", "client_credentials"]
     form["response_types"] = ["code"]
-    form["scope"] = "profile"
     form["token_endpoint_auth_method"] = "client_secret_basic"
     for key, value in values.items():
         form[f"{key}-0" if f"{key}-0" in form.fields else key] = value
 
     return form
+
+
+def submit_new_client(testapp, **values):
+    """Fill and submit the new client form."""
+    return submit_with(new_client_form(testapp, **values), picks={"scope": ["profile"]})
 
 
 def stored(app, client_id):
@@ -49,7 +53,7 @@ def stored(app, client_id):
 
 
 def test_create_client_with_a_chosen_id(app, testapp):
-    res = new_client_form(testapp, client_id="my-client").submit()
+    res = submit_new_client(testapp, client_id="my-client")
     assert res.location.endswith("/admin/en/clients/my-client")
     client = stored(app, "my-client")
     assert client["client_secret"]
@@ -61,7 +65,7 @@ def test_create_client_with_a_chosen_id(app, testapp):
 
 
 def test_create_client_with_a_random_id(app, testapp):
-    res = new_client_form(testapp).submit().follow()
+    res = submit_new_client(testapp).follow()
     with app.app_context():
         client = Client.query.one()
 
@@ -70,20 +74,18 @@ def test_create_client_with_a_random_id(app, testapp):
 
 
 def test_public_client_has_no_secret(app, testapp):
-    new_client_form(
-        testapp, client_id="public", token_endpoint_auth_method="none"
-    ).submit()
+    submit_new_client(testapp, client_id="public", token_endpoint_auth_method="none")
     assert stored(app, "public")["client_secret"] == ""
 
 
 def test_duplicate_client_id_is_refused(testapp, client):
-    res = new_client_form(testapp, client_id=client["client_id"]).submit()
+    res = submit_new_client(testapp, client_id=client["client_id"])
     assert res.status_int == 200
     assert "already" in text(res, "#wrap-client_id")
 
 
 def test_redirect_uris_must_be_urls(testapp):
-    res = new_client_form(testapp, redirect_uris="not a url").submit()
+    res = submit_new_client(testapp, redirect_uris="not a url")
     assert res.status_int == 200
     assert "http or https" in text(res, "#redirect_uris-0-error")
 
@@ -95,6 +97,43 @@ def test_edit_client(app, testapp, client):
     metadata = stored(app, client["client_id"])["client_metadata"]
     assert metadata["client_name"] == "Renamed"
     assert metadata["contacts"] == ["dev@client.test", "ops@client.test"]
+
+
+def test_save_the_client_scopes(app, testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    submit_with(form, picks={"scope": ["openid", "email"]}).follow()
+    metadata = stored(app, client["client_id"])["client_metadata"]
+    assert metadata["scope"] == "openid email"
+
+
+def test_unsupported_scope_is_marked(testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    submit_with(form, picks={"scope": ["profile", "custom:read"]}).follow()
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
+    chip = res.html.select_one('#scope-value [data-value="custom:read"]')
+    assert chip.find_next_sibling("mark").text == "not supported by the server"
+    assert not res.html.select_one('#scope-value [data-value="profile"] + mark')
+
+
+def test_untouched_save_keeps_the_client_scopes(app, testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    submit_with(form).follow()
+    metadata = stored(app, client["client_id"])["client_metadata"]
+    assert metadata["scope"] == "openid profile"
+
+
+def test_remove_every_client_scope(app, testapp, client):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    submit_with(form, picks={"scope": []}).follow()
+    assert "scope" not in stored(app, client["client_id"])["client_metadata"]
+
+
+def test_scope_suggestions_come_from_the_server(testapp, client, configure):
+    configure(metadata={"scopes_supported": ["openid", "custom:read"]})
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    form["scope-query"] = "cus"
+    res = htmx_post(form, "scope-suggestions")
+    assert [b.text.strip() for b in res.html.select("button")][:1] == ["custom:read"]
 
 
 def test_edit_client_keeps_its_secret(app, testapp, client):
@@ -173,21 +212,21 @@ def test_regenerate_without_a_secret(app, testapp, public_client):
 
 
 def test_home_without_warning_for_a_supported_client(testapp):
-    new_client_form(testapp, client_id="fine").submit()
+    submit_new_client(testapp, client_id="fine")
     res = testapp.get("/admin/en/")
     assert not res.html.select('[data-type="warning"]')
 
 
 @pytest.mark.parametrize("value", ["a/b", "new", "..", "x" * 49, "with space"])
 def test_invalid_client_id(app, testapp, value):
-    res = new_client_form(testapp, client_id=value).submit()
+    res = submit_new_client(testapp, client_id=value)
     assert res.status_int == 200
     with app.app_context():
         assert Client.query.count() == 0
 
 
 def test_client_id_is_stripped(app, testapp):
-    new_client_form(testapp, client_id="  spaced  ").submit()
+    submit_new_client(testapp, client_id="  spaced  ")
     assert stored(app, "spaced")
 
 
@@ -201,14 +240,14 @@ def test_client_id_is_stripped(app, testapp):
     ],
 )
 def test_invalid_redirect_uri(testapp, value):
-    res = new_client_form(testapp, redirect_uris=value).submit()
+    res = submit_new_client(testapp, redirect_uris=value)
     assert res.status_int == 200
     assert "http or https" in text(res, "#redirect_uris-0-error")
     assert res.html.select_one("#redirect_uris-0")["value"] == value
 
 
 def test_invalid_logo_uri(testapp):
-    res = new_client_form(testapp, logo_uri="javascript:alert(1)").submit()
+    res = submit_new_client(testapp, logo_uri="javascript:alert(1)")
     assert res.status_int == 200
     assert text(res, "#logo_uri-error")
 
@@ -419,31 +458,29 @@ def metadata_of(app, client_id):
 
 
 def test_private_key_jwt_client_with_jwks_uri(app, testapp):
-    res = new_client_form(
+    res = submit_new_client(
         testapp,
         client_id="pkjwt",
         token_endpoint_auth_method="private_key_jwt",
         jwks_uri=JWKS_URI,
-    ).submit()
+    )
     assert res.status_int == 302
     assert metadata_of(app, "pkjwt")["jwks_uri"] == JWKS_URI
 
 
 def test_private_key_jwt_client_with_jwks(app, testapp, rsa_pool):
     jwks = public_jwks(rsa_pool)
-    new_client_form(
+    submit_new_client(
         testapp,
         client_id="pkjwt",
         token_endpoint_auth_method="private_key_jwt",
         jwks=json.dumps(jwks),
-    ).submit()
+    )
     assert metadata_of(app, "pkjwt")["jwks"] == jwks
 
 
 def test_private_key_jwt_needs_keys(testapp):
-    res = new_client_form(
-        testapp, token_endpoint_auth_method="private_key_jwt"
-    ).submit()
+    res = submit_new_client(testapp, token_endpoint_auth_method="private_key_jwt")
     assert res.html.select_one("#jwks-error")
 
 
@@ -469,16 +506,16 @@ def test_private_key_jwt_needs_keys(testapp):
     ],
 )
 def test_invalid_jwks(testapp, values):
-    res = new_client_form(testapp, **values).submit()
+    res = submit_new_client(testapp, **values)
     assert res.html.select_one("#jwks-error")
 
 
 def test_algorithm_must_fit_the_method(testapp):
-    res = new_client_form(
+    res = submit_new_client(
         testapp,
         token_endpoint_auth_method="client_secret_jwt",
         token_endpoint_auth_signing_alg="RS256",
-    ).submit()
+    )
     assert res.html.select_one("#token_endpoint_auth_signing_alg-error")
 
 
@@ -522,7 +559,7 @@ def test_request_uris(app, testapp, client):
     "value", ["ftp://client.test/a.jwt", "http://client.test/a.jwt"]
 )
 def test_invalid_request_uris(testapp, value):
-    res = new_client_form(testapp, request_uris=value).submit()
+    res = submit_new_client(testapp, request_uris=value)
     assert res.html.select_one("#request_uris-error")
 
 
@@ -657,20 +694,19 @@ def test_client_form_saves_the_subject_type(
     outbound_urls.responses[SECTOR_URI] = httpx2.Response(
         200, json=["https://client.test/callback"]
     )
-    form = new_client_form(
+    submit_new_client(
         testapp,
         client_id="pairwise-client",
         subject_type="pairwise",
         sector_identifier_uri=SECTOR_URI,
-    )
-    form.submit().follow()
+    ).follow()
     metadata = metadata_of(app, "pairwise-client")
     assert metadata["subject_type"] == "pairwise"
     assert metadata["sector_identifier_uri"] == SECTOR_URI
 
 
 def test_subject_type_is_optional(app, testapp, pairwise_server):
-    new_client_form(testapp, client_id="public-client").submit().follow()
+    submit_new_client(testapp, client_id="public-client").follow()
     metadata = metadata_of(app, "public-client")
     assert "subject_type" not in metadata
     assert "sector_identifier_uri" not in metadata
@@ -694,10 +730,9 @@ def test_sector_document_must_list_the_redirect_uris(
     outbound_urls.responses[SECTOR_URI] = httpx2.Response(
         200, json=["https://other.test/callback"]
     )
-    form = new_client_form(
+    res = submit_new_client(
         testapp, subject_type="pairwise", sector_identifier_uri=SECTOR_URI
     )
-    res = form.submit()
     assert "The sector identifier document is refused" in text(
         res, "#sector_identifier_uri-error"
     )
@@ -706,7 +741,9 @@ def test_sector_document_must_list_the_redirect_uris(
 def test_pairwise_client_on_two_hosts_needs_a_sector(testapp, pairwise_server):
     form = new_client_form(testapp, subject_type="pairwise")
     res = submit_with(
-        form, rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]}
+        form,
+        rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]},
+        picks={"scope": ["profile"]},
     )
     assert "needs all its redirect URIs on one host" in text(
         res, "#redirect_uris-error"
@@ -719,7 +756,9 @@ def test_client_on_two_hosts_of_a_pairwise_only_server_needs_a_sector(
     configure(metadata={"subject_types_supported": ["pairwise"]})
     form = new_client_form(testapp)
     res = submit_with(
-        form, rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]}
+        form,
+        rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]},
+        picks={"scope": ["profile"]},
     )
     assert "needs all its redirect URIs on one host" in text(
         res, "#redirect_uris-error"
@@ -741,26 +780,23 @@ def test_default_subject_type_label(testapp, configure, subject_types, label):
 
 @pytest.mark.parametrize("insecure_transport", [False])
 def test_jwks_uri_must_be_https(testapp):
-    form = new_client_form(testapp, jwks_uri="http://client.test/jwks.json")
-    res = form.submit()
+    res = submit_new_client(testapp, jwks_uri="http://client.test/jwks.json")
     assert "Use an https URL." in text(res, "#jwks_uri-error")
 
 
 @pytest.mark.parametrize("insecure_transport", [False])
 def test_sector_identifier_uri_must_be_https(testapp, pairwise_server):
-    form = new_client_form(
+    res = submit_new_client(
         testapp, sector_identifier_uri="http://sector.test/uris.json"
     )
-    res = form.submit()
     assert "Use an https URL." in text(res, "#sector_identifier_uri-error")
 
 
 @pytest.mark.parametrize("insecure_transport", [False])
 def test_sector_error_shows_when_the_field_is_hidden(testapp):
-    form = new_client_form(
+    res = submit_new_client(
         testapp, sector_identifier_uri="http://sector.test/uris.json"
     )
-    res = form.submit()
     assert not wrapper_hidden(res, "sector_identifier_uri")
     assert "Use an https URL." in text(res, "#sector_identifier_uri-error")
 
@@ -795,7 +831,9 @@ def test_hidden_openid_rules_do_not_block_a_save(app, testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
     form = testapp.get("/admin/en/clients/pairwise-client").forms["client"]
     submit_with(
-        form, rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]}
+        form,
+        rows={"redirect_uris": ["https://a.test/cb", "https://b.test/cb"]},
+        picks={"scope": ["profile"]},
     ).follow()
     uris = metadata_of(app, "pairwise-client")["redirect_uris"]
     assert uris == ["https://a.test/cb", "https://b.test/cb"]
@@ -835,35 +873,31 @@ def test_changed_redirect_uris_fetch_the_sector(testapp, sector_client, outbound
 
 
 def test_client_with_a_response_type_without_its_grant(testapp):
-    form = new_client_form(testapp, grant_types=["client_credentials"])
-    res = form.submit()
+    res = submit_new_client(testapp, grant_types=["client_credentials"])
     assert "Each response type needs its grants" in text(res, "#wrap-response_types")
 
 
 def test_client_with_an_unused_grant(testapp, oidc_flows):
-    form = new_client_form(
+    res = submit_new_client(
         testapp, grant_types=["authorization_code", "implicit"], response_types=["code"]
     )
-    res = form.submit()
     assert "each need a response type" in text(res, "#wrap-grant_types")
 
 
 def test_client_rules_apply_without_openid(testapp, configure):
     configure(metadata={"scopes_supported": ["profile"]})
-    form = new_client_form(testapp, grant_types=["client_credentials"])
-    res = form.submit()
+    res = submit_new_client(testapp, grant_types=["client_credentials"])
     assert "Each response type needs its grants" in text(res, "#wrap-response_types")
 
 
 def test_unsigned_id_token_with_the_implicit_flow(testapp, oidc_flows, configure):
     configure(metadata={"id_token_signing_alg_values_supported": ["RS256", "none"]})
-    form = new_client_form(
+    res = submit_new_client(
         testapp,
         grant_types=["implicit"],
         response_types=["id_token"],
         id_token_signed_response_alg="none",
     )
-    res = form.submit()
     assert "none only fits the response types without id_token" in text(
         res, "#wrap-id_token_signed_response_alg"
     )
@@ -924,20 +958,18 @@ def test_post_logout_redirect_uris(app, testapp, client):
 
 
 def test_invalid_post_logout_redirect_uri(testapp):
-    res = new_client_form(
-        testapp, post_logout_redirect_uris="ftp://client.test/a"
-    ).submit()
+    res = submit_new_client(testapp, post_logout_redirect_uris="ftp://client.test/a")
     assert res.html.select_one("#post_logout_redirect_uris-0-error")
 
 
 @pytest.mark.parametrize("insecure_transport", [False])
 def test_public_client_needs_https_post_logout_uris(testapp):
-    res = new_client_form(
+    res = submit_new_client(
         testapp,
         redirect_uris="https://client.test/callback",
         token_endpoint_auth_method="none",
         post_logout_redirect_uris="http://client.test/a",
-    ).submit()
+    )
     error = res.html.select_one("#post_logout_redirect_uris-error")
     assert error.get_text(strip=True) == (
         "Each URI must be a valid URL. A public client needs https URLs."
@@ -945,9 +977,9 @@ def test_public_client_needs_https_post_logout_uris(testapp):
 
 
 def test_post_logout_redirect_uri_with_userinfo(testapp):
-    res = new_client_form(
+    res = submit_new_client(
         testapp, post_logout_redirect_uris="https://user@client.test/a"
-    ).submit()
+    )
     error = res.html.select_one("#post_logout_redirect_uris-error")
     assert error.get_text(strip=True) == (
         "Each URI must be a valid URL. A public client needs https URLs."
@@ -1023,18 +1055,18 @@ def test_backchannel_logout_session_required(app, testapp, client):
     "uri", ["https://client.test/backchannel#a", "ftp://client.test/backchannel"]
 )
 def test_invalid_backchannel_logout_uri(testapp, uri):
-    res = new_client_form(testapp, backchannel_logout_uri=uri).submit()
+    res = submit_new_client(testapp, backchannel_logout_uri=uri)
     assert res.html.select_one("#backchannel_logout_uri-error")
 
 
 @pytest.mark.parametrize("insecure_transport", [False])
 def test_public_client_needs_https_backchannel_logout_uri(testapp):
-    res = new_client_form(
+    res = submit_new_client(
         testapp,
         redirect_uris="https://client.test/callback",
         token_endpoint_auth_method="none",
         backchannel_logout_uri="http://client.test/backchannel",
-    ).submit()
+    )
     error = res.html.select_one("#backchannel_logout_uri-error")
     assert error.get_text(strip=True) == (
         "Must be a valid URL without a fragment. A public client needs an https URL."
