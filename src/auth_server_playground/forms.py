@@ -230,6 +230,16 @@ class ServerForm(BaseForm):
         validators=[InputRequired(), NumberRange(min=1, max=MAX_LIFETIME)],
         description=_("In seconds."),
     )
+    authorization_response_iss_parameter_supported = BooleanField(
+        _("Send the issuer in the authorization responses"),
+        description=_(
+            "The iss parameter of RFC 9207. It protects the clients against mix-up attacks."
+        ),
+        render_kw={
+            "role": "switch",
+            "param": "authorization_response_iss_parameter_supported",
+        },
+    )
     refresh_token_rotation = BooleanField(
         _("Issue a new refresh token on each refresh"),
         render_kw={"role": "switch"},
@@ -402,6 +412,9 @@ class ServerForm(BaseForm):
                 "request_parameter_supported": self.request_parameter_supported.data,
                 "request_uri_parameter_supported": (
                     self.request_uri_parameter_supported.data
+                ),
+                "authorization_response_iss_parameter_supported": (
+                    self.authorization_response_iss_parameter_supported.data
                 ),
                 "require_request_uri_registration": (
                     self.require_request_uri_registration.data

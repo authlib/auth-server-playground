@@ -25,6 +25,7 @@
         "fragment",
         "form_post"
       ],
+      "authorization_response_iss_parameter_supported": true,
       "grant_types_supported": [
         "authorization_code",
         "implicit",

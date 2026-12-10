@@ -13,6 +13,7 @@ from authlib.oauth2.multiple_response_types import MultipleResponseTypes
 from authlib.oauth2.rfc6749 import InvalidClientError
 from authlib.oauth2.rfc6749 import grants
 from authlib.oauth2.rfc7636 import CodeChallenge
+from authlib.oauth2.rfc9207 import IssuerParameter
 from authlib.oidc.backchannel import SessionIDClaimMixin
 from authlib.oidc.core import ClaimsParameter
 from authlib.oidc.core import ClientSecretJWTAuthentication
@@ -220,6 +221,16 @@ class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
 
     def exists_nonce(self, nonce, request):
         return code_nonce_exists(nonce, request)
+
+
+class PlaygroundIssuerParameter(IssuerParameter):
+    """Add the issuer to the authorization responses (RFC 9207)."""
+
+    def __init__(self, issuer):
+        self.issuer = issuer
+
+    def get_issuer(self):
+        return issuer_for(self.issuer)
 
 
 class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
@@ -627,6 +638,8 @@ def build_server(document):
     server.register_extension(
         PlaygroundResponseModes(metadata["response_modes_supported"])
     )
+    if metadata["authorization_response_iss_parameter_supported"]:
+        server.register_extension(PlaygroundIssuerParameter(metadata["issuer"]))
 
     revocation_methods = metadata["revocation_endpoint_auth_methods_supported"]
     jwt_methods = set(auth_methods)

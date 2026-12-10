@@ -1002,3 +1002,30 @@ def test_reordered_response_type_is_supported():
 def test_end_session_endpoint_is_checked_with_openid():
     document = changed(metadata={"issuer": "http://server.test"})
     assert "end_session_endpoint" in errors_of(document)
+
+
+def test_issuer_parameter_is_published_by_default():
+    assert default_document()["metadata"][
+        "authorization_response_iss_parameter_supported"
+    ]
+    metadata = published_metadata(default_document(), "https://server.test", URLS)
+    assert metadata["authorization_response_iss_parameter_supported"] is True
+
+
+def test_issuer_parameter_needs_the_authorization_endpoint():
+    document = changed(
+        metadata={
+            "scopes_supported": ["profile"],
+            "grant_types_supported": ["client_credentials"],
+            "response_types_supported": [],
+        }
+    )
+    metadata = published_metadata(document, "https://server.test", URLS)
+    assert "authorization_response_iss_parameter_supported" not in metadata
+
+
+def test_issuer_parameter_must_be_a_boolean():
+    errors = errors_of(
+        changed(metadata={"authorization_response_iss_parameter_supported": "yes"})
+    )
+    assert "authorization_response_iss_parameter_supported" in errors

@@ -320,6 +320,7 @@ def test_save_the_remaining_metadata(app, testapp):
     form["request_parameter_supported"] = False
     form["request_uri_parameter_supported"] = True
     form["require_request_uri_registration"] = False
+    form["authorization_response_iss_parameter_supported"] = False
     form.submit().follow()
     with app.app_context():
         metadata = current_document()["metadata"]
@@ -333,6 +334,7 @@ def test_save_the_remaining_metadata(app, testapp):
     assert metadata["request_parameter_supported"] is False
     assert metadata["request_uri_parameter_supported"] is True
     assert metadata["require_request_uri_registration"] is False
+    assert metadata["authorization_response_iss_parameter_supported"] is False
 
 
 def test_save_and_restore_keep_the_pairwise_salt(app, testapp):

@@ -24,6 +24,7 @@ The server supports these grants and endpoints:
 - Dynamic client registration (RFC 7591) and client configuration (RFC 7592), at `/oauth/register`.
 - Client authentication with `client_secret_basic`, `client_secret_post`, `private_key_jwt` and `client_secret_jwt` (RFC 7523 §2.2, OpenID Connect Core §9), and public clients with `none`.
 - Authorization server metadata (RFC 8414), at `/.well-known/oauth-authorization-server`.
+- Authorization server issuer identification (RFC 9207): the authorization responses, errors included, hold the `iss` parameter. **Send the issuer in the authorization responses**, in **Server**, turns it off. It is on by default.
 - A protected resource, `/api/resource`, that returns the scope, the client ID and the `sub` of the persona of the access token.
 
 The **Server** page sets the response types and the response modes:

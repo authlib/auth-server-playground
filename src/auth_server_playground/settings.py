@@ -9,6 +9,7 @@ import secrets
 
 from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc8414 import AuthorizationServerMetadata
+from authlib.oauth2.rfc9207 import AuthorizationServerMetadata as IssuerMetadata
 from authlib.oidc.backchannel import OpenIDProviderMetadata as BackchannelMetadata
 from authlib.oidc.core import UserInfo
 from authlib.oidc.discovery import OpenIDProviderMetadata
@@ -105,6 +106,7 @@ DEFAULT_DOCUMENT = {
         "scopes_supported": ["openid", "profile", "email", "address", "phone"],
         "response_types_supported": ["code"],
         "response_modes_supported": list(RESPONSE_MODES),
+        "authorization_response_iss_parameter_supported": True,
         "grant_types_supported": [
             "authorization_code",
             "refresh_token",
@@ -273,6 +275,9 @@ def published_metadata(document, issuer, endpoint_urls):
 
     if not stored["request_uri_parameter_supported"]:
         hidden.add("require_request_uri_registration")
+
+    if "authorization_endpoint" not in metadata:
+        hidden.add("authorization_response_iss_parameter_supported")
 
     # RFC 8414 §2 marks response_types_supported as REQUIRED, even when empty.
     metadata.update(
@@ -478,6 +483,7 @@ def _metadata_errors(metadata):
         "request_parameter_supported",
         "request_uri_parameter_supported",
         "require_request_uri_registration",
+        "authorization_response_iss_parameter_supported",
     ):
         if not isinstance(metadata.get(key), bool):
             errors[key] = "true or false."
@@ -549,7 +555,10 @@ def _metadata_model_errors(document):
     model = OpenIDProviderMetadata if oidc else AuthorizationServerMetadata
     published = published_metadata(document, base, urls)
     # RP-Initiated Logout and Back-Channel Logout have their own metadata classes.
-    checks = [(model(published), model.REGISTRY_KEYS)]
+    checks = [
+        (model(published), model.REGISTRY_KEYS),
+        (IssuerMetadata(published), IssuerMetadata.REGISTRY_KEYS),
+    ]
     if oidc:
         checks.append((EndSessionMetadata(published), EndSessionMetadata.REGISTRY_KEYS))
         checks.append(
