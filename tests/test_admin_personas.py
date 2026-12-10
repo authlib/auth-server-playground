@@ -4,6 +4,7 @@ from auth_server_playground.models import Persona
 from auth_server_playground.models import Token
 from auth_server_playground.models import db
 from tests.utils import password_token
+from tests.utils import section_of
 
 
 def text(res, selector):
@@ -284,3 +285,24 @@ def test_edit_keeps_unknown_zoneinfo_and_locale(app, testapp, persona):
     claims = stored(app, persona["sub"])["claims"]
     assert claims["zoneinfo"] == "Etc/Unknown"
     assert claims["locale"] == "en-us"
+
+
+def test_persona_form_sections(testapp, persona):
+    res = testapp.get(f"/admin/en/personas/{persona['id']}")
+    headings = [
+        h.get_text(" ", strip=True) for h in res.html.select("#persona section > h3")
+    ]
+    assert headings == [
+        "Identity",
+        "Profile",
+        "Contact",
+        "Language and time zone",
+        "Address address",
+        "Other claims",
+    ]
+    assert section_of(res, "middle_name") == "Identity"
+    assert section_of(res, "picture") == "Profile"
+    assert section_of(res, "phone_number_verified") == "Contact"
+    assert section_of(res, "locale") == "Language and time zone"
+    assert section_of(res, "address_region") == "Address address"
+    assert section_of(res, "extra_claims") == "Other claims"

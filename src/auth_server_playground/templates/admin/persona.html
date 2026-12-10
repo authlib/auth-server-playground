@@ -7,33 +7,45 @@
     <h2>{{ title }}</h2>
     <div class="with-aside">
         {% call render_form(form, request.path, id="persona") %}
-            {{ form.sub() }}
-            <fieldset>
-                <legend><strong>{% trans %}Profile{% endtrans %}</strong></legend>
-                <div class="grid">{{ form.name() }}{{ form.preferred_username() }}</div>
-                <div class="grid">{{ form.given_name() }}{{ form.family_name() }}</div>
-                <div class="grid">{{ form.middle_name() }}{{ form.nickname() }}</div>
-                <div class="grid">{{ form.gender() }}{{ form.birthdate() }}</div>
-                <div class="grid">{{ form.profile() }}{{ form.website() }}</div>
+            <section class="form-section">
+                <h3>{% trans %}Identity{% endtrans %}</h3>
+                {{ form.sub() }}
+                {{ form.name() }}
+                <div class="grid">{{ form.given_name() }}{{ form.middle_name() }}{{ form.family_name() }}</div>
+                {{ form.preferred_username() }}
+                {{ form.nickname() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Profile{% endtrans %}</h3>
+                {{ form.gender() }}
+                {{ form.birthdate() }}
+                {{ form.profile() }}
+                {{ form.website() }}
                 {{ form.picture() }}
-            </fieldset>
-            <fieldset>
-                <legend><strong>{% trans %}Contact{% endtrans %}</strong></legend>
-                <div class="grid">{{ form.email() }}{{ form.email_verified() }}</div>
-                <div class="grid">{{ form.phone_number() }}{{ form.phone_number_verified() }}</div>
-            </fieldset>
-            <fieldset>
-                <legend><strong>{% trans %}Regional settings{% endtrans %}</strong></legend>
-                <div class="grid">{{ form.zoneinfo() }}{{ form.locale() }}</div>
-            </fieldset>
-            <fieldset>
-                <legend><strong>{% trans %}Address{% endtrans %}</strong> <code>address</code></legend>
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Contact{% endtrans %}</h3>
+                {{ form.email() }}
+                {{ form.email_verified() }}
+                {{ form.phone_number() }}
+                {{ form.phone_number_verified() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Language and time zone{% endtrans %}</h3>
+                {{ form.zoneinfo() }}
+                {{ form.locale() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Address{% endtrans %} <code class="param-name">address</code></h3>
                 {{ form.address_formatted() }}
-                <div class="grid">{{ form.address_street_address() }}{{ form.address_locality() }}</div>
-                <div class="grid">{{ form.address_region() }}{{ form.address_postal_code() }}</div>
+                {{ form.address_street_address() }}
+                <div class="grid">{{ form.address_postal_code() }}{{ form.address_locality() }}{{ form.address_region() }}</div>
                 {{ form.address_country() }}
-            </fieldset>
-            {{ form.extra_claims() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Other claims{% endtrans %}</h3>
+                {{ form.extra_claims() }}
+            </section>
             {{ form.save() }}
         {% endcall %}
 

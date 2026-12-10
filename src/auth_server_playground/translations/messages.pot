@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 15:33+0100\n"
+"POT-Creation-Date: 2026-12-10 15:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -387,7 +387,7 @@ msgid "%(value)s (not supported by the server)"
 msgstr ""
 
 #: src/auth_server_playground/forms.py:578
-#: src/auth_server_playground/templates/admin/client.html:63
+#: src/auth_server_playground/templates/admin/client.html:67
 #: src/auth_server_playground/templates/admin/clients.html:19
 msgid "Client ID"
 msgstr ""
@@ -724,6 +724,7 @@ msgid "Country"
 msgstr ""
 
 #: src/auth_server_playground/forms.py:1104
+#: src/auth_server_playground/templates/admin/persona.html:46
 msgid "Other claims"
 msgstr ""
 
@@ -868,6 +869,7 @@ msgid "Published metadata"
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/_server_oidc.html:3
+#: src/auth_server_playground/templates/admin/client.html:43
 msgid "OpenID Connect"
 msgstr ""
 
@@ -876,6 +878,7 @@ msgid "On when the scopes hold <code>openid</code>."
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/_server_oidc.html:5
+#: src/auth_server_playground/templates/admin/client.html:44
 msgid "ID tokens and UserInfo"
 msgstr ""
 
@@ -884,10 +887,12 @@ msgid "Authorization requests"
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/_server_oidc.html:14
+#: src/auth_server_playground/templates/admin/client.html:50
 msgid "Request objects"
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/_server_oidc.html:20
+#: src/auth_server_playground/templates/admin/client.html:54
 msgid "Logout"
 msgstr ""
 
@@ -896,69 +901,87 @@ msgstr ""
 msgid "New client"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:62
+#: src/auth_server_playground/templates/admin/client.html:15
+#: src/auth_server_playground/templates/admin/server.html:23
+msgid "General"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/client.html:25
+msgid "Authorization"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/client.html:32
+#: src/auth_server_playground/templates/admin/server.html:35
+msgid "Client authentication"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/client.html:37
+msgid "Client keys"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/client.html:66
 msgid "Credentials"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:63
+#: src/auth_server_playground/templates/admin/client.html:67
 msgid "Copy the client ID"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:65
+#: src/auth_server_playground/templates/admin/client.html:69
 msgid "Copy the client secret"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:65
+#: src/auth_server_playground/templates/admin/client.html:69
 msgid "Client secret"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:68
+#: src/auth_server_playground/templates/admin/client.html:72
 msgid "Regenerate the secret"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:72
+#: src/auth_server_playground/templates/admin/client.html:76
 msgid "A public client has no secret."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:77
+#: src/auth_server_playground/templates/admin/client.html:81
 #: src/auth_server_playground/templates/admin/server.html:59
 msgid "Dynamic registration"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:78
+#: src/auth_server_playground/templates/admin/client.html:82
 msgid ""
 "This client registered itself. It reads, changes and deletes its "
 "registration with this token (RFC 7592)."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:79
+#: src/auth_server_playground/templates/admin/client.html:83
 msgid "Copy the registration URL"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:79
+#: src/auth_server_playground/templates/admin/client.html:83
 msgid "Registration URL"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:80
+#: src/auth_server_playground/templates/admin/client.html:84
 msgid "Copy the registration access token"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:80
+#: src/auth_server_playground/templates/admin/client.html:84
 msgid "Registration access token"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:84
+#: src/auth_server_playground/templates/admin/client.html:88
 #: src/auth_server_playground/templates/admin/dynamic_clients_delete.html:23
 #: src/auth_server_playground/templates/admin/keys.html:41
-#: src/auth_server_playground/templates/admin/persona.html:80
+#: src/auth_server_playground/templates/admin/persona.html:92
 msgid "Delete"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:85
+#: src/auth_server_playground/templates/admin/client.html:89
 msgid "Deletes the client, its codes, its tokens and its consents."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/client.html:88
+#: src/auth_server_playground/templates/admin/client.html:92
 msgid "Delete the client"
 msgstr ""
 
@@ -1130,65 +1153,69 @@ msgstr ""
 msgid "New persona"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:12
+#: src/auth_server_playground/templates/admin/persona.html:11
+msgid "Identity"
+msgstr ""
+
+#: src/auth_server_playground/templates/admin/persona.html:19
 msgid "Profile"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:21
+#: src/auth_server_playground/templates/admin/persona.html:27
 msgid "Contact"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:26
-msgid "Regional settings"
+#: src/auth_server_playground/templates/admin/persona.html:34
+msgid "Language and time zone"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:30
+#: src/auth_server_playground/templates/admin/persona.html:39
 msgid "Address"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:44
+#: src/auth_server_playground/templates/admin/persona.html:56
 #, python-format
 msgid "Avatar of %(persona)s"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:50
+#: src/auth_server_playground/templates/admin/persona.html:62
 msgid "The picture claim replaces the generated avatar."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:53
+#: src/auth_server_playground/templates/admin/persona.html:65
 msgid "Draw another avatar"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:60
+#: src/auth_server_playground/templates/admin/persona.html:72
 msgid "Updated"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:62
+#: src/auth_server_playground/templates/admin/persona.html:74
 msgid "Set on each save."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:66
+#: src/auth_server_playground/templates/admin/persona.html:78
 msgid "Consents"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:73
+#: src/auth_server_playground/templates/admin/persona.html:85
 msgid "Revoke"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:73
+#: src/auth_server_playground/templates/admin/persona.html:85
 #, python-format
 msgid "Revoke the consent of %(client)s"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:76
+#: src/auth_server_playground/templates/admin/persona.html:88
 msgid "No client has a consent yet."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:81
+#: src/auth_server_playground/templates/admin/persona.html:93
 msgid "Deletes the persona, its codes, its tokens and its consents."
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/persona.html:84
+#: src/auth_server_playground/templates/admin/persona.html:96
 msgid "Delete the persona"
 msgstr ""
 
@@ -1200,16 +1227,8 @@ msgstr ""
 msgid "Restore the defaults"
 msgstr ""
 
-#: src/auth_server_playground/templates/admin/server.html:23
-msgid "General"
-msgstr ""
-
 #: src/auth_server_playground/templates/admin/server.html:27
 msgid "Grants and responses"
-msgstr ""
-
-#: src/auth_server_playground/templates/admin/server.html:35
-msgid "Client authentication"
 msgstr ""
 
 #: src/auth_server_playground/templates/admin/server.html:40

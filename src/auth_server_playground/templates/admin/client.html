@@ -11,48 +11,52 @@
             {% for message in form.form_errors %}
                 <p role="alert" data-type="error">{{ message }}</p>
             {% endfor %}
-            {% if form.client_id %}{{ form.client_id() }}{% endif %}
-            {{ form.client_name() }}
-            <div class="grid">
+            <section class="form-section">
+                <h3>{% trans %}General{% endtrans %}</h3>
+                {% if form.client_id %}{{ form.client_id() }}{% endif %}
+                {{ form.client_name() }}
                 {{ form.client_uri() }}
                 {{ form.logo_uri() }}
-            </div>
-            {{ form.redirect_uris() }}
-            {{ form.grant_types() }}
-            {{ form.response_types() }}
-            <div class="grid">
-                {{ form.scope() }}
-                {{ form.token_endpoint_auth_method() }}
-            </div>
-            <div class="grid">
-                {{ form.token_endpoint_auth_signing_alg() }}
-                {{ form.jwks_uri() }}
-            </div>
-            {{ form.jwks() }}
-            {% if form.id_token_signed_response_alg %}
-                <div class="grid">
-                    {{ form.id_token_signed_response_alg() }}
-                    {{ form.userinfo_signed_response_alg() }}
-                </div>
-                <div class="grid">
-                    {{ form.subject_type() }}
-                    {{ form.sector_identifier_uri() }}
-                </div>
-                <div class="grid">
-                    {{ form.default_max_age() }}
-                    {{ form.request_object_signing_alg() }}
-                </div>
-                {{ form.require_signed_request_object() }}
-                {{ form.request_uris() }}
-                {{ form.post_logout_redirect_uris() }}
-                {{ form.backchannel_logout_uri() }}
-                {{ form.backchannel_logout_session_required() }}
-            {% endif %}
-            {{ form.contacts() }}
-            <div class="grid">
                 {{ form.tos_uri() }}
                 {{ form.policy_uri() }}
-            </div>
+                {{ form.contacts() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Authorization{% endtrans %}</h3>
+                {{ form.redirect_uris() }}
+                {{ form.grant_types() }}
+                {{ form.response_types() }}
+                {{ form.scope() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Client authentication{% endtrans %}</h3>
+                {{ form.token_endpoint_auth_method() }}
+                {{ form.token_endpoint_auth_signing_alg() }}
+            </section>
+            <section class="form-section">
+                <h3>{% trans %}Client keys{% endtrans %}</h3>
+                {{ form.jwks_uri() }}
+                {{ form.jwks() }}
+            </section>
+            {% if form.oidc %}
+                <section class="form-section">
+                    <h3>{% trans %}OpenID Connect{% endtrans %}</h3>
+                    <h4>{% trans %}ID tokens and UserInfo{% endtrans %}</h4>
+                    {{ form.id_token_signed_response_alg() }}
+                    {{ form.userinfo_signed_response_alg() }}
+                    {{ form.subject_type() }}
+                    {{ form.sector_identifier_uri() }}
+                    {{ form.default_max_age() }}
+                    <h4>{% trans %}Request objects{% endtrans %}</h4>
+                    {{ form.request_object_signing_alg() }}
+                    {{ form.require_signed_request_object() }}
+                    {{ form.request_uris() }}
+                    <h4>{% trans %}Logout{% endtrans %}</h4>
+                    {{ form.post_logout_redirect_uris() }}
+                    {{ form.backchannel_logout_uri() }}
+                    {{ form.backchannel_logout_session_required() }}
+                </section>
+            {% endif %}
             {{ form.save() }}
         {% endcall %}
 

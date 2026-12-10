@@ -12,6 +12,7 @@ from auth_server_playground.store import delete_dynamic_clients
 from tests.conftest import make_client
 from tests.utils import client_credentials_token
 from tests.utils import csrf_token
+from tests.utils import section_of
 
 JWKS_URI = "https://client.test/jwks.json"
 
@@ -1029,3 +1030,35 @@ def test_no_backchannel_logout_field_without_openid(testapp, configure):
     form = testapp.get("/admin/en/clients/new").forms["client"]
     assert "backchannel_logout_uri" not in form.fields
     assert "backchannel_logout_session_required" not in form.fields
+
+
+def test_client_form_sections(testapp, client):
+    res = testapp.get(f"/admin/en/clients/{client['client_id']}")
+    headings = [h.get_text(strip=True) for h in res.html.select("#client section > h3")]
+    assert headings == [
+        "General",
+        "Authorization",
+        "Client authentication",
+        "Client keys",
+        "OpenID Connect",
+    ]
+    subheadings = [h.get_text(strip=True) for h in res.html.select("#client h4")]
+    assert subheadings == ["ID tokens and UserInfo", "Request objects", "Logout"]
+    assert section_of(res, "contacts") == "General"
+    assert section_of(res, "scope") == "Authorization"
+    assert section_of(res, "token_endpoint_auth_signing_alg") == "Client authentication"
+    assert section_of(res, "jwks") == "Client keys"
+    assert section_of(res, "backchannel_logout_session_required") == "OpenID Connect"
+
+
+def test_new_client_id_comes_first(testapp):
+    res = testapp.get("/admin/en/clients/new")
+    first = res.html.select_one("#client section [id^=wrap-]")
+    assert first["id"] == "wrap-client_id"
+
+
+def test_client_form_without_openid_has_no_oidc_section(testapp, configure):
+    configure(metadata={"scopes_supported": ["profile"]})
+    res = testapp.get("/admin/en/clients/new")
+    headings = [h.get_text(strip=True) for h in res.html.select("#client section > h3")]
+    assert "OpenID Connect" not in headings
