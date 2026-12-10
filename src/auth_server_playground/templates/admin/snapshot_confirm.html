@@ -17,8 +17,8 @@
         <footer>
             {% call render_form(form, url_for('admin.confirm_import'), id="confirm") %}
                 <div class="grid">
-                    {{ form.confirm(class="contrast") }}
                     <a href="{{ url_for('admin.snapshot') }}" role="button" class="outline secondary">{% trans %}Cancel{% endtrans %}</a>
+                    {{ form.confirm(class="contrast") }}
                 </div>
             {% endcall %}
         </footer>

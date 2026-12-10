@@ -43,8 +43,8 @@
         <footer>
             {% call render_form(form, request.script_root + request.full_path, id="consent") %}
                 <div role="group">
-                    {{ form.accept() }}
                     {{ form.deny(class="secondary") }}
+                    {{ form.accept() }}
                 </div>
             {% endcall %}
         </footer>

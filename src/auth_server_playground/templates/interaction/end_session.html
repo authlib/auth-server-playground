@@ -18,8 +18,8 @@
         <footer>
             {% call render_form(form, request.script_root + request.full_path, id="end-session") %}
                 <div role="group">
-                    {{ form.confirm() }}
                     <a href="{{ url_for('root') }}" role="button" class="secondary">{% trans %}Stay logged in{% endtrans %}</a>
+                    {{ form.confirm() }}
                 </div>
             {% endcall %}
         </footer>

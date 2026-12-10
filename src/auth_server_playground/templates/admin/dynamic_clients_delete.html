@@ -19,8 +19,8 @@
                     <input type="hidden" name="client_id" value="{{ client.client_id }}">
                 {% endfor %}
                 <div class="grid">
-                    {{ form.submit(value=_("Delete"), class="contrast") }}
                     <a href="{{ url_for('admin.clients') }}" role="button" class="outline secondary">{% trans %}Cancel{% endtrans %}</a>
+                    {{ form.submit(value=_("Delete"), class="contrast") }}
                 </div>
             {% endcall %}
         </footer>
