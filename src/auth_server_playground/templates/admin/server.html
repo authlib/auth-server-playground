@@ -10,8 +10,8 @@
         {% endcall %}
     </div>
     <div class="with-aside">
-        {#- The preview follows the form, and the picks of a combobox, not the typing in it. The save button still submits the form. -#}
-        <form method="POST" action="{{ url_for('admin.server') }}" id="server" novalidate
+        {#- The preview follows the form, and the picks of a combobox, not the typing in it. The save button still submits the form, with a full reload: a boosted save would land in the preview. -#}
+        <form method="POST" action="{{ url_for('admin.server') }}" id="server" novalidate hx-boost="false"
               hx-post="{{ url_for('admin.server_preview') }}"
               hx-trigger="input delay:500ms target:':not([role=combobox])', combobox:change"
               hx-target="#metadata-preview">

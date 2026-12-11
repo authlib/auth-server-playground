@@ -41,3 +41,28 @@ def test_only_the_admin_starts_with_admin(app):
     for rule in app.url_map.iter_rules():
         is_admin = rule.endpoint.startswith("admin.") or rule.endpoint == "admin_root"
         assert rule.rule.startswith("/admin") == is_admin, rule.rule
+
+
+def test_admin_pages_load_without_a_full_reload(testapp):
+    res = testapp.get("/admin/en/")
+    for landmark in ("header", "main", "footer"):
+        assert res.html.select_one(f"body > {landmark}")["hx-boost:inherited"] == "true"
+
+    assert not res.html.select_one("body").has_attr("hx-boost:inherited")
+
+
+def test_public_pages_reload_in_full(testapp):
+    for url in ("/", "/interaction/persona"):
+        assert not testapp.get(url).html.select("[hx-boost\\:inherited]")
+
+
+def test_slow_admin_forms_reload_in_full(logged_in):
+    res = logged_in.get("/admin/en/snapshot")
+    assert res.html.select_one("form#import")["hx-boost"] == "false"
+    assert res.html.select_one("form#forget")["hx-boost"] == "false"
+
+
+def test_admin_forms_replace_the_page_in_the_history(testapp):
+    res = testapp.get("/admin/en/server")
+    assert res.html.select_one("form#defaults")["hx-replace-url"] == "true"
+    assert res.html.select_one("form#server")["hx-boost"] == "false"

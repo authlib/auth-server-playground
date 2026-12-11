@@ -14,8 +14,8 @@
         </article>
         <article>
             <header><h3>{% trans %}Import{% endtrans %}</h3></header>
-            {#- render_form does not set the encoding that file uploads need. -#}
-            <form method="POST" action="{{ url_for('admin.snapshot') }}" enctype="multipart/form-data" id="import">
+            {#- render_form does not set the encoding that file uploads need. A full reload shows that the upload runs. -#}
+            <form method="POST" action="{{ url_for('admin.snapshot') }}" enctype="multipart/form-data" id="import" hx-boost="false">
                 {{ form.hidden_tag() }}
                 {{ form.file(accept="application/json,.json") }}
                 <p><small>{% trans %}You confirm on the next page. Nothing changes before.{% endtrans %}</small></p>

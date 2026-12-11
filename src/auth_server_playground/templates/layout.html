@@ -12,10 +12,15 @@
         <script src="{{ url_for('static', filename='vendor/htmx/htmx.min.js') }}" defer></script>
         <script src="{{ url_for('static', filename='vendor/wtforms-htmx-components/combobox.js') }}" defer></script>
         <script src="{{ url_for('static', filename='js/copy.js') }}" defer></script>
+        <script src="{{ url_for('static', filename='js/boost-focus.js') }}" defer></script>
     </head>
 
     <body>
-        <header class="container{% block container_class %}{% endblock %}">
+        {#- htmx loads the admin pages without a full reload. The attribute is on the
+            landmarks, not on <body>: htmx keeps <body> after a swap, and the other pages
+            must not inherit it. -#}
+        {% set boost = request.blueprint == "admin" %}
+        <header class="container{% block container_class %}{% endblock %}"{% if boost %} hx-boost:inherited="true"{% endif %}>
             <hgroup>
                 <h1><a href="{{ url_for('admin.index') if request.blueprint == 'admin' else url_for('root') }}">Auth Server Playground</a></h1>
                 <p>{% trans %}OAuth 2.0 demonstration server{% endtrans %}</p>
@@ -23,7 +28,7 @@
             {% block navigation %}{% endblock %}
         </header>
 
-        <main class="container{{ self.container_class() }}">
+        <main class="container{{ self.container_class() }}"{% if boost %} hx-boost:inherited="true"{% endif %}>
             {#- A title, so the kind of message does not rely on its colour only. -#}
             {% set flash_titles = {"error": _("Error:"), "warning": _("Warning:"), "success": _("Success:"), "info": _("Information:")} %}
             {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -36,7 +41,7 @@
             {% block content %}{% endblock %}
         </main>
 
-        <footer class="container{{ self.container_class() }}">
+        <footer class="container{{ self.container_class() }}"{% if boost %} hx-boost:inherited="true"{% endif %}>
             <p>
                 <small>Auth Server Playground <a href="{{ repository_url }}" target="_blank" rel="noopener noreferrer">v{{ app_version }}</a></small>
                 •
@@ -52,7 +57,8 @@
                                 <strong>{{ lang.get_language_name(lang.language).title() }}</strong>
                             {% else %}
                                 {% set view_args = dict(request.view_args or {}, lang_code=lang.language) %}
-                                <a href="{{ url_for(request.endpoint, **view_args) }}">{{ lang.get_language_name(lang.language).title() }}</a>
+                                {#- A full reload, so <html lang> follows the language. -#}
+                                <a href="{{ url_for(request.endpoint, **view_args) }}" hx-boost="false">{{ lang.get_language_name(lang.language).title() }}</a>
                             {% endif %}
                         {% endfor %}
                     </small>

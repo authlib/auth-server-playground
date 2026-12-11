@@ -1,5 +1,7 @@
-{% macro render_form(form, action, id=None, novalidate=False) -%}
-    <form method="POST" action="{{ action }}"{% if id %} id="{{ id }}"{% endif %}{% if novalidate %} novalidate{% endif %}>
+{#- On the admin pages, htmx sends the form without a full reload. Its result replaces
+    the page in the history, as a form sent again to the same URL would. -#}
+{% macro render_form(form, action, id=None, novalidate=False, boost=True) -%}
+    <form method="POST" action="{{ action }}"{% if id %} id="{{ id }}"{% endif %}{% if novalidate %} novalidate{% endif %}{% if boost %} hx-replace-url="true"{% else %} hx-boost="false"{% endif %}>
         {{ form.hidden_tag() }}
         {{ caller() }}
     </form>

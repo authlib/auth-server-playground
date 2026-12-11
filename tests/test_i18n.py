@@ -35,3 +35,10 @@ def test_ui_locales_are_limited_to_the_supported_languages(testapp, configure):
     configure(metadata={"ui_locales_supported": ["en"]})
     res = testapp.get("/interaction/persona?ui_locales=fr")
     assert '<html lang="en"' in res.text
+
+
+def test_language_links_reload_the_page(testapp):
+    res = testapp.get("/admin/en/server")
+    assert (
+        res.html.select_one('footer a[href="/admin/fr/server"]')["hx-boost"] == "false"
+    )

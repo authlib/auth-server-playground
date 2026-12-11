@@ -21,7 +21,8 @@
                 <li><small>{% trans persona=persona %}Acting as <strong>{{ persona }}</strong>{% endtrans %}</small></li>
                 <li>
                     {% set form = forget_form() %}
-                    {% call render_form(form, url_for('interaction.forget'), id="forget") %}
+                    {#- A full reload: the redirect can change the language, and the back-channel logouts take time. -#}
+                    {% call render_form(form, url_for('interaction.forget'), id="forget", boost=False) %}
                         {{ form.submit(value=_("Forget persona"), class="outline secondary") }}
                     {% endcall %}
                 </li>
