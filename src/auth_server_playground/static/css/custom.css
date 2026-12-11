@@ -390,14 +390,14 @@ input.default-submit[type="submit"] {
     margin: 0;
 }
 
-[data-combobox] [id$="-search"] {
+[data-combobox] [data-combobox-search] {
     width: auto;
     margin: 0;
 }
 
 /* With JavaScript, typing refreshes the suggestions: the Search button is for the pages without it. */
 @media (scripting: enabled) {
-    [data-combobox] [id$="-search"] {
+    [data-combobox] [data-combobox-search] {
         display: none;
     }
 }

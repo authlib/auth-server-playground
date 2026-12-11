@@ -450,3 +450,4 @@ def test_time_zone_error_goes_on_the_query_input(testapp, persona):
     assert query["aria-invalid"] == "true"
     assert query["aria-describedby"] == "zoneinfo-error"
     assert res.html.select_one("#wrap-zoneinfo label")["for"] == "zoneinfo-query"
+    assert res.html.select_one("#wrap-zoneinfo label")["id"] == "zoneinfo-label"

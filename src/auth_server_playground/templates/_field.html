@@ -32,7 +32,8 @@
         </fieldset>
         {{ error_message() }}
     {% elif combobox %}
-        <label for="{{ field.label.field_id }}">{{ label_text() }}</label>
+        {#- A locked combobox has no query input: its values point at the label by its id. -#}
+        <label id="{{ field.label.id }}"{% if field.label.field_id %} for="{{ field.label.field_id }}"{% endif %}>{{ label_text() }}</label>
         {% if field.description %}
             <small>{{ field.description }}</small>
         {% endif %}

@@ -75,7 +75,7 @@ requires-dist = [
     { name = "pygments", specifier = ">=2.21.0" },
     { name = "python-avatars", specifier = ">=1.4.1" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "wtforms-htmx-components", specifier = ">=0.4.0" },
+    { name = "wtforms-htmx-components", specifier = ">=0.4.1" },
 ]
 provides-extras = ["granian"]
 
@@ -1395,13 +1395,13 @@ wheels = [
 
 [[package]]
 name = "wtforms-htmx-components"
-version = "0.4.0"
+version = "0.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "wtforms" },
     { name = "wtforms-htmx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f1/09/a8e8c1b7e5150654319942eb3550c2a9b81e319e06443e893bfee8896398/wtforms_htmx_components-0.4.0.tar.gz", hash = "sha256:aa70f5a0768d0ef4b841a066756a72c5efd1d7cb0be5b708d71fca436070cbaf", size = 14276, upload-time = "2026-12-11T10:27:49.609Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/c1/818c90f4c1be6713f20a16a2899f65e90f3c96a0307fee17530cf88c5f88/wtforms_htmx_components-0.4.1.tar.gz", hash = "sha256:5ad7b201c95ba3891d7a02d4022eda37ae1b44365d04b8f6abb2bc0922f118a4", size = 14584, upload-time = "2026-12-11T14:32:09.654Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d8/d3/d1c765ec30d3ea633aa3be29d28fcfcfb75628929c4e4bfb7e51c8ce381e/wtforms_htmx_components-0.4.0-py3-none-any.whl", hash = "sha256:719b239483993c432da10f04b5d264c98de13267082b692e1a682a17fcc02ba7", size = 13737, upload-time = "2026-12-11T10:27:48.621Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/f0/c1a45247b7685acdec910d63c54e0726a4f74bb111ccd07645476c8bb0eb/wtforms_htmx_components-0.4.1-py3-none-any.whl", hash = "sha256:1a0f84facfdae4c5cd8969e74cffc6433333e4d0a4f0c666d8bce9aa086d6693", size = 14041, upload-time = "2026-12-11T14:32:08.622Z" },
 ]
