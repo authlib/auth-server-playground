@@ -31,8 +31,7 @@
         </fieldset>
         {{ error_message() }}
     {% elif combobox %}
-        {#- The label points to the query input. -#}
-        <label for="{{ field_id }}-query">{{ label_text() }}</label>
+        <label for="{{ field.label.field_id }}">{{ label_text() }}</label>
         {% if field.description %}
             <small>{{ field.description }}</small>
         {% endif %}

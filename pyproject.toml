@@ -26,7 +26,7 @@ dependencies = [
     "pygments>=2.21.0",
     "python-avatars>=1.4.1",
     "python-dotenv>=1.2.4",
-    "wtforms-htmx-components>=0.3.0",
+    "wtforms-htmx-components>=0.4.0",
 ]
 
 [project.urls]

@@ -13,6 +13,7 @@ from flask import url_for
 from flask_babel import get_locale
 from flask_babel import gettext as _
 from flask_babel import ngettext
+from wtforms_htmx_components import ComboboxField
 
 from .csrf import csrf
 from .forms import ActionForm
@@ -167,7 +168,13 @@ def server_preview():
 
     The form checks its own token, and shows the error in the preview.
     """
-    metadata, errors = preview_of(ServerForm())
+    form = ServerForm()
+    # The text typed in a combobox and not picked is no value yet.
+    for field in form:
+        if isinstance(field, ComboboxField):
+            field.form.query.data = ""
+
+    metadata, errors = preview_of(form)
     return render_template(
         "admin/_metadata_preview.html", metadata=metadata, errors=errors
     )

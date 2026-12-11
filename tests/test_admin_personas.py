@@ -283,7 +283,7 @@ def test_birthdate_that_does_not_exist(testapp):
 )
 def test_locale_shows_its_name_in_the_interface_language(testapp, persona, lang, label):
     res = testapp.get(f"/admin/{lang}/personas/{persona['id']}")
-    assert label in res.html.select_one("#locale-value").text
+    assert res.html.select_one("#locale-query")["value"] == label
 
 
 def test_time_zone_suggestions(testapp):
@@ -377,7 +377,7 @@ def test_unknown_locale_shows_its_tag(app, testapp, persona):
         db.session.commit()
 
     res = testapp.get(f"/admin/en/personas/{persona['id']}")
-    assert res.html.select_one("#locale-value span[data-value] span").text == "xx-YY"
+    assert res.html.select_one("#locale-query")["value"] == "xx-YY"
 
 
 def test_edit_keeps_unknown_zoneinfo_and_locale(app, testapp, persona):
@@ -430,3 +430,23 @@ def test_verified_flags_follow_their_claim(testapp):
 def test_persona_form_has_no_browser_validation(testapp):
     res = testapp.get("/admin/en/personas/new")
     assert res.html.select_one("form#persona").has_attr("novalidate")
+
+
+@pytest.mark.parametrize(
+    ("lang", "name"), [("en", "Remove Europe/Paris"), ("fr", "Retirer Europe/Paris")]
+)
+def test_time_zone_shows_its_value_in_the_input(testapp, persona, lang, name):
+    res = testapp.get(f"/admin/{lang}/personas/{persona['id']}")
+    assert res.html.select_one("#zoneinfo-query")["value"] == "Europe/Paris"
+    remove = res.html.select_one("#zoneinfo-value [data-combobox-remove]")
+    assert remove["aria-label"] == name
+
+
+def test_time_zone_error_goes_on_the_query_input(testapp, persona):
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
+    form["zoneinfo-query"] = "Europe/Pa"
+    res = form.submit()
+    query = res.html.select_one("#zoneinfo-query")
+    assert query["aria-invalid"] == "true"
+    assert query["aria-describedby"] == "zoneinfo-error"
+    assert res.html.select_one("#wrap-zoneinfo label")["for"] == "zoneinfo-query"

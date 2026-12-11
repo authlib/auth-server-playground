@@ -111,8 +111,21 @@ def test_unsupported_scope_is_marked(testapp, client):
     submit_with(form, picks={"scope": ["profile", "custom:read"]}).follow()
     res = testapp.get(f"/admin/en/clients/{client['client_id']}")
     chip = res.html.select_one('#scope-value [data-value="custom:read"]')
-    assert chip.find_next_sibling("mark").text == "not supported by the server"
-    assert not res.html.select_one('#scope-value [data-value="profile"] + mark')
+    label = chip.select_one("[data-combobox-chip-label]")
+    assert label.get_text(" ", strip=True) == "custom:read not supported by the server"
+    assert label.select_one("mark").text == "not supported by the server"
+    assert not res.html.select_one('#scope-value [data-value="profile"] mark')
+
+
+@pytest.mark.parametrize(
+    ("lang", "name"), [("en", "Remove custom:read"), ("fr", "Retirer custom:read")]
+)
+def test_scope_chip_remove_button_name(testapp, client, lang, name):
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    submit_with(form, picks={"scope": ["profile", "custom:read"]}).follow()
+    res = testapp.get(f"/admin/{lang}/clients/{client['client_id']}")
+    chip = res.html.select_one('#scope-value [data-value="custom:read"]')
+    assert chip.select_one("[data-combobox-remove]")["aria-label"] == name
 
 
 def test_untouched_save_keeps_the_client_scopes(app, testapp, client):
@@ -166,8 +179,8 @@ def test_scope_suggestions_follow_the_case(testapp, configure):
     form = testapp.get("/admin/en/clients/new").forms["client"]
     form["scope-query"] = "Read"
     res = htmx_post(form, "scope-suggestions")
-    assert suggestion_values(res) == ["Read"]
-    assert text(res, "button") == 'Add "Read"'
+    assert suggestion_values(res) == ["read", "Read"]
+    assert text(res, '[data-value="Read"]') == 'Add "Read"'
 
 
 def test_scope_suggestions_put_the_exact_match_first(testapp, configure):
@@ -197,6 +210,23 @@ def test_stored_scopes_skip_the_syntax_check(app, testapp):
     assert text(res, "#scope-error") == (
         'Invalid scopes: a"b. A scope has no space, no " and no \\.'
     )
+
+
+def test_server_scopes_skip_the_client_syntax_check(app, testapp, configure):
+    configure(metadata={"scopes_supported": ["openid", "lecture:é"]})
+    form = new_client_form(testapp, client_id="server-scopes")
+    assert submit_with(form, picks={"scope": ["openid", "lecture:é"]}).status_int == 302
+    assert (
+        stored(app, "server-scopes")["client_metadata"]["scope"] == "openid lecture:é"
+    )
+
+    form = new_client_form(testapp, client_id="forged-scopes")
+    res = submit_with(form, picks={"scope": ["lecture:é", 'a"b']})
+    assert text(res, "#scope-error") == (
+        'Invalid scopes: a"b. A scope has no space, no " and no \\.'
+    )
+    with app.app_context():
+        assert not Client.query.filter_by(client_id="forged-scopes").first()
 
 
 def test_redirect_uri_with_spaces_is_stripped(app, testapp):

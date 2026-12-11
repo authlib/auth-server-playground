@@ -54,6 +54,7 @@ from wtforms_htmx_components import ChipsWidget
 from wtforms_htmx_components import ComboboxField
 from wtforms_htmx_components import ComboboxMultiField
 from wtforms_htmx_components import ComboboxSingleField
+from wtforms_htmx_components import NoPendingQuery
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
@@ -169,8 +170,9 @@ class BaseForm(HtmxFlaskForm):
             error_id = f"{field_id}-error" if errors else None
             list_buttons = wrapper_kw["list_buttons"]
             buttons = field._form._fields
-            # The outer element of a fieldset or a combobox is not the control.
-            if error_id and not fieldset and not combobox:
+            # The outer element of a fieldset is not the control. A combobox
+            # gives these attributes to its query input.
+            if error_id and not fieldset:
                 render_kw = {
                     **render_kw,
                     "aria-invalid": "true",
@@ -217,6 +219,100 @@ class ConsentForm(FlaskForm):
     persona_id = IntegerField(widget=HiddenInput())
     accept = SubmitField(_("Accept"))
     deny = SubmitField(_("Deny"))
+
+
+def remove_label(label):
+    """Return the accessible name of the remove button of a chip."""
+    return str(_("Remove %(value)s", value=label))
+
+
+#: Refuse the text typed in a combobox and not picked.
+refuse_pending_query = NoPendingQuery(
+    message=_("Choose a suggestion or clear the text.")
+)
+
+#: The syntax of a scope-token (RFC 6749 §3.3).
+SCOPE_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
+
+#: The scopes that the server form suggests (OIDC Core §5.4 and §11).
+STANDARD_SCOPES = ["openid", "profile", "email", "address", "phone", "offline_access"]
+
+
+def scope_syntax(stored_scopes):
+    """Build a validator of the scope syntax.
+
+    The scopes that ``stored_scopes(form)`` returns skip the check.
+    """
+
+    def check(form, field):
+        stored = stored_scopes(form)
+        bad = [
+            scope
+            for scope in field.data or []
+            if scope not in stored and not SCOPE_TOKEN_PATTERN.fullmatch(scope)
+        ]
+        if bad:
+            raise ValidationError(
+                _(
+                    'Invalid scopes: %(scopes)s. A scope has no space, no " and no \\.',
+                    scopes=", ".join(bad),
+                )
+            )
+
+    return check
+
+
+def server_scopes(form):
+    """Return the scopes stored in the server document."""
+    return current_document()["metadata"]["scopes_supported"]
+
+
+def client_scopes(form):
+    """Return the scopes of the server, and the scopes stored on the client.
+
+    The combobox suggests the scopes of the server, whatever their syntax.
+    """
+    server = form.document["metadata"]["scopes_supported"]
+    if form.client is None:
+        return server
+
+    return [*server, *(form.client.client_metadata.get("scope") or "").split()]
+
+
+def rank_matches(values, query, key=str):
+    """Put the exact match first, then the values that start with the query.
+
+    Each group keeps the order of the values.
+    """
+    return sorted(
+        values,
+        key=lambda value: (key(value) != query, not key(value).startswith(query)),
+    )
+
+
+def scope_choices(query, scopes):
+    """Return the scopes that hold the query, in any case, exact match first.
+
+    Per RFC 6749 §3.3, scopes are case-sensitive: the combobox still offers
+    to add the query in its own case.
+    """
+    query = query.lower()
+    matches = [scope for scope in scopes if query in scope.lower()]
+    return [
+        SelectChoice(scope, scope)
+        for scope in rank_matches(matches, query, key=str.lower)
+    ]
+
+
+def suggest_standard_scopes(query, form):
+    """Suggest the standard scopes."""
+    return scope_choices(query, STANDARD_SCOPES)
+
+
+def suggest_scopes(query, form):
+    """Suggest the scopes of the server."""
+    # The combobox may call it before the form has its document.
+    return scope_choices(query, current_document()["metadata"]["scopes_supported"])
 
 
 def render_oidc_section(form, source, target):
@@ -326,11 +422,18 @@ class ServerForm(BaseForm):
         description=_("Notify the clients when a session ends. Needs OpenID Connect."),
         render_kw={"role": "switch", "param": "backchannel_logout_supported"},
     )
-    scopes_supported = StringField(
+    scopes_supported = ComboboxMultiField(
         _("Scopes"),
-        description=_("Separated by spaces. Leave empty to accept any scope."),
+        suggest=suggest_standard_scopes,
+        allow_custom_value=True,
+        custom_value_case_sensitive=True,
+        custom_value_label=lambda query: str(_('Add "%(scope)s"', scope=query)),
+        search_label=_("Search"),
+        remove_label=remove_label,
+        description=_("Leave empty to accept any scope."),
+        validators=[refuse_pending_query, scope_syntax(server_scopes)],
         render_kw={"param": "scopes_supported"},
-    ).triggers("#oidc-section", render_oidc_section, on="input changed delay:300ms")
+    ).triggers("#oidc-section", render_oidc_section, on="combobox:change")
     id_token_signing_alg_values_supported = MultiCheckboxField(
         _("ID token signing algorithms"),
         choices=[SelectChoice(alg, alg) for alg in ID_TOKEN_ALGORITHMS],
@@ -425,7 +528,6 @@ class ServerForm(BaseForm):
     def from_document(cls, document):
         data = {**document["metadata"], **document["settings"]}
         data["issuer"] = data["issuer"] or ""
-        data["scopes_supported"] = " ".join(data["scopes_supported"])
         return cls(data=data)
 
     def to_document(self, initial_access_token, pairwise_salt):
@@ -446,7 +548,7 @@ class ServerForm(BaseForm):
         """Return the metadata of the form."""
         return {
             "issuer": self.issuer.data or None,
-            "scopes_supported": (self.scopes_supported.data or "").split(),
+            "scopes_supported": list(self.scopes_supported.data or []),
             "response_types_supported": self.response_types_supported.data,
             "response_modes_supported": self.response_modes_supported.data,
             "grant_types_supported": self.grant_types_supported.data,
@@ -651,91 +753,20 @@ def marked_options(values, supported):
     ]
 
 
-def remove_label(label):
-    """Return the accessible name of the remove button of a chip."""
-    return str(_("Remove %(value)s", value=label))
-
-
-def check_picked(form, field):
-    """Reject the text typed in a combobox and not picked.
-
-    In a single combobox, an empty text clears the value.
-    """
-    raw = field.form.query.raw_data
-    if not raw:
-        return
-
-    query = raw[0].strip()
-    single = isinstance(field, ComboboxSingleField)
-    if not query:
-        if single:
-            field.form.value.data = None
-
-        return
-
-    value = field.form.value.data
-    if single and value and query == field._label_for(value):
-        return
-
-    raise ValidationError(_("Choose a suggestion or clear the text."))
-
-
-#: The syntax of a scope-token (RFC 6749 §3.3).
-SCOPE_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
-
-
-def check_scopes(form, field):
-    """Check the syntax of the scopes that the client does not have yet."""
-    stored = (
-        (form.client.client_metadata.get("scope") or "").split() if form.client else []
-    )
-    bad = [
-        scope
-        for scope in field.data or []
-        if scope not in stored and not SCOPE_TOKEN_PATTERN.fullmatch(scope)
-    ]
-    if bad:
-        raise ValidationError(
-            _(
-                'Invalid scopes: %(scopes)s. A scope has no space, no " and no \\.',
-                scopes=", ".join(bad),
-            )
-        )
-
-
-def rank_matches(values, query, key=str):
-    """Put the exact match first, then the values that start with the query.
-
-    Each group keeps the order of the values.
-    """
-    return sorted(
-        values,
-        key=lambda value: (key(value) != query, not key(value).startswith(query)),
-    )
-
-
-def suggest_scopes(query, form):
-    """Suggest the scopes of the server."""
-    # The combobox may call it before the form has its document.
-    scopes = current_document()["metadata"]["scopes_supported"]
-    # Per RFC 6749 §3.3, scopes are case-sensitive.
-    matches = [scope for scope in scopes if query in scope]
-    return [SelectChoice(scope, scope) for scope in rank_matches(matches, query)]
-
-
 class ScopeChipsWidget(ChipsWidget):
     """Chips that mark the scopes the server does not support."""
 
     def __init__(self, supported):
-        super().__init__(remove_label=remove_label)
+        super().__init__()
         self.supported = supported
 
-    def render_chip(self, field, value, label, remove):
-        chip = Markup(super().render_chip(field, value, label, remove))
+    def render_chip_label(self, field, value, label):
         if not self.supported or value in self.supported:
-            return chip
+            return label
 
-        return chip + Markup("<mark>{}</mark>").format(_("not supported by the server"))
+        return Markup("{} <mark>{}</mark>").format(
+            label, _("not supported by the server")
+        )
 
 
 class ClientForm(BaseForm):
@@ -775,9 +806,11 @@ class ClientForm(BaseForm):
         _("Scopes"),
         suggest=suggest_scopes,
         allow_custom_value=True,
+        custom_value_case_sensitive=True,
         custom_value_label=lambda query: str(_('Add "%(scope)s"', scope=query)),
         search_label=_("Search"),
-        validators=[check_picked, check_scopes],
+        remove_label=remove_label,
+        validators=[refuse_pending_query, scope_syntax(client_scopes)],
         render_kw={"param": "scope"},
     )
     token_endpoint_auth_method = SelectField(
@@ -1379,7 +1412,7 @@ class PersonaForm(BaseForm):
     zoneinfo = ComboboxSingleField(
         _("Time zone"),
         suggest=suggest_time_zones,
-        validators=[check_picked, known_or_stored(time_zones)],
+        validators=[refuse_pending_query, known_or_stored(time_zones)],
         max_suggestions=50,
         search_label=_("Search"),
         remove_label=remove_label,
@@ -1389,7 +1422,7 @@ class PersonaForm(BaseForm):
         _("Locale"),
         suggest=suggest_locales,
         label_for=locale_label,
-        validators=[check_picked, known_or_stored(locales)],
+        validators=[refuse_pending_query, known_or_stored(locales)],
         max_suggestions=50,
         search_label=_("Search"),
         remove_label=remove_label,

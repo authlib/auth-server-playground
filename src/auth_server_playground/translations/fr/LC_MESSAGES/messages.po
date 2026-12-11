@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 22:54+0100\n"
+"POT-Creation-Date: 2026-12-11 11:38+0100\n"
 "PO-Revision-Date: 2026-11-13 15:51+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -26,81 +26,81 @@ msgstr "La configuration du serveur est enregistrée."
 msgid "A new initial access token replaces the old one."
 msgstr "Un nouveau jeton d'accès initial remplace l'ancien."
 
-#: src/auth_server_playground/admin.py:184
+#: src/auth_server_playground/admin.py:187
 msgid "The default configuration is restored."
 msgstr "La configuration par défaut est rétablie."
 
-#: src/auth_server_playground/admin.py:217
+#: src/auth_server_playground/admin.py:220
 #, python-format
 msgid "A new %(alg)s key is active."
 msgstr "Une nouvelle clé %(alg)s est active."
 
-#: src/auth_server_playground/admin.py:227
+#: src/auth_server_playground/admin.py:230
 msgid "This key is active. Rotate it first."
 msgstr "Cette clé est active. Renouvelez-la d'abord."
 
-#: src/auth_server_playground/admin.py:229
+#: src/auth_server_playground/admin.py:232
 msgid "The key is deleted."
 msgstr "La clé est supprimée."
 
-#: src/auth_server_playground/admin.py:261
+#: src/auth_server_playground/admin.py:264
 #, python-format
 msgid "%(num)d dynamic client is deleted."
 msgid_plural "%(num)d dynamic clients are deleted."
 msgstr[0] "%(num)d client dynamique est supprimé."
 msgstr[1] "%(num)d clients dynamiques sont supprimés."
 
-#: src/auth_server_playground/admin.py:277
+#: src/auth_server_playground/admin.py:280
 msgid "The client is created."
 msgstr "Le client est créé."
 
-#: src/auth_server_playground/admin.py:306
+#: src/auth_server_playground/admin.py:309
 msgid "The client is saved."
 msgstr "Le client est enregistré."
 
-#: src/auth_server_playground/admin.py:314
+#: src/auth_server_playground/admin.py:317
 msgid "This client has no secret."
 msgstr "Ce client n'a pas de secret."
 
-#: src/auth_server_playground/admin.py:319
+#: src/auth_server_playground/admin.py:322
 msgid "The client secret is regenerated."
 msgstr "Le secret du client est régénéré."
 
-#: src/auth_server_playground/admin.py:327
+#: src/auth_server_playground/admin.py:330
 msgid "The client is deleted."
 msgstr "Le client est supprimé."
 
-#: src/auth_server_playground/admin.py:349
+#: src/auth_server_playground/admin.py:352
 msgid "The persona is created."
 msgstr "La persona est créée."
 
-#: src/auth_server_playground/admin.py:357
+#: src/auth_server_playground/admin.py:360
 msgid "Choose a locale from the list."
 msgstr "Choisissez une langue dans la liste."
 
-#: src/auth_server_playground/admin.py:361
+#: src/auth_server_playground/admin.py:364
 msgid "A random persona is created."
 msgstr "Une persona aléatoire est créée."
 
-#: src/auth_server_playground/admin.py:388
+#: src/auth_server_playground/admin.py:391
 msgid "The persona is saved."
 msgstr "La persona est enregistrée."
 
-#: src/auth_server_playground/admin.py:411
+#: src/auth_server_playground/admin.py:414
 msgid "The consent is revoked."
 msgstr "Le consentement est révoqué."
 
-#: src/auth_server_playground/admin.py:421
+#: src/auth_server_playground/admin.py:424
 msgid "The persona is deleted."
 msgstr "La persona est supprimée."
 
-#: src/auth_server_playground/admin.py:436
-#: src/auth_server_playground/admin.py:449
+#: src/auth_server_playground/admin.py:439
+#: src/auth_server_playground/admin.py:452
 #, python-format
 msgid "This snapshot cannot be imported: %(error)s"
 msgstr "Impossible d'importer cet instantané : %(error)s"
 
-#: src/auth_server_playground/admin.py:451
+#: src/auth_server_playground/admin.py:454
 msgid "The snapshot is imported."
 msgstr "L'instantané est importé."
 
@@ -116,48 +116,62 @@ msgstr ""
 msgid "The persona changed since this page was shown."
 msgstr "La persona a changé depuis l'affichage de cette page."
 
-#: src/auth_server_playground/forms.py:208
+#: src/auth_server_playground/forms.py:210
 msgid "Persona"
 msgstr "Persona"
 
-#: src/auth_server_playground/forms.py:209
+#: src/auth_server_playground/forms.py:211
 msgid "Continue as this persona"
 msgstr "Continuer avec cette persona"
 
-#: src/auth_server_playground/forms.py:213
+#: src/auth_server_playground/forms.py:215
 msgid "Log out"
 msgstr "Se déconnecter"
 
-#: src/auth_server_playground/forms.py:218
+#: src/auth_server_playground/forms.py:220
 msgid "Accept"
 msgstr "Accepter"
 
-#: src/auth_server_playground/forms.py:219
+#: src/auth_server_playground/forms.py:221
 msgid "Deny"
 msgstr "Refuser"
 
-#: src/auth_server_playground/forms.py:229
+#: src/auth_server_playground/forms.py:226
+#, python-format
+msgid "Remove %(value)s"
+msgstr "Retirer %(value)s"
+
+#: src/auth_server_playground/forms.py:231
+msgid "Choose a suggestion or clear the text."
+msgstr "Choisissez une suggestion ou effacez le texte."
+
+#: src/auth_server_playground/forms.py:257
+#, python-format
+msgid "Invalid scopes: %(scopes)s. A scope has no space, no \" and no \\."
+msgstr "Portées non valides : %(scopes)s. Une portée n'a ni espace, ni \" ni \\."
+
+#: src/auth_server_playground/forms.py:321
 #: src/auth_server_playground/templates/admin/index.html:8
 #: src/auth_server_playground/templates/home.html:10
 msgid "Issuer"
 msgstr "Émetteur"
 
-#: src/auth_server_playground/forms.py:231
+#: src/auth_server_playground/forms.py:323
 msgid "Leave empty to use the URL of each request."
 msgstr "Laisser vide pour utiliser l'URL de chaque requête."
 
-#: src/auth_server_playground/forms.py:235
-#: src/auth_server_playground/forms.py:751
+#: src/auth_server_playground/forms.py:327
+#: src/auth_server_playground/forms.py:796
 #: src/auth_server_playground/templates/admin/clients.html:21
 msgid "Grant types"
 msgstr "Types de grant"
 
-#: src/auth_server_playground/forms.py:240
-#: src/auth_server_playground/forms.py:754
+#: src/auth_server_playground/forms.py:332
+#: src/auth_server_playground/forms.py:799
 msgid "Response types"
 msgstr "Types de réponse"
 
-#: src/auth_server_playground/forms.py:243
+#: src/auth_server_playground/forms.py:335
 msgid ""
 "Each response type needs its grant types. The types other than code and "
 "token need OpenID Connect."
@@ -165,65 +179,65 @@ msgstr ""
 "Chaque type de réponse demande ses grants. Les types autres que code et "
 "token demandent OpenID Connect."
 
-#: src/auth_server_playground/forms.py:249
+#: src/auth_server_playground/forms.py:341
 msgid "Response modes"
 msgstr "Modes de réponse"
 
-#: src/auth_server_playground/forms.py:251
+#: src/auth_server_playground/forms.py:343
 msgid "The form_post page needs JavaScript in the browser."
 msgstr "La page form_post demande JavaScript dans le navigateur."
 
-#: src/auth_server_playground/forms.py:255
+#: src/auth_server_playground/forms.py:347
 msgid "Client authentication methods"
 msgstr "Méthodes d'authentification des clients"
 
-#: src/auth_server_playground/forms.py:260
+#: src/auth_server_playground/forms.py:352
 msgid "Client assertion signing algorithms"
 msgstr "Algorithmes de signature des assertions client"
 
-#: src/auth_server_playground/forms.py:262
+#: src/auth_server_playground/forms.py:354
 msgid "For private_key_jwt and client_secret_jwt."
 msgstr "Pour private_key_jwt et client_secret_jwt."
 
-#: src/auth_server_playground/forms.py:273
+#: src/auth_server_playground/forms.py:365
 msgid "PKCE methods"
 msgstr "Méthodes PKCE"
 
-#: src/auth_server_playground/forms.py:275
+#: src/auth_server_playground/forms.py:367
 msgid "Leave all unchecked to disable PKCE."
 msgstr "Tout décocher pour désactiver PKCE."
 
-#: src/auth_server_playground/forms.py:279
+#: src/auth_server_playground/forms.py:371
 msgid "PKCE is required for"
 msgstr "PKCE est exigé pour"
 
-#: src/auth_server_playground/forms.py:281
+#: src/auth_server_playground/forms.py:373
 msgid "All clients"
 msgstr "Tous les clients"
 
-#: src/auth_server_playground/forms.py:282
+#: src/auth_server_playground/forms.py:374
 msgid "Public clients only"
 msgstr "Les clients publics seulement"
 
-#: src/auth_server_playground/forms.py:286
+#: src/auth_server_playground/forms.py:378
 msgid "Access token lifetime"
 msgstr "Durée de vie du jeton d'accès"
 
-#: src/auth_server_playground/forms.py:288
-#: src/auth_server_playground/forms.py:293
-#: src/auth_server_playground/forms.py:355
+#: src/auth_server_playground/forms.py:380
+#: src/auth_server_playground/forms.py:385
+#: src/auth_server_playground/forms.py:454
 msgid "In seconds."
 msgstr "En secondes."
 
-#: src/auth_server_playground/forms.py:291
+#: src/auth_server_playground/forms.py:383
 msgid "Refresh token lifetime"
 msgstr "Durée de vie du jeton de rafraîchissement"
 
-#: src/auth_server_playground/forms.py:296
+#: src/auth_server_playground/forms.py:388
 msgid "Send the issuer in the authorization responses"
 msgstr "Envoyer l'émetteur dans les réponses d'autorisation"
 
-#: src/auth_server_playground/forms.py:298
+#: src/auth_server_playground/forms.py:390
 msgid ""
 "The iss parameter of RFC 9207. It protects the clients against mix-up "
 "attacks."
@@ -231,289 +245,277 @@ msgstr ""
 "Le paramètre iss de la RFC 9207. Il protège les clients contre les "
 "attaques par confusion de serveur (mix-up)."
 
-#: src/auth_server_playground/forms.py:306
+#: src/auth_server_playground/forms.py:398
 msgid "Issue a new refresh token on each refresh"
 msgstr "Émettre un nouveau jeton de rafraîchissement à chaque rafraîchissement"
 
-#: src/auth_server_playground/forms.py:310
+#: src/auth_server_playground/forms.py:402
 msgid "Token revocation endpoint"
 msgstr "Endpoint de révocation des jetons"
 
-#: src/auth_server_playground/forms.py:314
+#: src/auth_server_playground/forms.py:406
 msgid "Revocation authentication methods"
 msgstr "Méthodes d'authentification pour la révocation"
 
-#: src/auth_server_playground/forms.py:316
+#: src/auth_server_playground/forms.py:408
 msgid "The client authentication methods of the revocation endpoint."
 msgstr "Les méthodes d'authentification des clients de l'endpoint de révocation."
 
-#: src/auth_server_playground/forms.py:320
+#: src/auth_server_playground/forms.py:412
 msgid "End session endpoint"
 msgstr "Endpoint de fin de session"
 
-#: src/auth_server_playground/forms.py:321
+#: src/auth_server_playground/forms.py:413
 msgid "RP-Initiated Logout. Needs OpenID Connect."
 msgstr "RP-Initiated Logout. Demande OpenID Connect."
 
-#: src/auth_server_playground/forms.py:325
+#: src/auth_server_playground/forms.py:417
 msgid "Back-channel logout"
 msgstr "Déconnexion back-channel"
 
-#: src/auth_server_playground/forms.py:326
+#: src/auth_server_playground/forms.py:418
 msgid "Notify the clients when a session ends. Needs OpenID Connect."
 msgstr "Prévient les clients quand une session se termine. Demande OpenID Connect."
 
-#: src/auth_server_playground/forms.py:330
-#: src/auth_server_playground/forms.py:757
+#: src/auth_server_playground/forms.py:422
+#: src/auth_server_playground/forms.py:802
 msgid "Scopes"
 msgstr "Portées"
 
-#: src/auth_server_playground/forms.py:331
-msgid "Separated by spaces. Leave empty to accept any scope."
-msgstr "Séparées par des espaces. Laisser vide pour accepter toutes les portées."
+#: src/auth_server_playground/forms.py:426
+#: src/auth_server_playground/forms.py:806
+#, python-format
+msgid "Add \"%(scope)s\""
+msgstr "Ajouter « %(scope)s »"
 
-#: src/auth_server_playground/forms.py:335
+#: src/auth_server_playground/forms.py:427
+#: src/auth_server_playground/forms.py:807
+#: src/auth_server_playground/forms.py:1413
+#: src/auth_server_playground/forms.py:1423
+msgid "Search"
+msgstr "Rechercher"
+
+#: src/auth_server_playground/forms.py:429
+msgid "Leave empty to accept any scope."
+msgstr "Laisser vide pour accepter toutes les portées."
+
+#: src/auth_server_playground/forms.py:434
 msgid "ID token signing algorithms"
 msgstr "Algorithmes de signature des jetons d'identité"
 
-#: src/auth_server_playground/forms.py:337
+#: src/auth_server_playground/forms.py:436
 msgid "RS256 is required."
 msgstr "RS256 est obligatoire."
 
-#: src/auth_server_playground/forms.py:341
+#: src/auth_server_playground/forms.py:440
 msgid "Subject types"
 msgstr "Types de sujet"
 
-#: src/auth_server_playground/forms.py:343
+#: src/auth_server_playground/forms.py:442
 msgid "A pairwise client gets its own sub for each persona."
 msgstr "Un client pairwise reçoit son propre sub pour chaque persona."
 
-#: src/auth_server_playground/forms.py:347
+#: src/auth_server_playground/forms.py:446
 msgid "UserInfo signing algorithms"
 msgstr "Algorithmes de signature de UserInfo"
 
-#: src/auth_server_playground/forms.py:349
+#: src/auth_server_playground/forms.py:448
 msgid "Leave all unchecked to answer in JSON only."
 msgstr "Tout décocher pour répondre en JSON seulement."
 
-#: src/auth_server_playground/forms.py:353
+#: src/auth_server_playground/forms.py:452
 msgid "ID token lifetime"
 msgstr "Durée de vie du jeton d'identité"
 
-#: src/auth_server_playground/forms.py:358
+#: src/auth_server_playground/forms.py:457
 msgid "Request object signing algorithms"
 msgstr "Algorithmes de signature des objets de requête"
 
-#: src/auth_server_playground/forms.py:363
-#: src/auth_server_playground/forms.py:829
+#: src/auth_server_playground/forms.py:462
+#: src/auth_server_playground/forms.py:876
 msgid "Refuse unsigned request objects"
 msgstr "Refuser les objets de requête non signés"
 
-#: src/auth_server_playground/forms.py:367
+#: src/auth_server_playground/forms.py:466
 msgid "Accept the claims parameter"
 msgstr "Accepter le paramètre claims"
 
-#: src/auth_server_playground/forms.py:371
+#: src/auth_server_playground/forms.py:470
 msgid "Accept the request parameter"
 msgstr "Accepter le paramètre request"
 
-#: src/auth_server_playground/forms.py:375
+#: src/auth_server_playground/forms.py:474
 msgid "Accept the request_uri parameter"
 msgstr "Accepter le paramètre request_uri"
 
-#: src/auth_server_playground/forms.py:376
+#: src/auth_server_playground/forms.py:475
 msgid "The server fetches the request object at this URL."
 msgstr "Le serveur récupère l'objet de requête à cette URL."
 
-#: src/auth_server_playground/forms.py:380
+#: src/auth_server_playground/forms.py:479
 msgid "Accept registered request URIs only"
 msgstr "Accepter uniquement les URI de requête enregistrées"
 
-#: src/auth_server_playground/forms.py:384
+#: src/auth_server_playground/forms.py:483
 msgid "Prompt values"
 msgstr "Valeurs de prompt"
 
-#: src/auth_server_playground/forms.py:386
+#: src/auth_server_playground/forms.py:485
 msgid "Other values get an invalid_request error."
 msgstr "Les autres valeurs reçoivent une erreur invalid_request."
 
-#: src/auth_server_playground/forms.py:390
+#: src/auth_server_playground/forms.py:489
 msgid "Interface languages"
 msgstr "Langues de l'interface"
 
-#: src/auth_server_playground/forms.py:392
+#: src/auth_server_playground/forms.py:491
 msgid "The languages that ui_locales can select."
 msgstr "Les langues que ui_locales peut choisir."
 
-#: src/auth_server_playground/forms.py:396
+#: src/auth_server_playground/forms.py:495
 msgid "Dynamic client registration"
 msgstr "Enregistrement dynamique des clients"
 
-#: src/auth_server_playground/forms.py:398
+#: src/auth_server_playground/forms.py:497
 msgid "Disabled"
 msgstr "Désactivé"
 
-#: src/auth_server_playground/forms.py:399
+#: src/auth_server_playground/forms.py:498
 msgid "Open to any client"
 msgstr "Ouvert à tous les clients"
 
-#: src/auth_server_playground/forms.py:400
+#: src/auth_server_playground/forms.py:499
 msgid "With an initial access token"
 msgstr "Avec un jeton d'accès initial"
 
-#: src/auth_server_playground/forms.py:405
+#: src/auth_server_playground/forms.py:504
 msgid "Fetch client URLs at private addresses"
 msgstr "Appeler les URL des clients sur des adresses privées"
 
-#: src/auth_server_playground/forms.py:406
+#: src/auth_server_playground/forms.py:505
 msgid "Such as jwks_uri. Private, loopback and link-local addresses."
 msgstr "Par exemple jwks_uri. Adresses privées, de bouclage et link-local."
 
-#: src/auth_server_playground/forms.py:409
-#: src/auth_server_playground/forms.py:870
-#: src/auth_server_playground/forms.py:1392
+#: src/auth_server_playground/forms.py:508
+#: src/auth_server_playground/forms.py:917
+#: src/auth_server_playground/forms.py:1444
 msgid "Save"
 msgstr "Enregistrer"
 
-#: src/auth_server_playground/forms.py:603
+#: src/auth_server_playground/forms.py:701
 msgid "This is not an http or https URL."
 msgstr "Ce n'est pas une URL http ou https."
 
-#: src/auth_server_playground/forms.py:609
+#: src/auth_server_playground/forms.py:707
 msgid "Use an http or https URL without fragment."
 msgstr "Utilisez une URL http ou https sans fragment."
 
-#: src/auth_server_playground/forms.py:633
-#: src/auth_server_playground/forms.py:720
+#: src/auth_server_playground/forms.py:731
+#: src/auth_server_playground/forms.py:764
 msgid "not supported by the server"
 msgstr "non pris en charge par le serveur"
 
-#: src/auth_server_playground/forms.py:648
+#: src/auth_server_playground/forms.py:746
 #, python-format
 msgid "%(value)s (not supported by the server)"
 msgstr "%(value)s (non pris en charge par le serveur)"
 
-#: src/auth_server_playground/forms.py:656
-#, python-format
-msgid "Remove %(value)s"
-msgstr "Retirer %(value)s"
-
-#: src/auth_server_playground/forms.py:680
-msgid "Choose a suggestion or clear the text."
-msgstr "Choisissez une suggestion ou effacez le texte."
-
-#: src/auth_server_playground/forms.py:694
-#, python-format
-msgid "Invalid scopes: %(scopes)s. A scope has no space, no \" and no \\."
-msgstr "Portées non valides : %(scopes)s. Une portée n'a ni espace, ni \" ni \\."
-
-#: src/auth_server_playground/forms.py:725
+#: src/auth_server_playground/forms.py:770
 #: src/auth_server_playground/templates/admin/client.html:69
 #: src/auth_server_playground/templates/admin/clients.html:19
 msgid "Client ID"
 msgstr "ID du client"
 
-#: src/auth_server_playground/forms.py:726
+#: src/auth_server_playground/forms.py:771
 msgid "Leave empty to generate one. Letters, digits, and . _ ~ -"
 msgstr "Laisser vide pour en générer un. Lettres, chiffres et . _ ~ -"
 
-#: src/auth_server_playground/forms.py:730
+#: src/auth_server_playground/forms.py:775
 #: src/auth_server_playground/templates/admin/clients.html:18
 msgid "Name"
 msgstr "Nom"
 
-#: src/auth_server_playground/forms.py:732
+#: src/auth_server_playground/forms.py:777
 #: src/auth_server_playground/templates/interaction/_client.html:7
 msgid "Home page"
 msgstr "Page d'accueil"
 
-#: src/auth_server_playground/forms.py:735
+#: src/auth_server_playground/forms.py:780
 msgid "Logo"
 msgstr "Logo"
 
-#: src/auth_server_playground/forms.py:739
+#: src/auth_server_playground/forms.py:784
 msgid "Redirect URIs"
 msgstr "URI de redirection"
 
-#: src/auth_server_playground/forms.py:746
-#: src/auth_server_playground/forms.py:790
-#: src/auth_server_playground/forms.py:842
-#: src/auth_server_playground/forms.py:854
+#: src/auth_server_playground/forms.py:791
+#: src/auth_server_playground/forms.py:837
+#: src/auth_server_playground/forms.py:889
+#: src/auth_server_playground/forms.py:901
 msgid "Add"
 msgstr "Ajouter"
 
-#: src/auth_server_playground/forms.py:747
-#: src/auth_server_playground/forms.py:791
-#: src/auth_server_playground/forms.py:843
-#: src/auth_server_playground/forms.py:857
+#: src/auth_server_playground/forms.py:792
+#: src/auth_server_playground/forms.py:838
+#: src/auth_server_playground/forms.py:890
+#: src/auth_server_playground/forms.py:904
 msgid "Remove"
 msgstr "Retirer"
 
-#: src/auth_server_playground/forms.py:760
-#, python-format
-msgid "Add \"%(scope)s\""
-msgstr "Ajouter « %(scope)s »"
-
-#: src/auth_server_playground/forms.py:761
-#: src/auth_server_playground/forms.py:1361
-#: src/auth_server_playground/forms.py:1371
-msgid "Search"
-msgstr "Rechercher"
-
-#: src/auth_server_playground/forms.py:766
+#: src/auth_server_playground/forms.py:813
 msgid "Authentication method"
 msgstr "Méthode d'authentification"
 
-#: src/auth_server_playground/forms.py:770
+#: src/auth_server_playground/forms.py:817
 msgid "Client assertion signing algorithm"
 msgstr "Algorithme de signature des assertions client"
 
-#: src/auth_server_playground/forms.py:774
+#: src/auth_server_playground/forms.py:821
 msgid "Key set URL"
 msgstr "URL du jeu de clés"
 
-#: src/auth_server_playground/forms.py:777
+#: src/auth_server_playground/forms.py:824
 #: src/auth_server_playground/templates/admin/keys.html:4
 #: src/auth_server_playground/templates/admin/keys.html:7
 #: src/auth_server_playground/templates/admin/layout.html:4
 msgid "Keys"
 msgstr "Clés"
 
-#: src/auth_server_playground/forms.py:778
+#: src/auth_server_playground/forms.py:825
 msgid "A JSON Web Key Set of public keys."
 msgstr "Un jeu de clés JSON Web (JWK Set) de clés publiques."
 
-#: src/auth_server_playground/forms.py:783
+#: src/auth_server_playground/forms.py:830
 msgid "Contacts"
 msgstr "Contacts"
 
-#: src/auth_server_playground/forms.py:793
+#: src/auth_server_playground/forms.py:840
 #: src/auth_server_playground/templates/interaction/_client.html:9
 msgid "Terms of service"
 msgstr "Conditions d'utilisation"
 
-#: src/auth_server_playground/forms.py:796
+#: src/auth_server_playground/forms.py:843
 #: src/auth_server_playground/templates/interaction/_client.html:8
 msgid "Privacy policy"
 msgstr "Politique de confidentialité"
 
-#: src/auth_server_playground/forms.py:801
+#: src/auth_server_playground/forms.py:848
 msgid "ID token signing algorithm"
 msgstr "Algorithme de signature des jetons d'identité"
 
-#: src/auth_server_playground/forms.py:805
+#: src/auth_server_playground/forms.py:852
 msgid "UserInfo signing algorithm"
 msgstr "Algorithme de signature de UserInfo"
 
-#: src/auth_server_playground/forms.py:808
+#: src/auth_server_playground/forms.py:855
 msgid "Subject type"
 msgstr "Type de sujet"
 
-#: src/auth_server_playground/forms.py:810
+#: src/auth_server_playground/forms.py:857
 msgid "Sector identifier URI"
 msgstr "URI d'identifiant de secteur"
 
-#: src/auth_server_playground/forms.py:813
+#: src/auth_server_playground/forms.py:860
 msgid ""
 "An https URL that lists the redirect URIs. Its host is the sector of "
 "pairwise subjects."
@@ -521,66 +523,66 @@ msgstr ""
 "Une URL https qui liste les URI de redirection. Son hôte est le secteur "
 "des sujets pairwise."
 
-#: src/auth_server_playground/forms.py:819
+#: src/auth_server_playground/forms.py:866
 msgid "Maximum authentication age"
 msgstr "Âge maximal de l'authentification"
 
-#: src/auth_server_playground/forms.py:821
+#: src/auth_server_playground/forms.py:868
 msgid "In seconds. Leave empty for no limit."
 msgstr "En secondes. Laisser vide pour ne fixer aucune limite."
 
-#: src/auth_server_playground/forms.py:825
+#: src/auth_server_playground/forms.py:872
 msgid "Request object signing algorithm"
 msgstr "Algorithme de signature de l'objet de requête"
 
-#: src/auth_server_playground/forms.py:834
+#: src/auth_server_playground/forms.py:881
 msgid "Request URIs"
 msgstr "URI de requête"
 
-#: src/auth_server_playground/forms.py:836
+#: src/auth_server_playground/forms.py:883
 msgid "The URLs of the request objects."
 msgstr "Les URL des objets de requête."
 
-#: src/auth_server_playground/forms.py:846
+#: src/auth_server_playground/forms.py:893
 msgid "Post-logout redirect URIs"
 msgstr "URI de redirection après déconnexion"
 
-#: src/auth_server_playground/forms.py:848
+#: src/auth_server_playground/forms.py:895
 msgid "The end session endpoint redirects only to these URIs."
 msgstr "L'endpoint de fin de session ne redirige que vers ces URI."
 
-#: src/auth_server_playground/forms.py:861
+#: src/auth_server_playground/forms.py:908
 msgid "Back-channel logout URI"
 msgstr "URI de déconnexion back-channel"
 
-#: src/auth_server_playground/forms.py:863
+#: src/auth_server_playground/forms.py:910
 msgid "The server posts a logout token there when a session ends."
 msgstr "Le serveur y envoie un logout token quand une session se termine."
 
-#: src/auth_server_playground/forms.py:867
+#: src/auth_server_playground/forms.py:914
 msgid "Requires a session ID"
 msgstr "Exige un identifiant de session"
 
-#: src/auth_server_playground/forms.py:892
+#: src/auth_server_playground/forms.py:939
 msgid "private_key_jwt needs keys: fill the keys or the key set URL."
 msgstr ""
 "private_key_jwt a besoin de clés : renseignez les clés ou l'URL du jeu de"
 " clés."
 
-#: src/auth_server_playground/forms.py:893
-#: src/auth_server_playground/forms.py:902
+#: src/auth_server_playground/forms.py:940
+#: src/auth_server_playground/forms.py:949
 msgid "Use an https URL."
 msgstr "Utilisez une URL https."
 
-#: src/auth_server_playground/forms.py:895
+#: src/auth_server_playground/forms.py:942
 msgid "This algorithm does not fit the authentication method."
 msgstr "Cet algorithme ne convient pas à la méthode d'authentification."
 
-#: src/auth_server_playground/forms.py:901
+#: src/auth_server_playground/forms.py:948
 msgid "Each request URI must be an https URL."
 msgstr "Chaque URI de requête doit être une URL https."
 
-#: src/auth_server_playground/forms.py:904
+#: src/auth_server_playground/forms.py:951
 msgid ""
 "A pairwise client without sector identifier URI needs all its redirect "
 "URIs on one host."
@@ -588,7 +590,7 @@ msgstr ""
 "Un client pairwise sans URI d'identifiant de secteur a besoin que toutes "
 "ses URI de redirection soient sur un même hôte."
 
-#: src/auth_server_playground/forms.py:911
+#: src/auth_server_playground/forms.py:958
 msgid ""
 "Each response type needs its grants: code needs authorization_code, "
 "id_token and token need implicit, the hybrid types need both."
@@ -597,47 +599,47 @@ msgstr ""
 "authorization_code, id_token et token demandent implicit, les types "
 "hybrides demandent les deux."
 
-#: src/auth_server_playground/forms.py:915
+#: src/auth_server_playground/forms.py:962
 msgid "authorization_code and implicit each need a response type that uses them."
 msgstr ""
 "authorization_code et implicit demandent chacun un type de réponse qui "
 "les utilise."
 
-#: src/auth_server_playground/forms.py:985
-#: src/auth_server_playground/forms.py:1040
+#: src/auth_server_playground/forms.py:1032
+#: src/auth_server_playground/forms.py:1087
 msgid "Any algorithm of the server"
 msgstr "Tout algorithme du serveur"
 
-#: src/auth_server_playground/forms.py:1015
+#: src/auth_server_playground/forms.py:1062
 msgid "Default (RS256)"
 msgstr "Par défaut (RS256)"
 
-#: src/auth_server_playground/forms.py:1021
+#: src/auth_server_playground/forms.py:1068
 msgid "Unsigned JSON"
 msgstr "JSON non signé"
 
-#: src/auth_server_playground/forms.py:1031
+#: src/auth_server_playground/forms.py:1078
 #, python-format
 msgid "Default (%(type)s)"
 msgstr "Par défaut (%(type)s)"
 
-#: src/auth_server_playground/forms.py:1055
+#: src/auth_server_playground/forms.py:1102
 msgid "Use 1 to 48 letters, digits, and . _ ~ - characters."
 msgstr "Utilisez de 1 à 48 lettres, chiffres et caractères . _ ~ -."
 
-#: src/auth_server_playground/forms.py:1059
+#: src/auth_server_playground/forms.py:1106
 msgid "A client already uses this ID."
 msgstr "Un client utilise déjà cet ID."
 
-#: src/auth_server_playground/forms.py:1071
+#: src/auth_server_playground/forms.py:1118
 msgid "Fill the keys or the key set URL, not both."
 msgstr "Renseignez les clés ou l'URL du jeu de clés, pas les deux."
 
-#: src/auth_server_playground/forms.py:1076
+#: src/auth_server_playground/forms.py:1123
 msgid "Use a JSON Web Key Set of public keys."
 msgstr "Utilisez un jeu de clés JSON Web de clés publiques."
 
-#: src/auth_server_playground/forms.py:1106
+#: src/auth_server_playground/forms.py:1153
 msgid ""
 "An ID token from the authorization endpoint is signed: none only fits the"
 " response types without id_token."
@@ -645,13 +647,13 @@ msgstr ""
 "Un ID token de l'endpoint d'autorisation est signé : none ne convient "
 "qu'aux types de réponse sans id_token."
 
-#: src/auth_server_playground/forms.py:1114
+#: src/auth_server_playground/forms.py:1161
 msgid "Each URI must be a valid URL. A public client needs https URLs."
 msgstr ""
 "Chaque URI doit être une URL valide. Un client public demande des URL "
 "https."
 
-#: src/auth_server_playground/forms.py:1121
+#: src/auth_server_playground/forms.py:1168
 msgid ""
 "Must be a valid URL without a fragment. A public client needs an https "
 "URL."
@@ -659,176 +661,176 @@ msgstr ""
 "Doit être une URL valide sans fragment. Un client public demande une URL "
 "https."
 
-#: src/auth_server_playground/forms.py:1148
+#: src/auth_server_playground/forms.py:1195
 #, python-format
 msgid "The sector identifier document is refused: %(reason)s"
 msgstr "Le document d'identifiant de secteur est refusé : %(reason)s"
 
-#: src/auth_server_playground/forms.py:1291
+#: src/auth_server_playground/forms.py:1343
 msgid "Not a valid choice."
 msgstr "N'est pas un choix valide."
 
-#: src/auth_server_playground/forms.py:1301
+#: src/auth_server_playground/forms.py:1353
 msgid "Use YYYY-MM-DD, YYYY or 0000-MM-DD."
 msgstr "Utilisez AAAA-MM-JJ, AAAA ou 0000-MM-JJ."
 
-#: src/auth_server_playground/forms.py:1311
+#: src/auth_server_playground/forms.py:1363
 msgid "This date does not exist."
 msgstr "Cette date n'existe pas."
 
-#: src/auth_server_playground/forms.py:1316
+#: src/auth_server_playground/forms.py:1368
 msgid "Subject"
 msgstr "Sujet"
 
-#: src/auth_server_playground/forms.py:1317
+#: src/auth_server_playground/forms.py:1369
 msgid "Leave empty to generate one."
 msgstr "Laisser vide pour en générer un."
 
-#: src/auth_server_playground/forms.py:1321
+#: src/auth_server_playground/forms.py:1373
 msgid "Full name"
 msgstr "Nom complet"
 
-#: src/auth_server_playground/forms.py:1323
+#: src/auth_server_playground/forms.py:1375
 msgid "Username"
 msgstr "Identifiant"
 
-#: src/auth_server_playground/forms.py:1325
+#: src/auth_server_playground/forms.py:1377
 msgid "Given name"
 msgstr "Prénom"
 
-#: src/auth_server_playground/forms.py:1326
+#: src/auth_server_playground/forms.py:1378
 msgid "Family name"
 msgstr "Nom de famille"
 
-#: src/auth_server_playground/forms.py:1327
+#: src/auth_server_playground/forms.py:1379
 msgid "Middle name"
 msgstr "Deuxième prénom"
 
-#: src/auth_server_playground/forms.py:1328
+#: src/auth_server_playground/forms.py:1380
 msgid "Nickname"
 msgstr "Surnom"
 
-#: src/auth_server_playground/forms.py:1329
+#: src/auth_server_playground/forms.py:1381
 msgid "Gender"
 msgstr "Genre"
 
-#: src/auth_server_playground/forms.py:1331
+#: src/auth_server_playground/forms.py:1383
 msgid "Birth date"
 msgstr "Date de naissance"
 
-#: src/auth_server_playground/forms.py:1333
+#: src/auth_server_playground/forms.py:1385
 msgid "YYYY-MM-DD, YYYY or 0000-MM-DD."
 msgstr "AAAA-MM-JJ, AAAA ou 0000-MM-JJ."
 
-#: src/auth_server_playground/forms.py:1337
+#: src/auth_server_playground/forms.py:1389
 msgid "Profile page"
 msgstr "Page de profil"
 
-#: src/auth_server_playground/forms.py:1340
+#: src/auth_server_playground/forms.py:1392
 msgid "Website"
 msgstr "Site web"
 
-#: src/auth_server_playground/forms.py:1343
+#: src/auth_server_playground/forms.py:1395
 msgid "Picture"
 msgstr "Image"
 
-#: src/auth_server_playground/forms.py:1345
+#: src/auth_server_playground/forms.py:1397
 msgid "Leave empty to use the generated avatar."
 msgstr "Laisser vide pour utiliser l'avatar généré."
 
-#: src/auth_server_playground/forms.py:1348
+#: src/auth_server_playground/forms.py:1400
 msgid "Email"
 msgstr "E-mail"
 
-#: src/auth_server_playground/forms.py:1350
+#: src/auth_server_playground/forms.py:1402
 msgid "Email verified"
 msgstr "E-mail vérifié"
 
-#: src/auth_server_playground/forms.py:1352
+#: src/auth_server_playground/forms.py:1404
 msgid "Phone number"
 msgstr "Numéro de téléphone"
 
-#: src/auth_server_playground/forms.py:1354
+#: src/auth_server_playground/forms.py:1406
 msgid "Phone number verified"
 msgstr "Numéro de téléphone vérifié"
 
-#: src/auth_server_playground/forms.py:1357
+#: src/auth_server_playground/forms.py:1409
 msgid "Time zone"
 msgstr "Fuseau horaire"
 
-#: src/auth_server_playground/forms.py:1366
-#: src/auth_server_playground/forms.py:1509
+#: src/auth_server_playground/forms.py:1418
+#: src/auth_server_playground/forms.py:1561
 msgid "Locale"
 msgstr "Langue"
 
-#: src/auth_server_playground/forms.py:1376
+#: src/auth_server_playground/forms.py:1428
 msgid "Formatted address"
 msgstr "Adresse mise en forme"
 
-#: src/auth_server_playground/forms.py:1379
+#: src/auth_server_playground/forms.py:1431
 msgid "Street address"
 msgstr "Rue"
 
-#: src/auth_server_playground/forms.py:1381
+#: src/auth_server_playground/forms.py:1433
 msgid "Locality"
 msgstr "Ville"
 
-#: src/auth_server_playground/forms.py:1382
+#: src/auth_server_playground/forms.py:1434
 msgid "Region"
 msgstr "Région"
 
-#: src/auth_server_playground/forms.py:1384
+#: src/auth_server_playground/forms.py:1436
 msgid "Postal code"
 msgstr "Code postal"
 
-#: src/auth_server_playground/forms.py:1386
+#: src/auth_server_playground/forms.py:1438
 msgid "Country"
 msgstr "Pays"
 
-#: src/auth_server_playground/forms.py:1388
+#: src/auth_server_playground/forms.py:1440
 #: src/auth_server_playground/templates/admin/persona.html:48
 msgid "Other claims"
 msgstr "Autres claims"
 
-#: src/auth_server_playground/forms.py:1389
+#: src/auth_server_playground/forms.py:1441
 msgid "A JSON object. Standard claims have their own field."
 msgstr "Un objet JSON. Les claims standard ont leur propre champ."
 
-#: src/auth_server_playground/forms.py:1431
+#: src/auth_server_playground/forms.py:1483
 msgid "Use at most 255 printable ASCII characters."
 msgstr "Utilisez au plus 255 caractères ASCII imprimables."
 
-#: src/auth_server_playground/forms.py:1435
+#: src/auth_server_playground/forms.py:1487
 msgid "A persona already uses this subject."
 msgstr "Une persona utilise déjà ce sujet."
 
-#: src/auth_server_playground/forms.py:1440
+#: src/auth_server_playground/forms.py:1492
 msgid "A persona already uses this username."
 msgstr "Une persona utilise déjà cet identifiant."
 
-#: src/auth_server_playground/forms.py:1449
+#: src/auth_server_playground/forms.py:1501
 msgid "The claims must be a JSON object."
 msgstr "Les claims doivent être un objet JSON."
 
-#: src/auth_server_playground/forms.py:1455
+#: src/auth_server_playground/forms.py:1507
 #, python-format
 msgid "These standard claims have their own field: %(claims)s"
 msgstr "Ces claims standard ont leur propre champ : %(claims)s"
 
-#: src/auth_server_playground/forms.py:1512
+#: src/auth_server_playground/forms.py:1564
 msgid "Random persona"
 msgstr "Persona aléatoire"
 
-#: src/auth_server_playground/forms.py:1516
+#: src/auth_server_playground/forms.py:1568
 msgid "Snapshot file"
 msgstr "Fichier d'instantané"
 
-#: src/auth_server_playground/forms.py:1517
+#: src/auth_server_playground/forms.py:1569
 #: src/auth_server_playground/templates/admin/snapshot.html:16
 msgid "Import"
 msgstr "Importer"
 
-#: src/auth_server_playground/forms.py:1522
+#: src/auth_server_playground/forms.py:1574
 msgid "Replace everything"
 msgstr "Tout remplacer"
 
@@ -981,7 +983,7 @@ msgid "New client"
 msgstr "Nouveau client"
 
 #: src/auth_server_playground/templates/admin/client.html:17
-#: src/auth_server_playground/templates/admin/server.html:23
+#: src/auth_server_playground/templates/admin/server.html:25
 msgid "General"
 msgstr "Général"
 
@@ -990,7 +992,7 @@ msgid "Authorization"
 msgstr "Autorisation"
 
 #: src/auth_server_playground/templates/admin/client.html:34
-#: src/auth_server_playground/templates/admin/server.html:35
+#: src/auth_server_playground/templates/admin/server.html:37
 msgid "Client authentication"
 msgstr "Authentification du client"
 
@@ -1023,7 +1025,7 @@ msgid "A public client has no secret."
 msgstr "Un client public n'a pas de secret."
 
 #: src/auth_server_playground/templates/admin/client.html:83
-#: src/auth_server_playground/templates/admin/server.html:59
+#: src/auth_server_playground/templates/admin/server.html:61
 msgid "Dynamic registration"
 msgstr "Enregistrement dynamique"
 
@@ -1311,36 +1313,36 @@ msgstr "Langue de la persona aléatoire"
 msgid "Restore the defaults"
 msgstr "Rétablir les valeurs par défaut"
 
-#: src/auth_server_playground/templates/admin/server.html:27
+#: src/auth_server_playground/templates/admin/server.html:29
 msgid "Grants and responses"
 msgstr "Grants et réponses"
 
-#: src/auth_server_playground/templates/admin/server.html:40
+#: src/auth_server_playground/templates/admin/server.html:42
 msgid "PKCE"
 msgstr "PKCE"
 
-#: src/auth_server_playground/templates/admin/server.html:45
+#: src/auth_server_playground/templates/admin/server.html:47
 msgid "Tokens"
 msgstr "Jetons"
 
-#: src/auth_server_playground/templates/admin/server.html:53
+#: src/auth_server_playground/templates/admin/server.html:55
 msgid "Revocation"
 msgstr "Révocation"
 
-#: src/auth_server_playground/templates/admin/server.html:71
 #: src/auth_server_playground/templates/admin/server.html:73
+#: src/auth_server_playground/templates/admin/server.html:75
 msgid "Initial access token"
 msgstr "Jeton d'accès initial"
 
-#: src/auth_server_playground/templates/admin/server.html:72
+#: src/auth_server_playground/templates/admin/server.html:74
 msgid "Clients send it as a Bearer token to register."
 msgstr "Les clients l'envoient comme jeton Bearer pour s'enregistrer."
 
-#: src/auth_server_playground/templates/admin/server.html:73
+#: src/auth_server_playground/templates/admin/server.html:75
 msgid "Copy the initial access token"
 msgstr "Copier le jeton d'accès initial"
 
-#: src/auth_server_playground/templates/admin/server.html:76
+#: src/auth_server_playground/templates/admin/server.html:78
 msgid "Renew the token"
 msgstr "Renouveler le jeton"
 

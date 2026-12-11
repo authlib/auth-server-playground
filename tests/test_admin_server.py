@@ -7,6 +7,7 @@ from auth_server_playground.store import current_document
 from auth_server_playground.store import settings_row
 from tests.utils import htmx_post
 from tests.utils import section_of
+from tests.utils import submit_with
 
 
 def text(res, selector):
@@ -72,7 +73,16 @@ def test_server_form_shows_the_stored_settings(testapp, configure):
     configure(settings={"refresh_token_lifetime": 600})
     form = testapp.get("/admin/en/server").forms["server"]
     assert form["refresh_token_lifetime"].value == "600"
-    assert form["scopes_supported"].value == "openid profile email address phone"
+    values = form.response.html.select(
+        '#scopes_supported [data-combobox-values] input[type="hidden"]'
+    )
+    assert [value["value"] for value in values] == [
+        "openid",
+        "profile",
+        "email",
+        "address",
+        "phone",
+    ]
 
 
 def test_invalid_lifetime_is_refused(app, testapp):
@@ -126,7 +136,9 @@ def test_preview_shows_document_errors(testapp):
 
 def test_preview_without_scopes(testapp):
     form = testapp.get("/admin/en/server").forms["server"]
-    fields = [(k, v) for k, v in form.submit_fields() if k != "scopes_supported"]
+    fields = [
+        (k, v) for k, v in form.submit_fields() if not k.startswith("scopes_supported-")
+    ]
     res = testapp.post("/admin/en/server/preview", fields)
     assert "token_endpoint" in res
 
@@ -158,8 +170,7 @@ def test_document_error_without_a_field_goes_on_top(app):
 def test_response_type_without_its_grant(testapp):
     form = testapp.get("/admin/en/server").forms["server"]
     form["grant_types_supported"] = ["client_credentials"]
-    form["scopes_supported"] = "profile"
-    res = form.submit()
+    res = submit_with(form, picks={"scopes_supported": ["profile"]})
     assert "code needs the authorization_code grant." in text(
         res, "#wrap-response_types_supported"
     )
@@ -530,9 +541,8 @@ def test_assertion_algorithms_hide_without_any_jwt_method(testapp, source, value
 
 def test_error_shows_in_the_hidden_openid_section(testapp):
     form = testapp.get("/admin/en/server").forms["server"]
-    form["scopes_supported"] = "profile"
     form["id_token_lifetime"] = "0"
-    res = form.submit()
+    res = submit_with(form, picks={"scopes_supported": ["profile"]})
     assert not res.html.select_one("#oidc-section").has_attr("hidden")
     assert not res.html.select_one("#wrap-id_token_lifetime").has_attr("hidden")
     assert res.html.select_one("#id_token_lifetime-error")
@@ -553,21 +563,27 @@ def test_one_change_renders_every_dependent_field(testapp):
 
 def test_scopes_render_the_openid_section(testapp):
     form = testapp.get("/admin/en/server").forms["server"]
-    form["scopes_supported"] = "profile"
-    res = htmx_post(form, "scopes_supported")
-    assert res.html.select_one("section#oidc-section").has_attr("hidden")
-    form["scopes_supported"] = "openid profile"
-    res = htmx_post(form, "scopes_supported")
+    res = htmx_post(
+        form, "scopes_supported", picks={"scopes_supported": ["openid", "profile"]}
+    )
     assert not res.html.select_one("section#oidc-section").has_attr("hidden")
+    res = htmx_post(form, "scopes_supported", picks={"scopes_supported": ["profile"]})
+    assert res.html.select_one("section#oidc-section").has_attr("hidden")
+
+
+def test_scopes_combobox_is_the_trigger_source(testapp):
+    res = testapp.get("/admin/en/server")
+    combobox = res.html.select_one("div#scopes_supported[data-combobox]")
+    assert combobox["hx-trigger"] == "combobox:change"
+    assert combobox["hx-target"] == "#oidc-section"
 
 
 def test_hidden_field_keeps_its_value(app, testapp):
     form = testapp.get("/admin/en/server").forms["server"]
     form["revocation_enabled"] = False
     form["revocation_endpoint_auth_methods_supported"] = ["client_secret_basic"]
-    form["scopes_supported"] = "profile"
     form["id_token_lifetime"] = "120"
-    form.submit().follow()
+    submit_with(form, picks={"scopes_supported": ["profile"]}).follow()
     with app.app_context():
         document = current_document()
 
@@ -578,3 +594,123 @@ def test_hidden_field_keeps_its_value(app, testapp):
     res = testapp.get("/admin/en/server")
     assert is_hidden(res, "revocation_endpoint_auth_methods_supported")
     assert res.html.select_one("#oidc-section").has_attr("hidden")
+
+
+def scope_suggestions(res):
+    return [button["data-value"] for button in res.html.select("button")]
+
+
+def test_server_scopes_suggest_the_standard_scopes(testapp, configure):
+    configure(metadata={"scopes_supported": []})
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported-query"] = "o"
+    res = htmx_post(form, "scopes_supported-suggestions")
+    assert scope_suggestions(res) == [
+        "openid",
+        "offline_access",
+        "profile",
+        "phone",
+        "o",
+    ]
+    form["scopes_supported-query"] = "open"
+    res = htmx_post(form, "scopes_supported-suggestions")
+    assert scope_suggestions(res)[0] == "openid"
+
+
+def test_server_scopes_put_the_exact_match_first(testapp, configure):
+    configure(metadata={"scopes_supported": []})
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported-query"] = "OpenID"
+    res = htmx_post(form, "scopes_supported-suggestions")
+    assert scope_suggestions(res) == ["openid", "OpenID"]
+    assert text(res, '[data-value="OpenID"]') == 'Add "OpenID"'
+
+
+def test_server_scopes_leave_out_the_picked_scopes(testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported-query"] = "o"
+    res = htmx_post(form, "scopes_supported-suggestions")
+    assert scope_suggestions(res) == ["offline_access", "o"]
+
+
+def test_save_the_server_scopes(app, testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    submit_with(form, picks={"scopes_supported": ["openid", "custom:read"]}).follow()
+    with app.app_context():
+        assert current_document()["metadata"]["scopes_supported"] == [
+            "openid",
+            "custom:read",
+        ]
+
+    metadata = testapp.get("/.well-known/openid-configuration").json
+    assert metadata["scopes_supported"] == ["openid", "custom:read"]
+
+
+def test_server_scope_text_not_picked(app, testapp):
+    before = revision(app)
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported-query"] = "foo"
+    res = submit_with(form)
+    assert res.status_int == 200
+    assert text(res, "#scopes_supported-error") == (
+        "Choose a suggestion or clear the text."
+    )
+    query = res.html.select_one("#scopes_supported-query")
+    assert query["aria-invalid"] == "true"
+    assert query["aria-describedby"] == "scopes_supported-error"
+    assert not res.html.select("#scopes_supported-suggestions [role=option]")
+    assert revision(app) == before
+
+
+@pytest.mark.parametrize("scope", ['a"b', "a\\b", "lecture:é"])
+def test_invalid_server_scope_syntax(app, testapp, scope):
+    before = revision(app)
+    form = testapp.get("/admin/en/server").forms["server"]
+    res = submit_with(form, picks={"scopes_supported": ["openid", scope]})
+    assert res.status_int == 200
+    assert text(res, "#scopes_supported-error") == (
+        f'Invalid scopes: {scope}. A scope has no space, no " and no \\.'
+    )
+    assert revision(app) == before
+
+
+def test_stored_server_scopes_skip_the_syntax_check(app, testapp, configure):
+    configure(metadata={"scopes_supported": ["openid", "lecture:é"]})
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["access_token_lifetime"] = "60"
+    assert submit_with(form).status_int == 302
+    with app.app_context():
+        document = current_document()
+
+    assert document["metadata"]["scopes_supported"] == ["openid", "lecture:é"]
+    assert document["settings"]["access_token_lifetime"] == 60
+
+
+def test_preview_ignores_the_scope_text_not_picked(testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported-query"] = "foo"
+    res = testapp.post("/admin/en/server/preview", form.submit_fields())
+    assert 'role="alert"' not in res
+    assert '"foo"' not in res
+    assert "token_endpoint" in res
+
+
+def test_preview_follows_the_scopes_combobox(testapp):
+    res = testapp.get("/admin/en/server")
+    form = res.html.select_one("form#server")
+    assert form["hx-trigger"] == (
+        "input delay:500ms target:':not([role=combobox])', combobox:change"
+    )
+
+
+def test_server_form_saves_on_enter(testapp):
+    res = testapp.get("/admin/en/server")
+    first = res.html.select_one("form#server").select_one("button, input[type=submit]")
+    assert first["name"] == "save"
+    assert "default-submit" in first["class"]
+
+
+def test_server_scopes_label_points_at_the_query_input(testapp):
+    res = testapp.get("/admin/en/server")
+    label = res.html.select_one("#wrap-scopes_supported label")
+    assert label["for"] == "scopes_supported-query"

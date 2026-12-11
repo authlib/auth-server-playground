@@ -156,19 +156,8 @@ def section_of(res, field_id):
     return section.find("h3").get_text(" ", strip=True)
 
 
-def htmx_post(form, source_id, **kwargs):
-    """Post the WebTest form as htmx does when the element with this id fires."""
-    return form.response.goto(
-        form.action,
-        method="post",
-        params=form.submit_fields(),
-        headers={"HX-Request": "true", "HX-Source": f"#{source_id}"},
-        **kwargs,
-    )
-
-
-def submit_with(form, rows=None, picks=None, submitter="save", **kwargs):
-    """Submit the WebTest form with the values of its lists and comboboxes.
+def form_params(form, rows=None, picks=None, submitter=None):
+    """Return the fields of the WebTest form with the values of its lists and comboboxes.
 
     ``rows`` maps a FieldList name to its values. ``picks`` maps a
     combobox name to its values. The posted fields of these names are
@@ -188,4 +177,21 @@ def submit_with(form, rows=None, picks=None, submitter="save", **kwargs):
     for name, values in picks.items():
         params.extend((f"{name}-value", value) for value in values)
 
+    return params
+
+
+def htmx_post(form, source_id, picks=None, **kwargs):
+    """Post the WebTest form as htmx does when the element with this id fires."""
+    return form.response.goto(
+        form.action,
+        method="post",
+        params=form_params(form, picks=picks),
+        headers={"HX-Request": "true", "HX-Source": f"#{source_id}"},
+        **kwargs,
+    )
+
+
+def submit_with(form, rows=None, picks=None, submitter="save", **kwargs):
+    """Submit the WebTest form with the values of its lists and comboboxes."""
+    params = form_params(form, rows, picks, submitter)
     return form.response.goto(form.action, method=form.method, params=params, **kwargs)

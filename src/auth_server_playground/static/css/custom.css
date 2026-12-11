@@ -365,11 +365,17 @@ input.default-submit[type="submit"] {
 }
 
 /* Blades colors only a <small> that follows an invalid input. */
-.list-row + small {
+.list-row + small,
+[data-combobox]:has([role="combobox"][aria-invalid="true"]) + small {
     color: var(--pico-del-color);
 }
 
-/* A combobox: the chips, the query input, the Search button, then the listbox. */
+/*
+ * A combobox. The selectors use the attributes, roles and ids that
+ * wtforms-htmx-components keeps stable. A multi combobox shows its chips
+ * on a row, then the query input. A single combobox shows the label of
+ * its value in the query input, followed by a × that clears it.
+ */
 [data-combobox] {
     position: relative;
     display: flex;
@@ -379,25 +385,25 @@ input.default-submit[type="submit"] {
     margin-bottom: var(--pico-spacing);
 }
 
-[data-combobox] > input[role="combobox"] {
+[data-combobox] [role="combobox"] {
     flex: 1 1 12rem;
     margin: 0;
 }
 
-[data-combobox] > button[id$="-search"] {
+[data-combobox] [id$="-search"] {
     width: auto;
     margin: 0;
 }
 
 /* With JavaScript, typing refreshes the suggestions: the Search button is for the pages without it. */
 @media (scripting: enabled) {
-    [data-combobox] > button[id$="-search"] {
+    [data-combobox] [id$="-search"] {
         display: none;
     }
 }
 
-/* The chips take a whole row. The value of an empty combobox is a hidden input. */
-[data-combobox] > div:first-child {
+/* The chips take a whole row. */
+[data-combobox] [data-combobox-values]:has([data-combobox-chip]) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -405,11 +411,12 @@ input.default-submit[type="submit"] {
     width: 100%;
 }
 
-[data-combobox] > div:first-child:not(:has(span[data-value])) {
+/* Without chip and without ×, the values are hidden inputs only. */
+[data-combobox] [data-combobox-values]:not(:has([data-combobox-chip], [data-combobox-remove])) {
     display: none;
 }
 
-[data-combobox] span[data-value] {
+[data-combobox] [data-combobox-chip] {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -435,14 +442,28 @@ input.default-submit[type="submit"] {
     background: var(--pico-secondary-hover-background);
 }
 
-/* A scope that the server does not support. */
-[data-combobox] mark {
-    color: var(--pico-del-color);
+/* The × of a single combobox sits next to the input, at its height. */
+[data-combobox] [data-combobox-values]:not(:has([data-combobox-chip])) [data-combobox-remove] {
+    width: 2rem;
+    height: 2rem;
+    color: var(--pico-muted-color);
+    font-size: 1.25rem;
+}
+
+[data-combobox] [data-combobox-values]:not(:has([data-combobox-chip])) [data-combobox-remove]:is(:hover, :focus-visible) {
+    color: var(--pico-secondary-inverse);
+}
+
+/* A scope that the server does not support, in its chip. */
+[data-combobox] [data-combobox-chip-label] mark {
+    padding: 0;
+    color: inherit;
     background: none;
+    font-style: italic;
 }
 
 /* The suggestions, in the style of the Blades dropdowns. */
-[data-combobox] > [role="listbox"] {
+[data-combobox] [role="listbox"] {
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -456,7 +477,7 @@ input.default-submit[type="submit"] {
 
 /* With JavaScript, the suggestions cover the next fields until a pick or Escape. */
 @media (scripting: enabled) {
-    [data-combobox] > [role="listbox"] {
+    [data-combobox] [role="listbox"] {
         position: absolute;
         top: 100%;
         left: 0;
@@ -464,7 +485,7 @@ input.default-submit[type="submit"] {
     }
 }
 
-[data-combobox] > [role="listbox"]:not(:has([role="option"])) {
+[data-combobox] [role="listbox"]:not(:has([role="option"])) {
     display: none;
 }
 

@@ -84,7 +84,9 @@
     ) {
       const root = target.closest(ROOT);
       if (!root) return;
-      const removes = root.querySelectorAll("[data-combobox-remove]");
+      const removes = root.querySelectorAll(
+        "[data-combobox-chip] [data-combobox-remove]",
+      );
       if (!removes.length) return;
       e.preventDefault();
       removes[removes.length - 1].click();
@@ -93,10 +95,12 @@
 
     // Enter in the input picks the first option. Otherwise the browser
     // would click the first button of the form, which can be a chip's ×.
+    // A closed listbox has no option to pick.
     if (e.key === "Enter" && target.matches?.('[role="combobox"]')) {
       const root = target.closest(ROOT);
       if (!root) return;
       e.preventDefault();
+      if (root.dataset.comboboxClosed) return;
       const buttons = optionButtons(root);
       if (buttons.length) {
         buttons[0].click();
@@ -155,12 +159,31 @@
     root.querySelector('[role="combobox"]')?.focus();
   });
 
+  // Leaving a single combobox puts the label of its value back in the
+  // input, over text typed but not picked. The value element of the
+  // single combobox holds the label in data-combobox-label.
+  function restoreLabel(root) {
+    const input = root.querySelector('[role="combobox"]');
+    const label = root.querySelector("[data-combobox-label]")?.dataset.comboboxLabel;
+    if (!input || label === undefined || !input.value.trim()) return;
+    input.value = label;
+  }
+
+  // Only a move to another field restores the label. A window switch has
+  // no relatedTarget, and a submit button posts the typed text, so that
+  // the server can reject it.
+  function movesToAnotherField(e) {
+    const next = e.relatedTarget;
+    return !!next && next.type !== "submit" && next.type !== "image";
+  }
+
   // Moving the focus out of the combobox closes the listbox.
   document.addEventListener("focusout", function (e) {
     const root = e.target.closest?.(ROOT);
     if (!root) return;
     if (e.relatedTarget?.closest?.(ROOT) === root) return;
     root.dataset.comboboxClosed = "true";
+    if (movesToAnotherField(e)) restoreLabel(root);
   });
 
   // When an option has the focus, hovering another option moves the focus
@@ -175,8 +198,45 @@
     btn.focus({ preventScroll: true });
   });
 
-  // Browsers ignore autofocus on swapped content: apply it after a pick.
   if (!window.htmx) return;
+
+  // A value added or removed dispatches combobox:change on the root, so
+  // other fields can listen to the combobox. The first pass on a root only
+  // records its values: a page load or a history restore is no change.
+  const knownValues = new WeakMap();
+
+  function valuesOf(root) {
+    return Array.from(root.querySelectorAll('input[type="hidden"]'), (input) =>
+      input.disabled ? null : [input.name, input.value],
+    ).filter(Boolean);
+  }
+
+  function checkValues(root) {
+    const values = valuesOf(root);
+    const signature = JSON.stringify(values);
+    const known = knownValues.get(root);
+    knownValues.set(root, signature);
+    if (known === undefined || known === signature) return;
+    // Let htmx finish the swap before the listeners send their request.
+    setTimeout(function () {
+      root.dispatchEvent(
+        new CustomEvent("combobox:change", { bubbles: true, detail: { values } }),
+      );
+    });
+  }
+
+  // Record the roots already there, in case htmx loaded the page before
+  // this script ran.
+  document.querySelectorAll(ROOT).forEach(checkValues);
+  htmx.onLoad(function (elt) {
+    const roots = new Set(elt.querySelectorAll?.(ROOT) || []);
+    const closest = elt.closest?.(ROOT);
+    if (closest) roots.add(closest);
+    roots.forEach(checkValues);
+  });
+
+  // Browsers ignore autofocus on swapped content: apply it after a pick.
+  // The caret goes after the label of the picked value.
   htmx.onLoad(function (elt) {
     const inputs = elt.matches?.('[role="combobox"][autofocus]')
       ? [elt]
@@ -186,6 +246,8 @@
     if (root && root.dataset.comboboxClosed) {
       delete root.dataset.comboboxClosed;
     }
-    inputs[0].focus();
+    const input = inputs[0];
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
   });
 })();
