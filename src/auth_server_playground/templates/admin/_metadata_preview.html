@@ -3,8 +3,9 @@
     {% if errors %}
         <div role="alert" data-type="error">
             <ul>
+                {#- A lazy message counts as safe markup in Jinja. The "string" filter makes Jinja escape it. -#}
                 {% for key, messages in errors.items() %}
-                    <li><code>{{ key }}</code>: {{ messages if messages is string else messages|join(" ") }}</li>
+                    <li><code>{{ key }}</code>: {{ messages if messages is string else messages|map("string")|join(" ") }}</li>
                 {% endfor %}
             </ul>
         </div>

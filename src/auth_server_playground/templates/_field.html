@@ -1,6 +1,7 @@
+{#- A lazy message counts as safe markup in Jinja. The "string" filter makes Jinja escape it. -#}
 {#- Blades colors a <small> red when it comes right after an invalid element. -#}
 {% macro error_message() -%}
-    {%- if error_id %}<small id="{{ error_id }}">{{ errors|join(" ") }}</small>{% endif -%}
+    {%- if error_id %}<small id="{{ error_id }}">{{ errors|map("string")|join(" ") }}</small>{% endif -%}
 {%- endmacro %}
 {% macro label_text() -%}
     {{ field.label.text }}{% if param %} <code class="param-name">{{ param }}</code>{% endif %}
@@ -23,7 +24,7 @@
                         {{ remove(value=loop.index0, id=False, class="outline secondary", **{"aria-label": _("Remove row %(number)s of %(list)s", number=loop.index, list=field.label.text)}) }}
                     {% endif %}
                 </div>
-                {% if entry.errors %}<small id="{{ entry.id }}-error">{{ entry.errors|join(" ") }}</small>{% endif %}
+                {% if entry.errors %}<small id="{{ entry.id }}-error">{{ entry.errors|map("string")|join(" ") }}</small>{% endif %}
             {% endfor %}
             {% if add %}
                 {{ add(class="outline", **{"aria-label": _("Add a row to %(list)s", list=field.label.text)}) }}

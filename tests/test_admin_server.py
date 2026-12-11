@@ -134,6 +134,14 @@ def test_preview_shows_document_errors(testapp):
     assert "token_endpoint_auth_methods_supported" in res
 
 
+def test_preview_escapes_the_values_in_errors(testapp):
+    res = testapp.post(
+        "/admin/en/server/preview", {"scopes_supported-value": "<svg onload=alert(1)>"}
+    )
+    assert "&lt;svg" in res.text
+    assert "<svg" not in res.text
+
+
 def test_preview_without_scopes(testapp):
     form = testapp.get("/admin/en/server").forms["server"]
     fields = [
@@ -567,6 +575,7 @@ def test_scopes_render_the_openid_section(testapp):
         form, "scopes_supported", picks={"scopes_supported": ["openid", "profile"]}
     )
     assert not res.html.select_one("section#oidc-section").has_attr("hidden")
+    assert res.html.select_one("form#server") is None
     res = htmx_post(form, "scopes_supported", picks={"scopes_supported": ["profile"]})
     assert res.html.select_one("section#oidc-section").has_attr("hidden")
 
@@ -684,6 +693,24 @@ def test_stored_server_scopes_skip_the_syntax_check(app, testapp, configure):
 
     assert document["metadata"]["scopes_supported"] == ["openid", "lecture:é"]
     assert document["settings"]["access_token_lifetime"] == 60
+
+
+def test_combobox_without_javascript_keeps_the_preview(testapp):
+    form = testapp.get("/admin/en/server").forms["server"]
+    form["scopes_supported-query"] = "offline"
+    res = submit_with(form, submitter="scopes_supported-search")
+    assert res.status_int == 200
+    options = res.html.select("#scopes_supported-suggestions [role=option]")
+    assert "offline_access" in [option["data-value"] for option in options]
+    assert "token_endpoint" in text(res, "#metadata-preview")
+
+    form = res.forms["server"]
+    params = [*form.submit_fields(), ("scopes_supported-suggestions", "offline_access")]
+    res = testapp.post(form.action, params)
+    assert res.status_int == 200
+    picked = res.html.select('input[name="scopes_supported-value"]')
+    assert "offline_access" in [field["value"] for field in picked]
+    assert "token_endpoint" in text(res, "#metadata-preview")
 
 
 def test_preview_ignores_the_scope_text_not_picked(testapp):

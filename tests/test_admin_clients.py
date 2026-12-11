@@ -170,6 +170,17 @@ def test_invalid_scope_syntax(app, testapp, scope):
         assert not Client.query.filter_by(client_id="bad-scope").first()
 
 
+def test_invalid_scope_is_escaped(app, testapp):
+    form = new_client_form(testapp, client_id="bad-scope")
+    res = submit_with(form, picks={"scope": ["<svg onload=alert(1)>"]})
+    assert res.status_int == 200
+    assert text(res, "#scope-error").startswith(
+        "Invalid scopes: <svg onload=alert(1)>."
+    )
+    assert "&lt;svg" in res.text
+    assert "<svg" not in res.text
+
+
 def suggestion_values(res):
     return [button["data-value"] for button in res.html.select("button")]
 
@@ -458,6 +469,21 @@ def test_unpublished_userinfo_algorithm_is_marked(app, testapp, configure):
     res = testapp.get("/admin/en/clients/signed-client")
     assert "ES256 (not supported by the server)" in res
     assert "userinfo_signed_response_alg" in testapp.get("/admin/en/clients")
+
+
+def test_unsupported_stored_value_is_escaped(app, testapp):
+    make_client(
+        app,
+        client_id="signed-client",
+        client_secret="signed-secret",
+        metadata={"userinfo_signed_response_alg": "<b>ES256</b>"},
+    )
+    res = testapp.get("/admin/en/clients/signed-client")
+    option = res.html.select_one(
+        '#userinfo_signed_response_alg option[value="<b>ES256</b>"]'
+    )
+    assert option.text == "<b>ES256</b> (not supported by the server)"
+    assert "&lt;b&gt;ES256&lt;/b&gt; (not supported" in res.text
 
 
 def test_client_openid_fields_are_optional(app, testapp):

@@ -742,12 +742,13 @@ def marked_choices(values, supported):
 def marked_options(values, supported):
     """Return select options, writing out the values that the server does not support."""
     # A select option holds text only, so the mark is written out.
+    # A lazy string counts as safe markup: str() gets the stored value escaped.
     return [
         SelectChoice(
             value,
             value
             if value in supported
-            else _("%(value)s (not supported by the server)", value=value),
+            else str(_("%(value)s (not supported by the server)", value=value)),
         )
         for value in values
     ]

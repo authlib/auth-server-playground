@@ -44,7 +44,7 @@
                 {% endfor %}
             </fieldset>
             {% if form.persona.errors %}
-                <small id="persona-error">{{ form.persona.errors|join(" ") }}</small>
+                <small id="persona-error">{{ form.persona.errors|map("string")|join(" ") }}</small>
             {% endif %}
             {{ form.select() }}
         {% endcall %}

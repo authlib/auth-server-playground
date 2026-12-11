@@ -11,7 +11,7 @@
             {#- The Enter key clicks the first submit button. -#}
             {{ form.save(id=False, class="default-submit", tabindex="-1", **{"aria-hidden": "true"}) }}
             {% for message in form.form_errors %}
-                <p role="alert" data-type="error">{{ message }}</p>
+                <p role="alert" data-type="error">{{ message|string }}</p>
             {% endfor %}
             <section class="form-section">
                 <h3>{% trans %}General{% endtrans %}</h3>

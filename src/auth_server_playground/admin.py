@@ -133,7 +133,7 @@ def server():
         else:
             flash(_("The server configuration is saved."), "success")
             return redirect(url_for("admin.server"))
-    elif request.method == "POST":
+    elif request.method == "POST" and not form.mutated:
         metadata, errors = None, form.errors
 
     settings = document["settings"]
