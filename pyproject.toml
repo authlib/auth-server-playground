@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "auth-server-playground"
-version = "0.1.0b2"
+version = "0.1.0b3"
 description = "Demonstration authorization server built with Authlib"
 readme = "README.md"
 license = "BSD-3-Clause"
