@@ -58,7 +58,7 @@ Create a client in the web interface:
 1. Open **Clients**, then **New client**.
 2. Set **Client ID** to `demo`.
 3. Check `client_credentials` in **Grant types**.
-4. Set **Scopes** to `profile`.
+4. In **Scopes**, type `profile`, then pick it in the list.
 5. Keep `client_secret_basic` as the **Authentication method**.
 6. Click **Save**. The client page shows the client secret.
 

@@ -128,6 +128,86 @@ def test_remove_every_client_scope(app, testapp, client):
     assert "scope" not in stored(app, client["client_id"])["client_metadata"]
 
 
+def test_scope_text_not_picked(app, testapp):
+    form = new_client_form(testapp, client_id="typed")
+    form["scope-query"] = "openid"
+    res = submit_with(form)
+    assert res.status_int == 200
+    assert text(res, "#scope-error") == "Choose a suggestion or clear the text."
+    with app.app_context():
+        assert not Client.query.filter_by(client_id="typed").first()
+
+
+def test_picked_scopes_with_an_empty_text(app, testapp):
+    form = new_client_form(testapp, client_id="picked")
+    res = submit_with(form, picks={"scope": ["openid", "profile"]})
+    assert res.status_int == 302
+    assert stored(app, "picked")["client_metadata"]["scope"] == "openid profile"
+
+
+@pytest.mark.parametrize("scope", ["openid profile", 'a"b', "a\\b"])
+def test_invalid_scope_syntax(app, testapp, scope):
+    form = new_client_form(testapp, client_id="bad-scope")
+    res = submit_with(form, picks={"scope": ["profile", scope]})
+    assert res.status_int == 200
+    assert text(res, "#scope-error") == (
+        f'Invalid scopes: {scope}. A scope has no space, no " and no \\.'
+    )
+    with app.app_context():
+        assert not Client.query.filter_by(client_id="bad-scope").first()
+
+
+def suggestion_values(res):
+    return [button["data-value"] for button in res.html.select("button")]
+
+
+def test_scope_suggestions_follow_the_case(testapp, configure):
+    configure(metadata={"scopes_supported": ["read"]})
+    form = testapp.get("/admin/en/clients/new").forms["client"]
+    form["scope-query"] = "Read"
+    res = htmx_post(form, "scope-suggestions")
+    assert suggestion_values(res) == ["Read"]
+    assert text(res, "button") == 'Add "Read"'
+
+
+def test_scope_suggestions_put_the_exact_match_first(testapp, configure):
+    configure(metadata={"scopes_supported": ["admin:read", "read:all", "read"]})
+    form = testapp.get("/admin/en/clients/new").forms["client"]
+    form["scope-query"] = "read"
+    res = htmx_post(form, "scope-suggestions")
+    assert suggestion_values(res) == ["read", "read:all", "admin:read"]
+
+
+def test_stored_scopes_skip_the_syntax_check(app, testapp):
+    make_client(
+        app,
+        client_id="legacy-scopes",
+        client_secret="legacy-secret",
+        metadata={"scope": "openid lecture:é"},
+    )
+    form = testapp.get("/admin/en/clients/legacy-scopes").forms["client"]
+    form["client_name"] = "Renamed"
+    assert submit_with(form).status_int == 302
+    metadata = stored(app, "legacy-scopes")["client_metadata"]
+    assert metadata["client_name"] == "Renamed"
+    assert metadata["scope"] == "openid lecture:é"
+
+    form = testapp.get("/admin/en/clients/legacy-scopes").forms["client"]
+    res = submit_with(form, picks={"scope": ["openid", "lecture:é", 'a"b']})
+    assert text(res, "#scope-error") == (
+        'Invalid scopes: a"b. A scope has no space, no " and no \\.'
+    )
+
+
+def test_redirect_uri_with_spaces_is_stripped(app, testapp):
+    form = new_client_form(
+        testapp, client_id="spaced", redirect_uris=" https://app.example/cb "
+    )
+    assert submit_with(form).status_int == 302
+    metadata = stored(app, "spaced")["client_metadata"]
+    assert metadata["redirect_uris"] == ["https://app.example/cb"]
+
+
 def test_scope_suggestions_come_from_the_server(testapp, client, configure):
     configure(metadata={"scopes_supported": ["openid", "custom:read"]})
     form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]

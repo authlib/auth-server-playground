@@ -17,6 +17,7 @@ from babel import UnknownLocaleError
 from babel import localedata
 from flask import current_app
 from flask import render_template
+from flask_babel import get_locale
 from flask_babel import lazy_gettext as _
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField
@@ -655,11 +656,71 @@ def remove_label(label):
     return str(_("Remove %(value)s", value=label))
 
 
+def check_picked(form, field):
+    """Reject the text typed in a combobox and not picked.
+
+    In a single combobox, an empty text clears the value.
+    """
+    raw = field.form.query.raw_data
+    if not raw:
+        return
+
+    query = raw[0].strip()
+    single = isinstance(field, ComboboxSingleField)
+    if not query:
+        if single:
+            field.form.value.data = None
+
+        return
+
+    value = field.form.value.data
+    if single and value and query == field._label_for(value):
+        return
+
+    raise ValidationError(_("Choose a suggestion or clear the text."))
+
+
+#: The syntax of a scope-token (RFC 6749 §3.3).
+SCOPE_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
+
+
+def check_scopes(form, field):
+    """Check the syntax of the scopes that the client does not have yet."""
+    stored = (
+        (form.client.client_metadata.get("scope") or "").split() if form.client else []
+    )
+    bad = [
+        scope
+        for scope in field.data or []
+        if scope not in stored and not SCOPE_TOKEN_PATTERN.fullmatch(scope)
+    ]
+    if bad:
+        raise ValidationError(
+            _(
+                'Invalid scopes: %(scopes)s. A scope has no space, no " and no \\.',
+                scopes=", ".join(bad),
+            )
+        )
+
+
+def rank_matches(values, query, key=str):
+    """Put the exact match first, then the values that start with the query.
+
+    Each group keeps the order of the values.
+    """
+    return sorted(
+        values,
+        key=lambda value: (key(value) != query, not key(value).startswith(query)),
+    )
+
+
 def suggest_scopes(query, form):
     """Suggest the scopes of the server."""
     # The combobox may call it before the form has its document.
     scopes = current_document()["metadata"]["scopes_supported"]
-    return [SelectChoice(scope, scope) for scope in scopes if query in scope]
+    # Per RFC 6749 §3.3, scopes are case-sensitive.
+    matches = [scope for scope in scopes if query in scope]
+    return [SelectChoice(scope, scope) for scope in rank_matches(matches, query)]
 
 
 class ScopeChipsWidget(ChipsWidget):
@@ -716,6 +777,7 @@ class ClientForm(BaseForm):
         allow_custom_value=True,
         custom_value_label=lambda query: str(_('Add "%(scope)s"', scope=query)),
         search_label=_("Search"),
+        validators=[check_picked, check_scopes],
         render_kw={"param": "scope"},
     )
     token_endpoint_auth_method = SelectField(
@@ -1191,10 +1253,13 @@ def locales():
     return sorted(tag.replace("_", "-") for tag in localedata.locale_identifiers())
 
 
-def build_locale_label(tag):
-    """Return the tag with the name of its locale, such as fr-FR — français (France)."""
+def build_locale_label(tag, ui_locale):
+    """Return the tag with the name of its locale in the interface language.
+
+    For example, fr-FR — French (France) in English.
+    """
     try:
-        name = Locale.parse(tag, sep="-").display_name
+        name = Locale.parse(tag, sep="-").get_display_name(ui_locale)
     except (ValueError, UnknownLocaleError):
         return tag
 
@@ -1202,21 +1267,25 @@ def build_locale_label(tag):
 
 
 @functools.cache
-def locale_labels():
-    """Return the label of each known locale tag."""
-    return {tag: build_locale_label(tag) for tag in locales()}
+def locale_labels(ui_locale):
+    """Return the label of each known locale tag in the interface language."""
+    return {tag: build_locale_label(tag, ui_locale) for tag in locales()}
 
 
 def locale_label(tag):
     """Return the label of a locale tag. An unknown tag is not cached."""
-    labels = locale_labels()
-    return labels[tag] if tag in labels else build_locale_label(tag)
+    ui_locale = str(get_locale())
+    labels = locale_labels(ui_locale)
+    return labels[tag] if tag in labels else build_locale_label(tag, ui_locale)
 
 
 def suggest_time_zones(query, form):
     """Suggest the time zones whose name holds the query."""
     query = query.lower()
-    return [SelectChoice(zone, zone) for zone in time_zones() if query in zone.lower()]
+    zones = [zone for zone in time_zones() if query in zone.lower()]
+    return [
+        SelectChoice(zone, zone) for zone in rank_matches(zones, query, key=str.lower)
+    ]
 
 
 def suggest_locales(query, form):
@@ -1225,10 +1294,26 @@ def suggest_locales(query, form):
     The tags that start with the query come first, so fr comes before af.
     """
     query = query.lower()
-    labels = locale_labels()
+    labels = locale_labels(str(get_locale()))
     tags = [tag for tag, label in labels.items() if query in label.lower()]
-    tags.sort(key=lambda tag: not tag.lower().startswith(query))
-    return [SelectChoice(tag, labels[tag]) for tag in tags]
+    return [
+        SelectChoice(tag, labels[tag])
+        for tag in rank_matches(tags, query, key=str.lower)
+    ]
+
+
+def known_or_stored(values):
+    """Accept the known values and the claim stored on the persona."""
+
+    def check(form, field):
+        if field.errors or not field.data or field.data in values():
+            return
+
+        stored = form.persona.claims.get(field.short_name) if form.persona else None
+        if field.data != stored:
+            raise ValidationError(field.gettext("Not a valid choice."))
+
+    return check
 
 
 def check_birthdate(form, field):
@@ -1294,6 +1379,7 @@ class PersonaForm(BaseForm):
     zoneinfo = ComboboxSingleField(
         _("Time zone"),
         suggest=suggest_time_zones,
+        validators=[check_picked, known_or_stored(time_zones)],
         max_suggestions=50,
         search_label=_("Search"),
         remove_label=remove_label,
@@ -1303,6 +1389,7 @@ class PersonaForm(BaseForm):
         _("Locale"),
         suggest=suggest_locales,
         label_for=locale_label,
+        validators=[check_picked, known_or_stored(locales)],
         max_suggestions=50,
         search_label=_("Search"),
         remove_label=remove_label,

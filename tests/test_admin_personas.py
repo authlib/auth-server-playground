@@ -32,6 +32,7 @@ def test_create_persona(app, testapp):
     form["email"] = "carol@example.com"
     form["email_verified"] = True
     form["birthdate"] = "1985-04-02"
+    form["zoneinfo-query"] = "Europe/Paris"
     form["zoneinfo-value"].force_value("Europe/Paris")
     form["address_locality"] = "Lyon"
     form["extra_claims"] = '{"department": "R&D"}'
@@ -276,9 +277,13 @@ def test_birthdate_that_does_not_exist(testapp):
     assert text(form.submit(), "#birthdate-error")
 
 
-def test_locale_shows_its_name(testapp, persona):
-    res = testapp.get(f"/admin/en/personas/{persona['id']}")
-    assert "fr-FR — français (France)" in res.html.select_one("#locale-value").text
+@pytest.mark.parametrize(
+    ("lang", "label"),
+    [("en", "fr-FR — French (France)"), ("fr", "fr-FR — français (France)")],
+)
+def test_locale_shows_its_name_in_the_interface_language(testapp, persona, lang, label):
+    res = testapp.get(f"/admin/{lang}/personas/{persona['id']}")
+    assert label in res.html.select_one("#locale-value").text
 
 
 def test_time_zone_suggestions(testapp):
@@ -290,9 +295,40 @@ def test_time_zone_suggestions(testapp):
 
 def test_clear_the_time_zone(app, testapp, persona):
     form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
-    form["zoneinfo-value"].force_value("")
+    form["zoneinfo-query"] = ""
+    assert form["zoneinfo-value"].value == "Europe/Paris"
     form.submit()
     assert "zoneinfo" not in stored(app, persona["sub"])["claims"]
+
+
+def test_time_zone_text_not_picked(app, testapp, persona):
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
+    form["zoneinfo-query"] = "Europe/Pa"
+    res = form.submit()
+    assert res.status_int == 200
+    assert text(res, "#zoneinfo-error") == "Choose a suggestion or clear the text."
+    assert stored(app, persona["sub"])["claims"]["zoneinfo"] == "Europe/Paris"
+
+
+def test_unknown_time_zone(app, testapp, persona):
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
+    form["zoneinfo-query"] = "Mars/Olympus"
+    form["zoneinfo-value"].force_value("Mars/Olympus")
+    res = form.submit()
+    assert text(res, "#zoneinfo-error") == "Not a valid choice."
+    assert stored(app, persona["sub"])["claims"]["zoneinfo"] == "Europe/Paris"
+
+
+@pytest.mark.parametrize(
+    ("lang", "label"),
+    [("en", "de-DE — German (Germany)"), ("fr", "de-DE — allemand (Allemagne)")],
+)
+def test_locale_text_is_the_label_of_the_value(app, testapp, persona, lang, label):
+    form = testapp.get(f"/admin/{lang}/personas/{persona['id']}").forms["persona"]
+    form["locale-query"] = label
+    form["locale-value"].force_value("de-DE")
+    form.submit()
+    assert stored(app, persona["sub"])["claims"]["locale"] == "de-DE"
 
 
 def test_time_zone_suggestions_go_past_ten(testapp):
@@ -302,18 +338,36 @@ def test_time_zone_suggestions_go_past_ten(testapp):
     assert "Europe/Paris" in res.text
 
 
+def test_time_zone_suggestions_put_the_exact_match_first(testapp):
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    form["zoneinfo-query"] = "UTC"
+    res = htmx_post(form, "zoneinfo-suggestions")
+    assert res.html.select_one("button")["data-value"] == "UTC"
+
+
+def test_time_zone_shows_one_error(testapp, persona):
+    form = testapp.get(f"/admin/en/personas/{persona['id']}").forms["persona"]
+    form["zoneinfo-query"] = "Mars"
+    form["zoneinfo-value"].force_value("Mars/Olympus")
+    res = form.submit()
+    assert text(res, "#zoneinfo-error") == "Choose a suggestion or clear the text."
+
+
 def test_locale_suggestions_go_past_ten(testapp):
     form = testapp.get("/admin/en/personas/new").forms["persona"]
     form["locale-query"] = "fr"
     res = htmx_post(form, "locale-suggestions")
-    assert "fr-FR — français (France)" in res.text
+    assert "fr-FR — French (France)" in res.text
 
 
-def test_locale_suggestions_start_with_the_tags_that_match(testapp):
-    form = testapp.get("/admin/en/personas/new").forms["persona"]
+@pytest.mark.parametrize(
+    ("lang", "label"), [("en", "fr — French"), ("fr", "fr — français")]
+)
+def test_locale_suggestions_start_with_the_tags_that_match(testapp, lang, label):
+    form = testapp.get(f"/admin/{lang}/personas/new").forms["persona"]
     form["locale-query"] = "fr"
     res = htmx_post(form, "locale-suggestions")
-    assert res.html.select_one("button").text == "fr — français"
+    assert res.html.select_one("button").text == label
 
 
 def test_unknown_locale_shows_its_tag(app, testapp, persona):

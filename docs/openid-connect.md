@@ -23,7 +23,7 @@ Set up the `demo` client for the authorization code flow:
 2. Set **Redirect URIs** to `http://127.0.0.1:8000/callback`.
    No server needs to listen there: the code shows in the address bar of the browser.
 3. Check `authorization_code` in **Grant types**, and `code` in **Response types**.
-4. Set **Scopes** to `openid profile`.
+4. In **Scopes**, type `openid`, then pick it in the list. Do the same for `profile`.
 5. Click **Save**.
 
 The default configuration requires PKCE for all clients.
