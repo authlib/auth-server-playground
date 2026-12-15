@@ -37,9 +37,12 @@ def test_admin_redirects_to_its_language(testapp):
 
 
 def test_only_the_admin_starts_with_admin(app):
-    """A proxy can restrict the admin pages with one /admin/ prefix."""
+    """A proxy can restrict the admin pages and API with one /admin/ prefix."""
     for rule in app.url_map.iter_rules():
-        is_admin = rule.endpoint.startswith("admin.") or rule.endpoint == "admin_root"
+        is_admin = (
+            rule.endpoint.startswith(("admin.", "api."))
+            or rule.endpoint == "admin_root"
+        )
         assert rule.rule.startswith("/admin") == is_admin, rule.rule
 
 

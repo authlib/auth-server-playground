@@ -11,6 +11,7 @@ from flask import url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import admin
+from . import api
 from . import endpoints
 from . import interaction
 from .csrf import setup_csrf
@@ -108,6 +109,7 @@ def setup_app(app):
 
     app.register_blueprint(endpoints.bp)
     app.register_blueprint(admin.bp)
+    app.register_blueprint(api.bp)
 
     @app.route("/")
     def root():
