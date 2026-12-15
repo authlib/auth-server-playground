@@ -7,7 +7,9 @@ from dotenv import load_dotenv
 
 from .. import create_app
 from .. import env_flag
+from .key import key_group
 from .server import server_group
+from .snapshot import snapshot_group
 
 
 @click.group()
@@ -32,3 +34,5 @@ def run():
 
 
 main.add_command(server_group)
+main.add_command(key_group)
+main.add_command(snapshot_group)
