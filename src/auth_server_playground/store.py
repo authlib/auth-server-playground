@@ -72,12 +72,16 @@ def read_snapshot(path):
 
 
 def create_tables():
-    try:
-        db.create_all()
-    except DatabaseError:
-        # Another worker created a table at the same time.
-        db.session.rollback()
-        db.create_all()
+    """Create the missing tables, even when other workers create them too."""
+    # Another worker may create each table first, so there is one retry per table.
+    for _ in db.metadata.sorted_tables:
+        try:
+            db.create_all()
+            return
+        except DatabaseError:
+            db.session.rollback()
+
+    db.create_all()
 
 
 def settings_row():

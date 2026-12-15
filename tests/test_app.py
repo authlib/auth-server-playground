@@ -92,21 +92,33 @@ def test_default_personas_are_created_once(tmp_path, make_app):
         assert Persona.query.count() == 2
 
 
-def test_tables_created_by_another_worker(monkeypatch, make_app):
-    """Another worker may create a table between the check and the creation."""
+@pytest.mark.parametrize("lost_races", [1, 3])
+def test_tables_created_by_another_worker(monkeypatch, make_app, lost_races):
+    """Another worker may create several tables between the check and the creation."""
     calls = []
     create_all = db.create_all
 
     def flaky_create_all(*args, **kwargs):
         calls.append(1)
-        if len(calls) == 1:
+        if len(calls) <= lost_races:
             raise OperationalError("CREATE TABLE", {}, Exception("table exists"))
 
         return create_all(*args, **kwargs)
 
     monkeypatch.setattr(db, "create_all", flaky_create_all)
     make_app()
-    assert len(calls) == 2
+    assert len(calls) == lost_races + 1
+
+
+def test_tables_that_cannot_be_created(monkeypatch, make_app):
+    """An error that does not come from another worker stops the server."""
+
+    def broken_create_all():
+        raise OperationalError("CREATE TABLE", {}, Exception("disk is full"))
+
+    monkeypatch.setattr(db, "create_all", broken_create_all)
+    with pytest.raises(OperationalError, match="disk is full"):
+        make_app()
 
 
 def test_missing_settings_with_existing_personas(tmp_path, make_app):
