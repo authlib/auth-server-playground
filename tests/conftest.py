@@ -44,6 +44,12 @@ def fast_rsa_keys(monkeypatch, rsa_pool):
     monkeypatch.setitem(keys.GENERATORS, "PS256", generate)
 
 
+@pytest.fixture(autouse=True)
+def secure_transport(monkeypatch):
+    """Ignore AUTHLIB_INSECURE_TRANSPORT from the shell. Tests set it when they need it."""
+    monkeypatch.delenv("AUTHLIB_INSECURE_TRANSPORT", raising=False)
+
+
 @pytest.fixture
 def proxy_fix():
     """Return whether the application runs behind a reverse proxy."""
