@@ -9,10 +9,34 @@ from authlib.integrations.sqla_oauth2 import OAuth2TokenMixin
 from authlib.oauth2.rfc6749.util import scope_to_list
 from flask import url_for
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import event
 
 from .settings import SECRET_AUTH_METHODS
 
 db = SQLAlchemy()
+
+
+def setup_sqlite(app):
+    """Let the readers of a SQLite file work while a slow write runs."""
+    with app.app_context():
+        engine = db.engine
+
+    if engine.dialect.name != "sqlite" or not engine.url.database:
+        return
+
+    event.listen(engine, "connect", set_sqlite_pragmas)
+
+
+def set_sqlite_pragmas(connection, record):
+    """Wait 30 s for another writer, use WAL, and in WAL sync at checkpoints only."""
+    cursor = connection.cursor()
+    cursor.execute("PRAGMA busy_timeout=30000")
+    (journal_mode,) = cursor.execute("PRAGMA journal_mode=WAL").fetchone()
+    # Outside WAL, synchronous=NORMAL can corrupt the file after a power loss.
+    if journal_mode == "wal":
+        cursor.execute("PRAGMA synchronous=NORMAL")
+    cursor.close()
+
 
 #: The id of the single row of the settings table.
 SETTINGS_ID = 1

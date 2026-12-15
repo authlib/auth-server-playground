@@ -1,6 +1,8 @@
 import logging
+import sqlite3
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import OperationalError
 
@@ -8,6 +10,7 @@ from auth_server_playground import store
 from auth_server_playground.models import Persona
 from auth_server_playground.models import Settings
 from auth_server_playground.models import db
+from auth_server_playground.models import set_sqlite_pragmas
 from auth_server_playground.store import init_database
 
 
@@ -52,6 +55,33 @@ def test_generated_secret_key_is_shared(monkeypatch, tmp_path, make_app):
     second = make_app(database)
     assert first.config["SECRET_KEY"]
     assert first.config["SECRET_KEY"] == second.config["SECRET_KEY"]
+
+
+def sqlite_pragmas(app):
+    """Return the journal mode, the synchronous level and the busy timeout."""
+    with app.app_context():
+        return tuple(
+            db.session.execute(text(f"PRAGMA {name}")).scalar()
+            for name in ("journal_mode", "synchronous", "busy_timeout")
+        )
+
+
+def test_sqlite_file_uses_wal(tmp_path, make_app):
+    """Readers do not wait for a slow write."""
+    app = make_app(f"sqlite:///{tmp_path}/db.sqlite")
+    assert sqlite_pragmas(app) == ("wal", 1, 30000)
+
+
+def test_sqlite_in_memory_keeps_its_journal(make_app):
+    assert sqlite_pragmas(make_app())[0] == "memory"
+
+
+def test_sqlite_without_wal_keeps_full_sync():
+    """Outside WAL, NORMAL could corrupt the file after a power loss."""
+    connection = sqlite3.connect(":memory:")
+    set_sqlite_pragmas(connection, None)
+    assert connection.execute("PRAGMA synchronous").fetchone() == (2,)
+    connection.close()
 
 
 def test_default_personas_are_created_once(tmp_path, make_app):

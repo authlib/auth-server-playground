@@ -36,6 +36,7 @@ The web interface is at `http://127.0.0.1:3000/admin/`.
 The server stores its data in a SQLite database in the Flask instance folder.
 At start, the server creates the missing tables, but it does not change the existing ones.
 After an update that changes a table, remove the database: the server creates a new one.
+Remove `db.sqlite` with its `db.sqlite-wal` and `db.sqlite-shm` files.
 An update can also add keys to the configuration document, and the server does not migrate a stored one.
 So remove the database after such an update too.
 

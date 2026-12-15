@@ -22,6 +22,7 @@ from .i18n import setup_i18n
 from .metadata import current_metadata
 from .metadata import discovery_urls
 from .models import db
+from .models import setup_sqlite
 from .outbound import allowed_hosts
 from .outbound import is_web_url
 from .store import current_document
@@ -74,6 +75,7 @@ def create_app(config=None):
     allowed_hosts()
 
     db.init_app(app)
+    setup_sqlite(app)
     stored_key = init_database(app, os.environ.get("INITIAL_SNAPSHOT"))
     # Without SECRET_KEY, all the workers share the key stored in the database.
     app.config["SECRET_KEY"] = (

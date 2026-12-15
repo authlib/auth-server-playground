@@ -44,4 +44,4 @@ docker-compose.yml
 
 # Local data
 instance/
-*.sqlite
+*.sqlite*
