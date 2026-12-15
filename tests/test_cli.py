@@ -1,8 +1,15 @@
 import click
 import pytest
+from wtforms import ButtonField
+from wtforms import SubmitField
+from wtforms.csrf.core import CSRFTokenField
 
 from auth_server_playground.cli import main
+from auth_server_playground.forms import ClientForm
+from auth_server_playground.forms import PersonaForm
+from auth_server_playground.forms import ServerForm
 from auth_server_playground.models import db
+from auth_server_playground.store import current_document
 
 
 def test_run(monkeypatch, tmp_path, invoke):
@@ -47,3 +54,28 @@ def test_without_argument_shows_the_help(invoke):
 def test_help_creates_no_database(invoke, cli_database, path):
     assert invoke(*path, "--help").exit_code == 0
     assert not cli_database.exists()
+
+
+@pytest.mark.parametrize(
+    "make_form, path",
+    [
+        (ServerForm, ("server", "set")),
+        (lambda: ClientForm(current_document()), ("client", "create")),
+        (PersonaForm, ("persona", "create")),
+    ],
+)
+def test_each_form_field_has_an_option(app, make_form, path):
+    """A new field of the web interface needs its option."""
+    command = main
+    for name in path:
+        command = command.commands[name]
+
+    options = {parameter.name for parameter in command.params}
+    with app.test_request_context():
+        fields = {
+            field.name
+            for field in make_form()
+            if not isinstance(field, (SubmitField, ButtonField, CSRFTokenField))
+        }
+
+    assert fields <= options

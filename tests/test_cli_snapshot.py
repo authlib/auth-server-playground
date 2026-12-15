@@ -61,6 +61,15 @@ def test_export_to_a_wrong_path(invoke):
     assert "missing/snapshot.json" in result.stderr
 
 
+def test_export_of_a_lone_surrogate(invoke, cli_app, tmp_path):
+    result = invoke("persona", "create", "--extra-claims", '{"a": "\\ud800é"}')
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["claims"]["a"] == "\ud800é"
+    path = tmp_path / "snapshot.json"
+    assert invoke("snapshot", "export", str(path)).exit_code == 0
+    assert json.loads(path.read_text()) == stored(cli_app)
+
+
 def test_exported_file_is_private(invoke, tmp_path):
     path = tmp_path / "snapshot.json"
     invoke("snapshot", "export", str(path))

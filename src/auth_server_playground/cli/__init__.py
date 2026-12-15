@@ -9,6 +9,7 @@ from .. import create_app
 from .. import env_flag
 from .client import client_group
 from .key import key_group
+from .persona import persona_group
 from .server import server_group
 from .snapshot import snapshot_group
 
@@ -37,4 +38,5 @@ def run():
 main.add_command(server_group)
 main.add_command(key_group)
 main.add_command(client_group)
+main.add_command(persona_group)
 main.add_command(snapshot_group)

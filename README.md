@@ -33,6 +33,7 @@ Press CTRL+C to quit
 
 Open `http://127.0.0.1:3000/` to see the issuer and the discovery URLs.
 The web interface is at `http://127.0.0.1:3000/admin/`.
+The [command line](https://github.com/authlib/auth-server-playground/blob/main/docs/command-line.md) does the same.
 The server stores its data in a SQLite database in the Flask instance folder.
 At start, the server creates the missing tables, but it does not change the existing ones.
 After an update that changes a table, remove the database: the server creates a new one.
@@ -93,6 +94,7 @@ Enable it in **Server**, then in the client.
 - [Try OpenID Connect](https://github.com/authlib/auth-server-playground/blob/main/docs/openid-connect.md)
 - [Try the implicit and hybrid flows](https://github.com/authlib/auth-server-playground/blob/main/docs/implicit-hybrid.md)
 - [Try the OpenID Connect logouts](https://github.com/authlib/auth-server-playground/blob/main/docs/logout.md)
+- [Manage the server from the command line](https://github.com/authlib/auth-server-playground/blob/main/docs/command-line.md)
 - [Configuration](https://github.com/authlib/auth-server-playground/blob/main/docs/configuration.md): the environment variables, the client keys and the fetched URLs.
 - [Run in production](https://github.com/authlib/auth-server-playground/blob/main/docs/production.md): Granian and reverse proxies.
 - [Development](https://github.com/authlib/auth-server-playground/blob/main/docs/development.md): tests, Git hooks, translations and front-end dependencies.

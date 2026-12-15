@@ -11,6 +11,8 @@ The web interface has five sections:
 - **Personas**: the users of the server. The server checks no password: at the authorization endpoint, pick the persona to act as. Each persona has the standard claims of OpenID Connect. The persona page lists the consents of the persona, and revokes them.
 - **Snapshot**: export the configuration, the personas, the clients and the signing keys to a JSON file, and import such a file. The file holds the client secrets and the private keys: keep it private.
 
+The [command line](command-line.md) does the same.
+
 The server supports these grants and endpoints:
 
 - Authorization code grant, with PKCE (RFC 7636).
