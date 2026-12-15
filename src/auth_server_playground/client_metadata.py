@@ -331,6 +331,18 @@ def closed_value_errors(metadata, document, previous):
     return errors
 
 
+def is_valid_max_age(value):
+    """Tell whether the value is a number of seconds, of at most MAX_LIFETIME.
+
+    Authlib also accepts decimal numbers, and has no maximum.
+    """
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 <= value <= MAX_LIFETIME
+    )
+
+
 def format_errors(metadata, document, previous):
     """Return the errors of the URLs, the scopes, the keys and the maximum age.
 
@@ -376,9 +388,10 @@ def format_errors(metadata, document, previous):
             )
 
     max_age = metadata.get("default_max_age")
-    if max_age not in (None, previous.get("default_max_age")) and not (
-        isinstance(max_age, int) and 0 <= max_age <= MAX_LIFETIME
-    ):
+    if max_age not in (
+        None,
+        previous.get("default_max_age"),
+    ) and not is_valid_max_age(max_age):
         errors["default_max_age"] = f"A number of seconds, from 0 to {MAX_LIFETIME}."
 
     return errors

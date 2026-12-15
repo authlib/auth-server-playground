@@ -10,6 +10,7 @@ from joserfc.errors import JoseError
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
 from .client_metadata import grant_type_errors
+from .client_metadata import is_valid_max_age
 from .keys import KEY_TYPES
 from .keys import all_keys
 from .keys import ensure_keys
@@ -215,12 +216,7 @@ UNSUPPORTED_CLIENT_METADATA = (
 def check_openid_values(client_id, metadata):
     """Refuse the OpenID Connect values that the form or the signing cannot handle."""
     max_age = metadata.get("default_max_age")
-    # Authlib accepts any number here, including negative, NaN and Infinity.
-    if max_age is not None and not (
-        isinstance(max_age, int)
-        and not isinstance(max_age, bool)
-        and 0 <= max_age <= MAX_LIFETIME
-    ):
+    if max_age is not None and not is_valid_max_age(max_age):
         raise SnapshotError(
             f"Client {client_id!r}: default_max_age is a number of seconds, "
             f"from 0 to {MAX_LIFETIME}."

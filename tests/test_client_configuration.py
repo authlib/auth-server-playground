@@ -3,6 +3,8 @@ import pytest
 
 from auth_server_playground.models import Client
 from auth_server_playground.models import Token
+from auth_server_playground.models import db
+from auth_server_playground.settings import MAX_LIFETIME
 from tests.test_registration import REGISTRATION
 from tests.test_registration import register
 from tests.utils import REDIRECT_URI
@@ -241,3 +243,25 @@ def test_replace_with_inconsistent_types(testapp, registered):
         res.json["error_description"]
         == "The 'code' response type needs the 'authorization_code' grant type."
     )
+
+
+def test_replace_keeps_a_stored_max_age(app, testapp, registered):
+    """The client sends its whole registration back (RFC 7592 §2.2)."""
+    with app.app_context():
+        client = Client.query.filter_by(client_id=registered["client_id"]).one()
+        client.set_client_metadata(
+            {**client.client_metadata, "default_max_age": MAX_LIFETIME + 1}
+        )
+        db.session.commit()
+
+    for value, status in ((MAX_LIFETIME + 1, 200), (MAX_LIFETIME + 2, 400)):
+        testapp.put_json(
+            configuration_url(registered),
+            {
+                **REGISTRATION,
+                "client_id": registered["client_id"],
+                "default_max_age": value,
+            },
+            headers=headers_of(registered),
+            status=status,
+        )

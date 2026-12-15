@@ -17,11 +17,13 @@ from flask import url_for
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
 from .client_metadata import grant_type_errors
+from .client_metadata import is_valid_max_age
 from .client_metadata import sector_errors
 from .client_metadata import with_default_types
 from .metadata import current_metadata
 from .models import Client
 from .models import db
+from .settings import MAX_LIFETIME
 from .settings import SECRET_AUTH_METHODS
 from .snapshot import UNSUPPORTED_CLIENT_METADATA
 from .store import delete_client
@@ -69,6 +71,15 @@ def checked_metadata(metadata, server_metadata, allow_private_addresses, previou
     if unsupported := [key for key in UNSUPPORTED_CLIENT_METADATA if key in metadata]:
         raise InvalidClientMetadataError(
             f"The server does not support {', '.join(unsupported)}."
+        )
+
+    # The same limit as the snapshot import, so that an export imports again.
+    # A client sends its whole registration back, so its own value stays accepted.
+    max_age = metadata.get("default_max_age")
+    stored = (previous or {}).get("default_max_age")
+    if max_age not in (None, stored) and not is_valid_max_age(max_age):
+        raise InvalidClientMetadataError(
+            f"default_max_age is a number of seconds, from 0 to {MAX_LIFETIME}."
         )
 
     # Authlib checks the value only when the server publishes its list.

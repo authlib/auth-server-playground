@@ -3,6 +3,7 @@ import pytest
 from joserfc.jwk import RSAKey
 
 from auth_server_playground.models import Client
+from auth_server_playground.settings import MAX_LIFETIME
 from tests.utils import REDIRECT_URI
 from tests.utils import bearer
 from tests.utils import callback_params
@@ -470,3 +471,16 @@ def test_backchannel_logout_metadata_without_openid(testapp, configure):
     body = register(testapp, metadata).json
     assert "backchannel_logout_uri" not in body
     assert "backchannel_logout_session_required" not in body
+
+
+@pytest.mark.parametrize("value", [-1, MAX_LIFETIME + 1, 1.5, float("nan"), True])
+def test_invalid_default_max_age(testapp, value):
+    """The snapshot import refuses these values too."""
+    res = register(testapp, {"default_max_age": value}, status=400)
+    assert res.json["error"] == "invalid_client_metadata"
+    assert "default_max_age" in res.json["error_description"]
+
+
+def test_longest_default_max_age(testapp):
+    res = register(testapp, {"default_max_age": MAX_LIFETIME})
+    assert res.json["default_max_age"] == MAX_LIFETIME
