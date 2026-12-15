@@ -303,7 +303,8 @@ if [ "$rotate_keys" = true ]; then
         "configuration-filename": "*",
         "current-block": "",
         "condition": "VerifyNewJwksHasNewSigningKey",
-        "expected-result": "failure"
+        "expected-result": "failure",
+        "comment": "The runner starts the module before any key rotation. run.sh runs it again after a rotation."
     }]' "$expected_failures" > "$work/expected-failures.tmp"
     mv "$work/expected-failures.tmp" "$expected_failures"
 fi
