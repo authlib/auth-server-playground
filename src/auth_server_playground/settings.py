@@ -16,6 +16,8 @@ from authlib.oidc.core import UserInfo
 from authlib.oidc.discovery import OpenIDProviderMetadata
 from authlib.oidc.rpinitiated import OpenIDProviderMetadata as EndSessionMetadata
 
+from .outbound import is_web_url
+
 GRANT_TYPES = [
     "authorization_code",
     "implicit",
@@ -526,8 +528,8 @@ def _metadata_errors(metadata):
         errors["scopes_supported"] = "A list of scopes without spaces."
 
     issuer = metadata.get("issuer")
-    if issuer is not None and not isinstance(issuer, str):
-        errors["issuer"] = "A URL, or null."
+    if issuer is not None and not (isinstance(issuer, str) and is_web_url(issuer)):
+        errors["issuer"] = "An http or https URL, or null."
 
     for key in (
         "require_signed_request_object",

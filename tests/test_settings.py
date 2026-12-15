@@ -247,6 +247,8 @@ def test_response_modes_are_published():
         ("scopes_supported", ["two words"]),
         ("scopes_supported", "profile"),
         ("issuer", 42),
+        ("issuer", "nope"),
+        ("issuer", "ftp://server.test"),
         ("id_token_signing_alg_values_supported", ["EdDSA"]),
         ("id_token_signing_alg_values_supported", "RS256"),
     ],
@@ -1121,3 +1123,8 @@ def test_fill_initial_access_token(mode, token, filled):
     settings = {"registration": mode, "initial_access_token": token}
     fill_initial_access_token(settings)
     assert (settings["initial_access_token"] != token) is filled
+
+
+def test_issuer_is_a_url_with_insecure_transport(app):
+    """The test application sets AUTHLIB_INSECURE_TRANSPORT."""
+    assert "issuer" in errors_of(changed(metadata={"issuer": "nope"}))

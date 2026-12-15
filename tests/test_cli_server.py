@@ -97,7 +97,7 @@ def test_invalid_scope(invoke):
 
 
 def test_issuer_error_is_shown_once(invoke):
-    result = invoke("server", "set", "--issuer", "nope")
+    result = invoke("server", "set", "--issuer", "http://issuer.test")
     assert result.exit_code == 2
     assert result.stderr.count("--issuer: ") == 1
     assert "token_endpoint:" not in result.stderr
