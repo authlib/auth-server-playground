@@ -45,9 +45,10 @@ def fast_rsa_keys(monkeypatch, rsa_pool):
 
 
 @pytest.fixture(autouse=True)
-def secure_transport(monkeypatch):
-    """Ignore AUTHLIB_INSECURE_TRANSPORT from the shell. Tests set it when they need it."""
+def clean_environment(monkeypatch):
+    """Ignore the variables of a development shell. Tests set them when they need them."""
     monkeypatch.delenv("AUTHLIB_INSECURE_TRANSPORT", raising=False)
+    monkeypatch.delenv("FLASK_DEBUG", raising=False)
 
 
 @pytest.fixture
