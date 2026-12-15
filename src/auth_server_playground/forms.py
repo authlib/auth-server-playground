@@ -86,6 +86,7 @@ from .settings import fill_initial_access_token
 from .settings import inactive_keys
 from .settings import invalid_scopes
 from .settings import is_oidc_enabled
+from .settings import load_json
 from .store import current_document
 from .store import save_client
 
@@ -1354,8 +1355,8 @@ class PersonaForm(BaseForm):
 
     def validate_extra_claims(self, field):
         try:
-            claims = json.loads(field.data.strip() or "{}")
-        except json.JSONDecodeError as error:
+            claims = load_json(field.data.strip() or "{}")
+        except ValueError as error:
             raise ValidationError(str(error)) from None
 
         if not isinstance(claims, dict):

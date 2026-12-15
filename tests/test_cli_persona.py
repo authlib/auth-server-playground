@@ -103,7 +103,9 @@ def test_extra_claims_replace_the_previous_ones(invoke, cli_app):
     assert claims(cli_app) == before
 
 
-@pytest.mark.parametrize("value", ["nope", "[]", '{"name": "Carol"}'])
+@pytest.mark.parametrize(
+    "value", ["nope", "[]", '{"a": NaN}', '{"a": 1e999}', '{"name": "Carol"}']
+)
 def test_wrong_extra_claims(invoke, cli_app, value):
     before = claims(cli_app)
     result = invoke("persona", "set", "alice", "--extra-claims", value)

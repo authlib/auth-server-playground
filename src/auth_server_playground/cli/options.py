@@ -9,6 +9,7 @@ import click
 
 from .. import create_app
 from ..models import db
+from ..settings import load_json
 
 
 class Number(click.ParamType):
@@ -36,7 +37,7 @@ class JsonObject(click.ParamType):
             return value
 
         try:
-            data = json.loads(self.read(value))
+            data = load_json(self.read(value))
         except (OSError, ValueError, RecursionError) as error:
             self.fail(str(error), param, ctx)
 

@@ -453,6 +453,13 @@ def test_time_zone_error_goes_on_the_query_input(testapp, persona):
     assert res.html.select_one("#wrap-zoneinfo label")["id"] == "zoneinfo-label"
 
 
+def test_extra_claims_refuse_nan(testapp):
+    """NaN is not JSON (RFC 8259 §6)."""
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    form["extra_claims"] = '{"a": NaN}'
+    assert text(form.submit(), "#extra_claims-error")
+
+
 @pytest.mark.parametrize("name", ["profile", "website", "picture"])
 def test_claim_that_is_not_a_web_url(testapp, name):
     form = testapp.get("/admin/en/personas/new").forms["persona"]

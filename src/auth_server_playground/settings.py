@@ -5,6 +5,7 @@ document.
 """
 
 import copy
+import json
 import re
 import secrets
 
@@ -172,6 +173,13 @@ LIST_CHOICES = {
 
 #: The syntax of a scope-token (RFC 6749 §3.3).
 SCOPE_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
+
+
+def load_json(text):
+    """Read JSON. Raise ValueError for NaN and Infinity (RFC 8259 §6)."""
+    data = json.loads(text)
+    json.dumps(data, allow_nan=False)
+    return data
 
 
 def invalid_scopes(scopes, stored=()):
