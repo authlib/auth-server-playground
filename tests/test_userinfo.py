@@ -41,6 +41,12 @@ def test_userinfo_post_with_the_header(logged_in, client):
     assert res.json == {"sub": COMPLETE_SUB}
 
 
+def test_userinfo_post_with_the_token_in_the_body(logged_in, client):
+    token = access_token(logged_in, client, "openid")
+    res = logged_in.post("/oauth/userinfo", {"access_token": token})
+    assert res.json == {"sub": COMPLETE_SUB}
+
+
 def test_userinfo_needs_the_openid_scope(logged_in, client):
     token = access_token(logged_in, client, "profile")
     res = logged_in.get("/oauth/userinfo", headers=bearer(token), status=403)

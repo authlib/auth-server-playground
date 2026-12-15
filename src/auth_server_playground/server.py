@@ -12,6 +12,7 @@ from authlib.oauth2.form_post import FormPost
 from authlib.oauth2.multiple_response_types import MultipleResponseTypes
 from authlib.oauth2.rfc6749 import InvalidClientError
 from authlib.oauth2.rfc6749 import grants
+from authlib.oauth2.rfc6750 import FormEncodedBodyToken
 from authlib.oauth2.rfc7636 import CodeChallenge
 from authlib.oauth2.rfc9207 import IssuerParameter
 from authlib.oidc.backchannel import SessionIDClaimMixin
@@ -735,3 +736,4 @@ require_oauth = ResourceProtector()
 require_oauth.register_token_validator(
     create_bearer_token_validator(db.session, Token)()
 )
+require_oauth.register_extension(FormEncodedBodyToken())
