@@ -43,5 +43,5 @@ docker-compose.yml
 !example.env
 
 # Local data
-instance/
-*.sqlite*
+**/instance/
+**/*.sqlite*
