@@ -65,6 +65,9 @@ services:
       PROXY_FIX: "true"
       INITIAL_SNAPSHOT: /conformance/snapshot.json
       SSL_CERT_FILE: /conformance/suite.crt
+    ports:
+      # For the management API, which run.sh calls from the host.
+      - "127.0.0.1:8445:3000"
     volumes:
       - ./snapshot.json:/conformance/snapshot.json:ro
       - ./tls/suite.crt:/conformance/suite.crt:ro

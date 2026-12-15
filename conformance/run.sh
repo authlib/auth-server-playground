@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
 # Run OpenID Foundation plans against the playground.
-# Usage: conformance/run.sh [--keep] [plan...]
+# Usage: conformance/run.sh [--keep] [--remote] [plan...]
+#        conformance/run.sh [--remote] --plan <id> [module...]
 # Without a plan, it runs them all, in the order of PLAN_ORDER.
 # --keep leaves the containers running, to read the logs at
 # https://localhost.emobix.co.uk:8443.
+# --remote runs the plans on the suite at CONFORMANCE_SERVER, with the token
+# CONFORMANCE_TOKEN, against the playground at CONFORMANCE_TARGET. The suite
+# registers its own clients there.
+# --plan runs modules again in an existing plan of the suite. Without a
+# module, it runs again the modules that need attention. A module may carry
+# a variant, as the runner prints it: name[key=value]. Locally, the stack of
+# a run with --keep must still be running.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -49,33 +57,81 @@ declare -A CONFIGS=(
     [rp-initiated-logout]=dynamic.json
     [backchannel-logout]=dynamic.json
 )
-USAGE="Usage: conformance/run.sh [--keep] [plan...]
+USAGE="Usage: conformance/run.sh [--keep] [--remote] [plan...]
+       conformance/run.sh [--remote] --plan <id> [module...]
 Plans: ${PLAN_ORDER[*]}"
-SUITE_URL=https://localhost.emobix.co.uk:8443/
 STOP_COMMAND="docker compose -f conformance/compose.yaml down --volumes"
 
 keep=false
-selected=()
-for argument in "$@"; do
-    case $argument in
+remote=false
+plan_id=
+arguments=()
+while [ $# -gt 0 ]; do
+    case $1 in
         --keep) keep=true ;;
-        *)
-            if [ -z "${PLANS[$argument]+set}" ]; then
+        --remote) remote=true ;;
+        --plan)
+            if [ $# -lt 2 ]; then
                 echo "$USAGE" >&2
                 exit 2
             fi
-            selected+=("$argument")
+            plan_id=$2
+            shift
             ;;
+        -*)
+            echo "$USAGE" >&2
+            exit 2
+            ;;
+        *) arguments+=("$1") ;;
     esac
+    shift
 done
-if [ ${#selected[@]} -eq 0 ]; then
-    selected=("${PLAN_ORDER[@]}")
+
+selected=()
+if [ -z "$plan_id" ]; then
+    for argument in "${arguments[@]}"; do
+        if [ -z "${PLANS[$argument]+set}" ]; then
+            echo "$USAGE" >&2
+            exit 2
+        fi
+        selected+=("$argument")
+    done
+    if [ ${#selected[@]} -eq 0 ]; then
+        selected=("${PLAN_ORDER[@]}")
+    fi
+elif [ "$keep" = true ]; then
+    echo "--keep has no effect with --plan: the stack keeps running." >&2
+    exit 2
 fi
 
-plan_arguments=()
-for name in "${selected[@]}"; do
-    plan_arguments+=("${PLANS[$name]}" "${CONFIGS[$name]}")
-done
+if [ "$remote" = true ]; then
+    if [ "$keep" = true ]; then
+        echo "--keep has no effect with --remote." >&2
+        exit 2
+    fi
+    if [ -z "${CONFORMANCE_TOKEN:-}" ] || [ -z "${CONFORMANCE_TARGET:-}" ]; then
+        echo "--remote needs CONFORMANCE_TOKEN and CONFORMANCE_TARGET." >&2
+        exit 2
+    fi
+    SUITE_URL=${CONFORMANCE_SERVER:-https://www.certification.openid.net/}
+    SUITE_URL=${SUITE_URL%/}/
+    TARGET=${CONFORMANCE_TARGET%/}
+    ADMIN_URL=$TARGET/
+    runner_env=(
+        CONFORMANCE_SERVER="$SUITE_URL"
+        CONFORMANCE_SERVER_MTLS="${CONFORMANCE_SERVER_MTLS:-$SUITE_URL}"
+    )
+else
+    SUITE_URL=https://localhost.emobix.co.uk:8443/
+    TARGET=https://playground
+    # The playground port that compose.yaml publishes on the host.
+    ADMIN_URL=http://127.0.0.1:8445/
+    runner_env=(
+        CONFORMANCE_SERVER="$SUITE_URL"
+        CONFORMANCE_SERVER_MTLS=https://localhost.emobix.co.uk:8444/
+        CONFORMANCE_DEV_MODE=1
+    )
+fi
 
 # The runner files come from the tag of the suite image in compose.yaml.
 # The image may also carry a digest: registry/name:tag@sha256:...
@@ -93,13 +149,6 @@ esac
 RAW_URL=https://gitlab.com/openid/conformance-suite/-/raw/$SUITE_TAG/scripts
 CACHE=.cache/$SUITE_TAG
 
-# A second run would reuse the containers of the first one, then remove them.
-if [ -n "$(docker compose ps --all --quiet)" ]; then
-    echo "A conformance stack already exists. Stop it with:" >&2
-    echo "$STOP_COMMAND" >&2
-    exit 1
-fi
-
 # The runner loads the client certificates of this folder. The plans of this
 # script need none.
 mkdir -p "$CACHE/certs-keys"
@@ -111,17 +160,63 @@ for file in run-test-plan.py conformance.py test_plan_parser.py; do
     fi
 done
 
+# The plans as the suite knows them. On a remote suite, they register their
+# clients.
+plan_spec() {
+    if [ "$remote" = true ]; then
+        echo "${PLANS[$1]//client_registration=static_client/client_registration=dynamic_client}"
+    else
+        echo "${PLANS[$1]}"
+    fi
+}
+
+# Run modules again in a plan of the suite, with the expected files of the
+# plans of this script.
+run_resume() {
+    local plans=() name
+    for name in "${PLAN_ORDER[@]}"; do
+        plans+=("$name=$(plan_spec "$name")")
+    done
+    mkdir -p results
+    env "${runner_env[@]}" PYTHONPATH="$CACHE" \
+        uv run --only-group conformance python resume.py \
+        --plans "${plans[@]}" \
+        --expected-failures expected-failures \
+        --expected-skips expected-skips \
+        --export-dir results \
+        --admin-url "$ADMIN_URL" \
+        "$@"
+}
+
+if [ -n "$plan_id" ]; then
+    if [ "$remote" = false ] && [ -z "$(docker compose ps --status running --quiet server)" ]; then
+        echo "No suite is running. Run the plans with --keep first." >&2
+        exit 1
+    fi
+    run_resume --plan "$plan_id" -- "${arguments[@]}"
+    exit
+fi
+
+# A second run would reuse the containers of the first one, then remove them.
+if [ "$remote" = false ] && [ -n "$(docker compose ps --all --quiet)" ]; then
+    echo "A conformance stack already exists. Stop it with:" >&2
+    echo "$STOP_COMMAND" >&2
+    exit 1
+fi
+
 # The suite nginx certificate has no SAN, so the playground cannot fetch
 # the suite URLs (jwks_uri, sector_identifier_uri, request_uri). Each run
 # makes a new certificate. It lasts 30 days, so a stack kept with --keep
 # still works the next days. The playground trusts it with SSL_CERT_FILE.
-mkdir -p tls
-if ! output=$(openssl req -x509 -newkey rsa:2048 -nodes -days 30 \
-    -subj "/CN=localhost.emobix.co.uk" \
-    -addext "subjectAltName=DNS:localhost.emobix.co.uk" \
-    -keyout tls/suite.key -out tls/suite.crt 2>&1); then
-    printf '%s\n' "$output" >&2
-    exit 1
+if [ "$remote" = false ]; then
+    mkdir -p tls
+    if ! output=$(openssl req -x509 -newkey rsa:2048 -nodes -days 30 \
+        -subj "/CN=localhost.emobix.co.uk" \
+        -addext "subjectAltName=DNS:localhost.emobix.co.uk" \
+        -keyout tls/suite.key -out tls/suite.crt 2>&1); then
+        printf '%s\n' "$output" >&2
+        exit 1
+    fi
 fi
 
 # The runner does not create its export folder.
@@ -132,6 +227,9 @@ stop() {
     local status=$?
     trap - EXIT INT TERM
     rm -rf "${work:-}"
+    if [ "$remote" = true ]; then
+        exit "$status"
+    fi
     if [ "$status" -ne 0 ]; then
         docker compose logs --no-color app caddy server nginx > results/compose.log 2>&1 || true
         echo "The container logs are in conformance/results/compose.log." >&2
@@ -149,9 +247,30 @@ trap stop EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+work=$(mktemp -d)
+
+# The configs hold {TARGET}, the URL of the tested playground. The runner
+# replaces {BASEURL} with the URL of the suite.
+for config in config.json dynamic.json; do
+    jq --arg target "$TARGET" \
+        'walk(if type == "string" then gsub("\\{TARGET\\}"; $target) else . end)' \
+        "$config" > "$work/$config"
+done
+
+# dynamic.json has no alias, so its plans run their modules in parallel.
+# On a remote suite, every plan uses dynamic.json and registers its clients.
+plan_arguments=()
+for name in "${selected[@]}"; do
+    if [ "$remote" = true ]; then
+        plan_arguments+=("$(plan_spec "$name")" "$work/dynamic.json")
+    else
+        plan_arguments+=("$(plan_spec "$name")" "$work/${CONFIGS[$name]}")
+    fi
+done
+
 # Each plan has its own expected results. A plan with no entry has no file.
 # The runner reports the entries of the plans it did not run as unused.
-work=$(mktemp -d)
+# The configs are copies, so the entries match any configuration file.
 expected_failures=$work/expected-failures.json
 expected_skips=$work/expected-skips.json
 for kind in failures skips; do
@@ -164,29 +283,64 @@ for kind in failures skips; do
     if [ ${#files[@]} -eq 0 ]; then
         echo "[]" > "$work/expected-$kind.json"
     else
-        jq -s add "${files[@]}" > "$work/expected-$kind.json"
+        jq -s 'add | map(.["configuration-filename"] = "*")' "${files[@]}" > "$work/expected-$kind.json"
     fi
 done
 
-docker compose up --build --detach --wait
-
-echo "Waiting for the suite..."
-tries=0
-until curl --fail --silent --insecure --max-time 5 --output /dev/null "$SUITE_URL"; do
-    tries=$((tries + 1))
-    if [ "$tries" -ge 90 ]; then
-        echo "The suite did not start." >&2
-        exit 1
+# The Dynamic plans have oidcc-server-rotate-keys. The runner starts it before
+# any key rotation, so it fails. After the runner, resume.py runs it again
+# after a rotation, and there it must pass.
+rotate_keys=false
+for name in "${selected[@]}"; do
+    if [[ $name == dynamic* ]]; then
+        rotate_keys=true
     fi
-    sleep 2
 done
+if [ "$rotate_keys" = true ]; then
+    jq '. + [{
+        "test-name": "oidcc-server-rotate-keys",
+        "variant": "*",
+        "configuration-filename": "*",
+        "current-block": "",
+        "condition": "VerifyNewJwksHasNewSigningKey",
+        "expected-result": "failure"
+    }]' "$expected_failures" > "$work/expected-failures.tmp"
+    mv "$work/expected-failures.tmp" "$expected_failures"
+fi
 
-CONFORMANCE_SERVER=$SUITE_URL \
-CONFORMANCE_SERVER_MTLS=https://localhost.emobix.co.uk:8444/ \
-CONFORMANCE_DEV_MODE=1 \
-uv run --only-group conformance python "$CACHE/run-test-plan.py" \
+if [ "$remote" = false ]; then
+    docker compose up --build --detach --wait
+
+    echo "Waiting for the suite..."
+    tries=0
+    until curl --fail --silent --insecure --max-time 5 --output /dev/null "$SUITE_URL"; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 90 ]; then
+            echo "The suite did not start." >&2
+            exit 1
+        fi
+        sleep 2
+    done
+fi
+
+env "${runner_env[@]}" uv run --only-group conformance python "$CACHE/run-test-plan.py" \
     --expected-failures-file "$expected_failures" \
     --expected-skips-file "$expected_skips" \
     --export-dir results \
     --verbose \
-    "${plan_arguments[@]}"
+    "${plan_arguments[@]}" | tee "$work/runner.log"
+
+if [ "$rotate_keys" = false ]; then
+    exit 0
+fi
+
+# Without the entry above, only rotate-keys needs attention in the plans.
+mapfile -t plan_ids < <(grep -o 'plan-detail.html?plan=[A-Za-z0-9]*' "$work/runner.log" |
+    cut -d= -f2 | awk '!seen[$0]++')
+failed=false
+for id in "${plan_ids[@]}"; do
+    run_resume --plan "$id" || failed=true
+done
+if [ "$failed" = true ]; then
+    exit 1
+fi

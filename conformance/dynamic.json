@@ -1,8 +1,7 @@
 {
-  "alias": "auth-server-playground",
-  "description": "auth-server-playground, built from source",
+  "description": "auth-server-playground at {TARGET}",
   "server": {
-    "discoveryUrl": "https://playground/.well-known/openid-configuration"
+    "discoveryUrl": "{TARGET}/.well-known/openid-configuration"
   },
   "client": {
     "client_name": "first-openid-client",
@@ -14,11 +13,11 @@
   },
   "browser": [
     {
-      "match": "https://playground/oauth/authorize*",
+      "match": "{TARGET}/oauth/authorize*",
       "tasks": [
         {
           "task": "Select the persona",
-          "match": "https://playground/interaction/persona*",
+          "match": "{TARGET}/interaction/persona*",
           "optional": true,
           "commands": [
             ["click", "id", "persona-0"],
@@ -27,7 +26,7 @@
         },
         {
           "task": "Accept",
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "optional": true,
           "commands": [
             ["click", "id", "accept"]
@@ -35,7 +34,7 @@
         },
         {
           "task": "Verify Complete",
-          "match": "https://localhost.emobix.co.uk:8443/test/a/auth-server-playground/callback*",
+          "match": "{BASEURL}test/*/callback*",
           "commands": [
             ["wait", "id", "submission_complete", 10]
           ]
@@ -43,11 +42,11 @@
       ]
     },
     {
-      "match": "https://playground/oauth/end-session*",
+      "match": "{TARGET}/oauth/end-session*",
       "tasks": [
         {
           "task": "Confirm the logout",
-          "match": "https://playground/oauth/end-session*",
+          "match": "{TARGET}/oauth/end-session*",
           "optional": true,
           "commands": [
             ["click", "id", "confirm", "optional"]
@@ -55,7 +54,7 @@
         },
         {
           "task": "Capture the final page",
-          "match": "https://playground/oauth/end-session*",
+          "match": "{TARGET}/oauth/end-session*",
           "optional": true,
           "commands": [
             ["wait", "xpath", "//*", 10, "You are logged out|invalid_request", "update-image-placeholder"]
@@ -68,11 +67,11 @@
     "oidcc-prompt-login": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Select the persona",
-              "match": "https://playground/interaction/persona*",
+              "match": "{TARGET}/interaction/persona*",
               "optional": true,
               "commands": [
                 ["wait", "xpath", "//*", 10, "Choose a persona", "update-image-placeholder-optional"],
@@ -82,7 +81,7 @@
             },
             {
               "task": "Accept",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "optional": true,
               "commands": [
                 ["click", "id", "accept"]
@@ -90,7 +89,7 @@
             },
             {
               "task": "Verify Complete",
-              "match": "https://localhost.emobix.co.uk:8443/test/a/auth-server-playground/callback*",
+              "match": "{BASEURL}test/*/callback*",
               "commands": [
                 ["wait", "id", "submission_complete", 10]
               ]
@@ -102,11 +101,11 @@
     "oidcc-max-age-1": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Select the persona",
-              "match": "https://playground/interaction/persona*",
+              "match": "{TARGET}/interaction/persona*",
               "optional": true,
               "commands": [
                 ["wait", "xpath", "//*", 10, "Choose a persona", "update-image-placeholder-optional"],
@@ -116,7 +115,7 @@
             },
             {
               "task": "Accept",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "optional": true,
               "commands": [
                 ["click", "id", "accept"]
@@ -124,7 +123,7 @@
             },
             {
               "task": "Verify Complete",
-              "match": "https://localhost.emobix.co.uk:8443/test/a/auth-server-playground/callback*",
+              "match": "{BASEURL}test/*/callback*",
               "commands": [
                 ["wait", "id", "submission_complete", 10]
               ]
@@ -136,11 +135,11 @@
     "oidcc-response-type-missing": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect a missing response type error",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "unsupported_response_type|invalid_request", "update-image-placeholder"]
               ]
@@ -152,11 +151,11 @@
     "oidcc-ensure-registered-redirect-uri": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect a redirect URI error",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "invalid_request", "update-image-placeholder"]
               ]
@@ -168,11 +167,11 @@
     "oidcc-ensure-redirect-uri-in-authorization-request": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect a redirect URI error",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "invalid_request", "update-image-placeholder"]
               ]
@@ -184,11 +183,11 @@
     "oidcc-redirect-uri-query-added": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect a redirect URI error",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "invalid_request", "update-image-placeholder"]
               ]
@@ -200,11 +199,11 @@
     "oidcc-redirect-uri-query-mismatch": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect a redirect URI error",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "invalid_request", "update-image-placeholder"]
               ]
@@ -216,11 +215,11 @@
     "oidcc-registration-logo-uri": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect the persona page with the client details",
-              "match": "https://playground/interaction/persona*",
+              "match": "{TARGET}/interaction/persona*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "Choose a persona", "update-image-placeholder"]
               ]
@@ -232,11 +231,11 @@
     "oidcc-registration-policy-uri": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect the persona page with the client details",
-              "match": "https://playground/interaction/persona*",
+              "match": "{TARGET}/interaction/persona*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "Choose a persona", "update-image-placeholder"]
               ]
@@ -248,11 +247,11 @@
     "oidcc-registration-tos-uri": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Expect the persona page with the client details",
-              "match": "https://playground/interaction/persona*",
+              "match": "{TARGET}/interaction/persona*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "Choose a persona", "update-image-placeholder"]
               ]
@@ -264,11 +263,11 @@
     "oidcc-rp-initiated-logout-no-id-token-hint": {
       "browser": [
         {
-          "match": "https://playground/oauth/authorize*",
+          "match": "{TARGET}/oauth/authorize*",
           "tasks": [
             {
               "task": "Select the persona",
-              "match": "https://playground/interaction/persona*",
+              "match": "{TARGET}/interaction/persona*",
               "optional": true,
               "commands": [
                 ["click", "id", "persona-0"],
@@ -277,7 +276,7 @@
             },
             {
               "task": "Accept",
-              "match": "https://playground/oauth/authorize*",
+              "match": "{TARGET}/oauth/authorize*",
               "optional": true,
               "commands": [
                 ["click", "id", "accept"]
@@ -285,7 +284,7 @@
             },
             {
               "task": "Verify Complete",
-              "match": "https://localhost.emobix.co.uk:8443/test/a/auth-server-playground/callback*",
+              "match": "{BASEURL}test/*/callback*",
               "commands": [
                 ["wait", "id", "submission_complete", 10]
               ]
@@ -293,11 +292,11 @@
           ]
         },
         {
-          "match": "https://playground/oauth/end-session*",
+          "match": "{TARGET}/oauth/end-session*",
           "tasks": [
             {
               "task": "Expect the logout confirmation page",
-              "match": "https://playground/oauth/end-session*",
+              "match": "{TARGET}/oauth/end-session*",
               "commands": [
                 ["wait", "xpath", "//*", 10, "asks to log you out", "update-image-placeholder"]
               ]

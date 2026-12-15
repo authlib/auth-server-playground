@@ -24,6 +24,8 @@ Give plan names to run only some plans:
 conformance/run.sh basic dynamic
 ```
 
+`just conformance` runs the same script, with the same arguments.
+
 The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit`, `formpost-hybrid`, `rp-initiated-logout` and `backchannel-logout`.
 Without a name, the script runs all of them, in this order.
 An unknown name prints the usage and exits with 2.
@@ -33,6 +35,7 @@ The script does these steps:
 1. Download the suite runner, `run-test-plan.py` and its two modules, into `conformance/.cache/`.
 2. Make a TLS certificate for the suite nginx, into `conformance/tls/`.
 3. Build the playground image from the `Dockerfile`, and start the suite, its database, its nginx proxy, the playground and Caddy.
+   The playground also listens on `127.0.0.1:8445`, for its management API.
 4. Wait for the suite.
 5. Run the plans you chose, or all of them.
    `config` is the Config plan.
@@ -44,8 +47,12 @@ The script does these steps:
    `formpost-basic`, `formpost-implicit` and `formpost-hybrid` are the Form Post plans of the same three flows.
    `rp-initiated-logout` is the RP-Initiated Logout plan, with dynamic registration and the `code` response type.
    `backchannel-logout` is the Back-Channel Logout plan, with the same variants.
+   The plans with static clients run one module at a time.
+   The plans with dynamic registration run three modules at a time, two plans at once, next to the plans with static clients.
 6. Compare the results with the expected files of the plans that ran.
-7. Stop and remove the containers.
+7. If the Dynamic plans ran, run `oidcc-server-rotate-keys` again in each of them, after a key rotation.
+   This step needs the results of the previous step to match the expected files.
+8. Stop and remove the containers.
 
 The script refuses to start when the containers of a previous run still exist, for example after `--keep`.
 It prints the command that stops them.
@@ -53,7 +60,7 @@ It prints the command that stops them.
 The script exits with 0 only when the results match the expected files.
 A failure or a warning that is not in the expected failures of the plan fails the run.
 An entry that no longer happens also fails the run.
-With the images in the Docker cache, a run takes one to three minutes.
+With the images in the Docker cache, a run of all the plans takes about eight minutes.
 The first run also pulls about 1.5 GB of suite images and builds the playground image.
 
 The suite publishes ports 8443 and 8444 on `127.0.0.1`.
@@ -105,10 +112,10 @@ Some modules need a screenshot that a person reviews for a certification.
 The browser commands of `config.json` and `dynamic.json` capture the page, and these modules end with `REVIEW`.
 The runner counts `REVIEW` as passed.
 
-Each Dynamic plan has five of them.
+Each Dynamic plan has six of them.
 A person must check their screenshots for a certification:
 
-- `oidcc-redirect-uri-query-mismatch` and `oidcc-redirect-uri-query-added`: the playground shows an error page.
+- `oidcc-ensure-redirect-uri-in-authorization-request`, `oidcc-redirect-uri-query-mismatch` and `oidcc-redirect-uri-query-added`: the playground shows an error page.
 - `oidcc-registration-logo-uri`, `oidcc-registration-policy-uri` and `oidcc-registration-tos-uri`: the persona page shows the client details.
 
 The RP-Initiated Logout plan has eight of them.
@@ -128,6 +135,63 @@ Its logout module checks the logout token that the playground sends to the suite
 Then it checks the redirection to the `post_logout_redirect_uri`.
 The playground posts the logout token to the suite nginx, at a private address.
 It trusts the nginx certificate of `conformance/tls/`, and `snapshot.json` allows the private addresses with `outbound_private_addresses`.
+
+## Run the plans on a remote suite
+
+The plans can also run on a remote suite, such as the [certification instance](https://www.certification.openid.net/), against a deployed playground.
+Create an API token in the interface of the suite, then run:
+
+```bash
+CONFORMANCE_TOKEN=<token> CONFORMANCE_TARGET=https://auth-server.example \
+    conformance/run.sh --remote hybrid
+```
+
+`just conformance-remote hybrid` runs the same command.
+
+- `CONFORMANCE_TARGET` is the URL of the playground under test. It is required.
+- `CONFORMANCE_TOKEN` is the API token of the suite. It is required.
+- `CONFORMANCE_SERVER` is the URL of the suite. It defaults to `https://www.certification.openid.net/`.
+
+With `--remote`, the script starts no container, and checks the TLS certificate of the suite.
+Every plan registers its clients with dynamic registration, and uses `dynamic.json`.
+This config has no alias, so the suite runs three modules of a plan at a time.
+
+The playground under test needs these settings:
+
+- dynamic client registration open to any client;
+- PKCE required for public clients only;
+- end session and back-channel logout enabled, for the logout plans.
+
+The script rotates the keys of the playground with `POST /admin/api/keys/rotate`, for `oidcc-server-rotate-keys`.
+The playground under test must accept this request from the machine that runs the script.
+
+## Run modules again in a plan
+
+A certification needs one plan where every module passes.
+`--plan` runs modules again in an existing plan, instead of creating a new plan:
+
+```bash
+conformance/run.sh --remote --plan <plan id>
+conformance/run.sh --remote --plan <plan id> oidcc-server-rotate-keys
+conformance/run.sh --remote --plan <plan id> "oidcc-userinfo-get[response_type=code id_token]"
+```
+
+The plan id is in the `plan-detail.html` link that the script prints.
+
+- Without a module, the script runs again each module that did not finish, or whose failures, warnings or skip are not in the expected files.
+- A module name runs again this module in every variant of the plan.
+  Add the variant keys, as the script prints them, to choose some variants only.
+
+Before it starts `oidcc-server-rotate-keys`, the script rotates the keys of the playground.
+It runs this module after the other modules.
+
+Then the script lists the modules of the plan that still need attention.
+When it ran modules again, it exports the plan to `conformance/results/`.
+It exits with 0 when no module needs attention.
+It refuses a plan that is published for certification.
+
+Without `--remote`, `--plan` uses the local suite.
+The suite must still run: start the first run with `--keep`.
 
 ## Update the suite version
 
@@ -163,6 +227,7 @@ If several plans run the module, copy the entry into each file.
 Keep every key of the variant that the script prints, such as `response_mode`.
 An entry with fewer keys also matches the modules of other plans, and a run of these plans then reports the other entry as unused.
 Each entry gives the test module, its variant, the block, the condition and the expected result.
+`run.sh` ignores its `configuration-filename`: the file of the plan already limits the entry.
 Its `comment` says why the result happens.
 It only lists Authlib gaps, limits of the bench, and the features that the playground does not support yet.
 Any other failure that comes from the playground gets a fix, not an entry.
@@ -175,13 +240,9 @@ When an Authlib release fixes a finding:
 3. Remove these entries from the files of `expected-failures/`.
 4. Run `conformance/run.sh` again. It exits with 0.
 
-Each Dynamic plan has these expected failures.
-The files `dynamic.json` and `dynamic-<response type>.json` hold the same entries, with the `response_type` of the plan:
-
-- `oidcc-ensure-redirect-uri-in-authorization-request`, two entries: Authlib accepts an OpenID request without `redirect_uri` (Authlib #712).
-  The browser never sees the expected error page.
-- `oidcc-server-rotate-keys`: the module needs a key rotation before it starts, and the runner starts it at once.
-  The suite's own CI expects this failure.
+No file holds the failure of `oidcc-server-rotate-keys`.
+The runner starts this module before any key rotation, so `run.sh` gives the runner an expected failure for it.
+Then `run.sh` runs the module again after a rotation, without this entry.
 
 To add an entry, copy the template that the script prints into the file of the plan, and replace its `comment`.
 To add a file, create `expected-failures/<plan>.json` with a JSON list.
