@@ -10,6 +10,7 @@ from auth_server_playground.settings import InvalidDocument
 from auth_server_playground.settings import claims_supported
 from auth_server_playground.settings import default_document
 from auth_server_playground.settings import default_response_mode
+from auth_server_playground.settings import fill_initial_access_token
 from auth_server_playground.settings import grant_types_of
 from auth_server_playground.settings import inactive_keys
 from auth_server_playground.settings import is_oidc_enabled
@@ -1110,3 +1111,13 @@ def test_assertion_algorithms_serve_the_revocation_endpoint():
     metadata = published_metadata(document, "https://server.test", URLS)
     assert "revocation_endpoint_auth_signing_alg_values_supported" in metadata
     assert "token_endpoint_auth_signing_alg_values_supported" not in metadata
+
+
+@pytest.mark.parametrize(
+    "mode, token, filled",
+    [("open", None, False), ("token", None, True), ("token", "kept", False)],
+)
+def test_fill_initial_access_token(mode, token, filled):
+    settings = {"registration": mode, "initial_access_token": token}
+    fill_initial_access_token(settings)
+    assert (settings["initial_access_token"] != token) is filled

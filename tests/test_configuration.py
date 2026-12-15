@@ -6,6 +6,9 @@ from authlib.oauth2.rfc7636 import create_s256_code_challenge
 from auth_server_playground import keys
 from auth_server_playground.models import Token
 from auth_server_playground.models import db
+from auth_server_playground.store import current_document
+from auth_server_playground.store import renew_initial_access_token
+from auth_server_playground.store import reset_document
 from auth_server_playground.store import settings_row
 from tests.conftest import make_client
 from tests.utils import REDIRECT_URI
@@ -357,3 +360,19 @@ def test_revocation_methods_are_configurable(app, testapp, client, configure):
         },
     )
     testapp.get("/api/resource", headers=bearer(post_token["access_token"]), status=401)
+
+
+def test_reset_document_keeps_the_pairwise_salt(app, configure):
+    configure(settings={"access_token_lifetime": 60})
+    with app.app_context():
+        salt = current_document()["settings"]["pairwise_salt"]
+        settings = reset_document()["settings"]
+        assert settings == current_document()["settings"]
+        assert settings["pairwise_salt"] == salt
+        assert settings["access_token_lifetime"] == 3600
+
+
+def test_renew_initial_access_token(app):
+    with app.app_context():
+        token = renew_initial_access_token()
+        assert current_document()["settings"]["initial_access_token"] == token

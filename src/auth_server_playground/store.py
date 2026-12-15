@@ -106,6 +106,43 @@ def save_document(document):
     db.session.commit()
 
 
+def reset_document():
+    """Restore the default document, and return it."""
+    document = default_document()
+    # A new salt would change the sub of every pairwise client.
+    document["settings"]["pairwise_salt"] = current_document()["settings"][
+        "pairwise_salt"
+    ]
+    save_document(document)
+    return document
+
+
+def renew_initial_access_token():
+    """Replace the initial access token, and return the new one."""
+    document = current_document()
+    token = secrets.token_urlsafe(32)
+    document["settings"]["initial_access_token"] = token
+    save_document(document)
+    return token
+
+
+def regenerate_secret(client):
+    """Replace the secret of a client that has one."""
+    client.client_secret = secrets.token_urlsafe(36)
+    db.session.commit()
+
+
+def delete_persona(persona):
+    """Delete the persona. The model also deletes its codes, tokens and consents."""
+    db.session.delete(persona)
+    db.session.commit()
+
+
+def revoke_consent(consent):
+    db.session.delete(consent)
+    db.session.commit()
+
+
 def save_client(metadata, client=None, client_id=None):
     """Create or update the client, and return it."""
     if client is None:

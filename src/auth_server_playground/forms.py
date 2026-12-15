@@ -1,6 +1,5 @@
 import functools
 import json
-import secrets
 
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from babel import Locale
@@ -81,6 +80,7 @@ from .settings import RESPONSE_TYPES
 from .settings import SUBJECT_TYPES
 from .settings import UI_LOCALES
 from .settings import USERINFO_ALGORITHMS
+from .settings import fill_initial_access_token
 from .settings import inactive_keys
 from .settings import invalid_scopes
 from .settings import is_oidc_enabled
@@ -521,11 +521,9 @@ class ServerForm(BaseForm):
         """
         document = self.draft_document()
         settings = document["settings"]
-        if settings["registration"] == "token" and not initial_access_token:
-            initial_access_token = secrets.token_urlsafe(32)
-
         settings["initial_access_token"] = initial_access_token
         settings["pairwise_salt"] = pairwise_salt
+        fill_initial_access_token(settings)
         return document
 
     def document_metadata(self):

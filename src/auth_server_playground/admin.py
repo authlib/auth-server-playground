@@ -1,5 +1,4 @@
 import json
-import secrets
 
 from flask import Blueprint
 from flask import abort
@@ -40,7 +39,6 @@ from .personas import random_locale_for
 from .personas import redraw_avatar as redraw_persona_avatar
 from .settings import ENDPOINTS
 from .settings import InvalidDocument
-from .settings import default_document
 from .settings import signing_algorithms
 from .settings import unsupported_values
 from .settings import validate_document
@@ -50,7 +48,12 @@ from .snapshot import import_snapshot
 from .store import current_document
 from .store import delete_client
 from .store import delete_dynamic_clients
+from .store import delete_persona
 from .store import dynamic_clients
+from .store import regenerate_secret as regenerate_client_secret
+from .store import renew_initial_access_token as renew_stored_token
+from .store import reset_document
+from .store import revoke_consent as revoke_stored_consent
 from .store import save_document
 
 bp = Blueprint("admin", __name__, url_prefix="/admin/<lang:lang_code>")
@@ -153,9 +156,7 @@ def server():
 
 @bp.route("/server/initial-access-token", methods=["POST"])
 def renew_initial_access_token():
-    document = current_document()
-    document["settings"]["initial_access_token"] = secrets.token_urlsafe(32)
-    save_document(document)
+    renew_stored_token()
     flash(_("A new initial access token replaces the old one."), "success")
     return redirect(url_for("admin.server"))
 
@@ -181,12 +182,7 @@ def server_preview():
 
 @bp.route("/server/defaults", methods=["POST"])
 def server_defaults():
-    document = default_document()
-    # A new salt would change the sub of every pairwise client.
-    document["settings"]["pairwise_salt"] = current_document()["settings"][
-        "pairwise_salt"
-    ]
-    save_document(document)
+    reset_document()
     flash(_("The default configuration is restored."), "success")
     return redirect(url_for("admin.server"))
 
@@ -320,8 +316,7 @@ def regenerate_secret(client_id):
         flash(_("This client has no secret."), "error")
         return redirect(url_for("admin.edit_client", client_id=client_id))
 
-    client.client_secret = secrets.token_urlsafe(36)
-    db.session.commit()
+    regenerate_client_secret(client)
     flash(_("The client secret is regenerated."), "success")
     return redirect(url_for("admin.edit_client", client_id=client_id))
 
@@ -409,8 +404,7 @@ def revoke_consent(persona_id, consent_id):
     consent = db.first_or_404(
         db.select(Consent).filter_by(id=consent_id, persona_id=persona_id)
     )
-    db.session.delete(consent)
-    db.session.commit()
+    revoke_stored_consent(consent)
     flash(_("The consent is revoked."), "success")
     return redirect(url_for("admin.edit_persona", persona_id=persona_id))
 
@@ -418,9 +412,7 @@ def revoke_consent(persona_id, consent_id):
 @bp.route("/personas/<int:persona_id>/delete", methods=["POST"])
 def remove_persona(persona_id):
     persona = get_persona(persona_id)
-    # The cascade of the model deletes the codes, tokens and consents of the persona.
-    db.session.delete(persona)
-    db.session.commit()
+    delete_persona(persona)
     flash(_("The persona is deleted."), "success")
     return redirect(url_for("admin.personas"))
 

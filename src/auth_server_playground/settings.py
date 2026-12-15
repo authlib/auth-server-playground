@@ -196,6 +196,12 @@ def default_document():
     return document
 
 
+def fill_initial_access_token(settings):
+    """Give an initial access token to the token mode, if it has none."""
+    if settings["registration"] == "token" and not settings["initial_access_token"]:
+        settings["initial_access_token"] = secrets.token_urlsafe(32)
+
+
 def grant_types_of(response_type):
     """Return the grant types that a response type needs, or None if it is unknown."""
     return RESPONSE_TYPES.get(normalize_response_type(response_type))

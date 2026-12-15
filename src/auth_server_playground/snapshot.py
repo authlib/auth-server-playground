@@ -49,6 +49,18 @@ class SnapshotError(ValueError):
     """The snapshot cannot be imported."""
 
 
+def client_item(client):
+    """Return the client in the snapshot format, with its secret."""
+    return {
+        "client_id": client.client_id,
+        "client_secret": client.client_secret,
+        "client_id_issued_at": client.client_id_issued_at,
+        "client_secret_expires_at": client.client_secret_expires_at,
+        "registration_access_token": client.registration_access_token,
+        "client_metadata": client.client_metadata,
+    }
+
+
 def export_snapshot():
     """Return the configuration, the personas, the clients and the keys.
 
@@ -61,17 +73,7 @@ def export_snapshot():
             {"sub": p.sub, "claims": p.claims, "picture_svg": p.picture_svg}
             for p in Persona.query.order_by(Persona.id)
         ],
-        "clients": [
-            {
-                "client_id": c.client_id,
-                "client_secret": c.client_secret,
-                "client_id_issued_at": c.client_id_issued_at,
-                "client_secret_expires_at": c.client_secret_expires_at,
-                "registration_access_token": c.registration_access_token,
-                "client_metadata": c.client_metadata,
-            }
-            for c in Client.query.order_by(Client.id)
-        ],
+        "clients": [client_item(c) for c in Client.query.order_by(Client.id)],
         "keys": [
             {
                 "kid": key.kid,
