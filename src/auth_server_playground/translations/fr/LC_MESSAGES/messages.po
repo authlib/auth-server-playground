@@ -407,8 +407,8 @@ msgid "This is not an http or https URL."
 msgstr "Ce n'est pas une URL http ou https."
 
 #: src/auth_server_playground/forms.py:628
-msgid "Use an http or https URL without fragment."
-msgstr "Utilisez une URL http ou https sans fragment."
+msgid "Use an http or https URL, without fragment or user name."
+msgstr "Utilisez une URL http ou https, sans fragment ni nom d'utilisateur."
 
 #: src/auth_server_playground/forms.py:644
 #: src/auth_server_playground/forms.py:678

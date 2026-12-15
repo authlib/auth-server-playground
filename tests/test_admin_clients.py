@@ -1117,9 +1117,9 @@ def test_post_logout_redirect_uri_with_userinfo(testapp):
     res = submit_new_client(
         testapp, post_logout_redirect_uris="https://user@client.test/a"
     )
-    error = res.html.select_one("#post_logout_redirect_uris-error")
+    error = res.html.select_one("#post_logout_redirect_uris-0-error")
     assert error.get_text(strip=True) == (
-        "Each URI must be a valid URL. A public client needs https URLs."
+        "Use an http or https URL, without fragment or user name."
     )
 
 
@@ -1402,3 +1402,47 @@ def test_stored_max_age_is_kept(app, testapp):
         stored = Client.query.filter_by(client_id="long-age").one()
         assert stored.client_name == "Renamed"
         assert stored.client_metadata["default_max_age"] == MAX_LIFETIME + 1
+
+
+def test_client_of_a_native_application(app, testapp):
+    """Dynamic registration accepts the URIs of native applications (RFC 8252)."""
+    native = {
+        "redirect_uris": ["com.example.app://host/callback"],
+        "post_logout_redirect_uris": ["com.example.app://host/logout"],
+    }
+    registered = testapp.post_json("/oauth/register", native, status=201).json
+    url = f"/admin/en/clients/{registered['client_id']}"
+    form = testapp.get(url).forms["client"]
+    form["client_name"] = "Native"
+    form.submit(status=302)
+    with app.app_context():
+        client = Client.query.filter_by(client_id=registered["client_id"]).one()
+        assert client.client_name == "Native"
+        assert {key: client.client_metadata[key] for key in native} == native
+
+    form = testapp.get(url).forms["client"]
+    form["redirect_uris-0"] = "com.example.app://host/other"
+    assert (
+        "Use an http or https URL, without fragment or user name." in form.submit().text
+    )
+
+
+def test_stored_null_list(app, testapp, client):
+    """The snapshot import accepts a null list."""
+    with app.app_context():
+        row = Client.query.filter_by(client_id=client["client_id"]).one()
+        row.set_client_metadata({**row.client_metadata, "redirect_uris": None})
+        db.session.commit()
+
+    form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["client"]
+    form["redirect_uris-0"] = "com.example.app://host/callback"
+    assert (
+        "Use an http or https URL, without fragment or user name." in form.submit().text
+    )
+
+
+@pytest.mark.parametrize("name", ["client_uri", "jwks_uri", "redirect_uris"])
+@pytest.mark.parametrize("url", ["https://a.test/#part", "https://user@a.test/"])
+def test_url_that_the_snapshot_import_refuses(testapp, name, url):
+    res = new_client_form(testapp, **{name: url}).submit()
+    assert "Use an http or https URL, without fragment or user name." in res.text

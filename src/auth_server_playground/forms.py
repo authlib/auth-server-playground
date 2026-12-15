@@ -1,5 +1,6 @@
 import functools
 import json
+import re
 
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from babel import Locale
@@ -45,8 +46,9 @@ from wtforms_htmx_components import ComboboxMultiField
 from wtforms_htmx_components import ComboboxSingleField
 from wtforms_htmx_components import NoPendingQuery
 
+from .client_metadata import as_list
 from .client_metadata import client_errors
-from .client_metadata import is_redirect_uri
+from .client_metadata import is_client_url
 from .client_metadata import normalized_types
 from .client_metadata import sector_errors
 from .client_metadata import subject_type_of
@@ -623,9 +625,24 @@ def check_url(form, field):
         raise ValidationError(_("This is not an http or https URL."))
 
 
-def check_redirect_uri(form, field):
-    if field.data and not is_redirect_uri(field.data):
-        raise ValidationError(_("Use an http or https URL without fragment."))
+def is_stored_url(form, field):
+    """Tell whether the client already has the URL.
+
+    Dynamic registration accepts the URIs of native applications (RFC 8252 §7.1).
+    """
+    if form.client is None:
+        return False
+
+    # A row of a list has the name of the list, with its index.
+    name = re.sub(r"-\d+$", "", field.name)
+    return field.data in as_list(form.client.client_metadata.get(name))
+
+
+def check_client_url(form, field):
+    if field.data and not is_client_url(field.data) and not is_stored_url(form, field):
+        raise ValidationError(
+            _("Use an http or https URL, without fragment or user name.")
+        )
 
 
 def with_stored(values, stored):
@@ -688,13 +705,13 @@ class ClientForm(BaseForm):
     )
     client_name = StringField(_("Name"), render_kw={"param": "client_name"})
     client_uri = URLField(
-        _("Home page"), validators=[check_url], render_kw={"param": "client_uri"}
+        _("Home page"), validators=[check_client_url], render_kw={"param": "client_uri"}
     )
     logo_uri = URLField(
-        _("Logo"), validators=[check_url], render_kw={"param": "logo_uri"}
+        _("Logo"), validators=[check_client_url], render_kw={"param": "logo_uri"}
     )
     redirect_uris = FieldList(
-        URLField(validators=[check_redirect_uri]),
+        URLField(validators=[check_client_url]),
         _("Redirect URIs"),
         min_entries=1,
         render_kw={
@@ -732,7 +749,7 @@ class ClientForm(BaseForm):
         render_kw={"param": "token_endpoint_auth_signing_alg"},
     ).triggered_by("token_endpoint_auth_method", on="change")
     jwks_uri = URLField(
-        _("Key set URL"), validators=[check_url], render_kw={"param": "jwks_uri"}
+        _("Key set URL"), validators=[check_client_url], render_kw={"param": "jwks_uri"}
     )
     jwks = TextAreaField(
         _("Keys"),
@@ -751,11 +768,13 @@ class ClientForm(BaseForm):
     add_contact = ButtonField(_("Add")).triggers("contacts", list_add)
     remove_contact = ButtonField(_("Remove")).triggers("contacts", list_remove)
     tos_uri = URLField(
-        _("Terms of service"), validators=[check_url], render_kw={"param": "tos_uri"}
+        _("Terms of service"),
+        validators=[check_client_url],
+        render_kw={"param": "tos_uri"},
     )
     policy_uri = URLField(
         _("Privacy policy"),
-        validators=[check_url],
+        validators=[check_client_url],
         render_kw={"param": "policy_uri"},
     )
     id_token_signed_response_alg = SelectField(
@@ -769,7 +788,7 @@ class ClientForm(BaseForm):
     subject_type = SelectField(_("Subject type"), render_kw={"param": "subject_type"})
     sector_identifier_uri = URLField(
         _("Sector identifier URI"),
-        validators=[check_url],
+        validators=[check_client_url],
         description=_(
             "An https URL that lists the redirect URIs. "
             "Its host is the sector of pairwise subjects."
@@ -803,7 +822,7 @@ class ClientForm(BaseForm):
     add_request_uri = ButtonField(_("Add")).triggers("request_uris", list_add)
     remove_request_uri = ButtonField(_("Remove")).triggers("request_uris", list_remove)
     post_logout_redirect_uris = FieldList(
-        URLField(validators=[check_redirect_uri]),
+        URLField(validators=[check_client_url]),
         _("Post-logout redirect URIs"),
         min_entries=1,
         description=_("The end session endpoint redirects only to these URIs."),
@@ -820,7 +839,7 @@ class ClientForm(BaseForm):
     )
     backchannel_logout_uri = StringField(
         _("Back-channel logout URI"),
-        validators=[check_url],
+        validators=[check_client_url],
         description=_("The server posts a logout token there when a session ends."),
         render_kw={"param": "backchannel_logout_uri"},
     )

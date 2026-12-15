@@ -3,6 +3,7 @@
 import json
 from urllib.parse import urlsplit
 
+from authlib.common.urls import is_valid_url
 from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from authlib.oidc.backchannel import ClientMetadataClaims as BackchannelClaims
@@ -275,9 +276,17 @@ URL_METADATA = (
 REDIRECT_METADATA = ("redirect_uris", "post_logout_redirect_uris")
 
 
-def is_redirect_uri(value):
-    """Per RFC 6749 §3.1.2, redirection endpoints have no fragment."""
-    return is_web_url(value) and "#" not in value
+def is_client_url(value):
+    """Tell whether a client may have the URL.
+
+    Authlib refuses the fragments and the user names at registration and at
+    the snapshot import.
+    """
+    return (
+        is_web_url(value)
+        and "#" not in value
+        and is_valid_url(value, fragments_allowed=False)
+    )
 
 
 def accepted_values(document):
@@ -350,18 +359,18 @@ def format_errors(metadata, document, previous):
     registration accepts more values, such as the URIs of native applications.
     """
     errors = {
-        key: "Use an http or https URL."
+        key: "Use an http or https URL, without fragment or user name."
         for key in URL_METADATA
         if metadata.get(key)
         and metadata[key] != previous.get(key)
-        and not is_web_url(metadata[key])
+        and not is_client_url(metadata[key])
     }
     errors.update(
         {
-            key: "Use http or https URLs without fragment."
+            key: "Use http or https URLs, without fragment or user name."
             for key in REDIRECT_METADATA
             if not all(
-                uri in as_list(previous.get(key)) or is_redirect_uri(uri)
+                uri in as_list(previous.get(key)) or is_client_url(uri)
                 for uri in metadata.get(key) or []
             )
         }

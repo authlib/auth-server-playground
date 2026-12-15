@@ -451,3 +451,11 @@ def test_time_zone_error_goes_on_the_query_input(testapp, persona):
     assert query["aria-describedby"] == "zoneinfo-error"
     assert res.html.select_one("#wrap-zoneinfo label")["for"] == "zoneinfo-query"
     assert res.html.select_one("#wrap-zoneinfo label")["id"] == "zoneinfo-label"
+
+
+@pytest.mark.parametrize("name", ["profile", "website", "picture"])
+def test_claim_that_is_not_a_web_url(testapp, name):
+    form = testapp.get("/admin/en/personas/new").forms["persona"]
+    form[name] = "ftp://alice.test/"
+    res = form.submit()
+    assert text(res, f"#{name}-error") == "This is not an http or https URL."

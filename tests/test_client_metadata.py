@@ -248,3 +248,9 @@ def test_stored_response_type_in_another_order_is_accepted():
     metadata = {**previous, "response_types": ["code id_token"]}
     assert client_errors(metadata, default_document(), previous) == {}
     assert client_errors(previous, default_document(), metadata) == {}
+
+
+@pytest.mark.parametrize("key", ["client_uri", "jwks_uri", "backchannel_logout_uri"])
+@pytest.mark.parametrize("url", ["https://a.test/#part", "https://user@a.test/"])
+def test_url_that_the_snapshot_import_refuses(key, url):
+    assert key in client_errors({**VALID_CLIENT, key: url}, default_document())

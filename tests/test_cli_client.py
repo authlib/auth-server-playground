@@ -149,7 +149,7 @@ def test_all_the_refused_values_are_shown(invoke, cli_app, client_id):
         "client", "set", "demo", "--client-uri", "nope", "--subject-type", "pairwise"
     )
     assert result.exit_code == 2
-    assert "--client-uri: Use an http or https URL." in result.stderr
+    assert "--client-uri: Use an http or https URL, " in result.stderr
     assert "--subject-type: Accepted values: public." in result.stderr
     assert metadata(cli_app) == before
 
