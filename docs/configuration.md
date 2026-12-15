@@ -16,6 +16,9 @@ Copy it to `.env`: the `auth-server-playground` command loads `.env` from the cu
 | `PROXY_FIX` | `false` | Set to `true` behind a reverse proxy. |
 | `OUTBOUND_ALLOWED_HOSTS` | unset | Host names or `host:port` pairs, separated by commas, that the server reaches even at a private address. See [Private addresses](#private-addresses). |
 | `AUTHLIB_INSECURE_TRANSPORT` | unset | Set to `1` to accept plain HTTP requests, and `http` URLs for `request_uris` and `sector_identifier_uri`. |
+| `SENTRY_DSN` | unset | DSN of the Sentry project that receives the errors. See [Report the errors to Sentry](production.md#report-the-errors-to-sentry). |
+| `SENTRY_ENVIRONMENT` | `production` | Environment of the Sentry reports. |
+| `SENTRY_RELEASE` | `auth-server-playground@<version>` | Release of the Sentry reports. |
 | `FLASK_RUN_HOST` | `127.0.0.1` | Address of the `auth-server-playground` command. |
 | `FLASK_RUN_PORT` | `3000` | Port of the `auth-server-playground` command. |
 | `FLASK_DEBUG` | `False` | Set to `True` to enable the Flask debug mode. |

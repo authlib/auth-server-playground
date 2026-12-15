@@ -25,6 +25,7 @@ from .models import db
 from .models import setup_sqlite
 from .outbound import allowed_hosts
 from .outbound import is_web_url
+from .sentry import setup_sentry
 from .store import current_document
 from .store import init_database
 
@@ -48,6 +49,7 @@ def is_proxy_fix_enabled():
 
 def create_app(config=None):
     """Create the Flask application, configured from the environment."""
+    setup_sentry()
     app = Flask(__name__)
     # Serve the metadata in the order of RFC 8414 examples: issuer and endpoints first.
     app.json.sort_keys = False
@@ -55,6 +57,9 @@ def create_app(config=None):
     app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
         "DATABASE_URL", "sqlite:///db.sqlite"
     )
+    # The values of a failed query can be secrets. They stay out of the error
+    # message, so out of the logs and of the Sentry reports.
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"hide_parameters": True}
     # Browsers do not send the session cookie with cross-site POST requests,
     # such as a forged consent form.
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"

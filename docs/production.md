@@ -65,3 +65,21 @@ location /auth/ {
     proxy_set_header X-Forwarded-Prefix /auth;
 }
 ```
+
+## Report the errors to Sentry
+
+The server can report its errors to [Sentry](https://sentry.io).
+Install the `sentry` extra, then set the DSN of the Sentry project:
+
+```bash
+uv sync --extra granian --extra sentry
+export SENTRY_DSN="https://<key>@<host>/<project>"
+```
+
+The Docker image has the extra.
+The server does not start when `SENTRY_DSN` is set without the extra.
+
+The reports hold the stack trace, the URL without its query string, and the SQL queries without their values.
+The server does not collect request bodies, query strings, cookies, user data or the variables of the stack frames.
+The reports hold the values of a few request headers, such as `User-Agent`.
+They also hold the message of the exception, which can quote a value of the request.

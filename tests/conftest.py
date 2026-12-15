@@ -49,6 +49,7 @@ def clean_environment(monkeypatch):
     """Ignore the variables of a development shell. Tests set them when they need them."""
     monkeypatch.delenv("AUTHLIB_INSECURE_TRANSPORT", raising=False)
     monkeypatch.delenv("FLASK_DEBUG", raising=False)
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
 
 
 @pytest.fixture
