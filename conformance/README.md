@@ -167,14 +167,8 @@ Its `comment` says why the result happens.
 It only lists Authlib gaps, limits of the bench, and the features that the playground does not support yet.
 Any other failure that comes from the playground gets a fix, not an entry.
 
-The Implicit, Hybrid and Form Post plans have these entries:
-
-- `oidcc-userinfo-post-body`: Authlib reads the access token from the Authorization header only.
-  This is a warning in every plan that issues an access token.
-- `oidcc-ensure-request-without-nonce-succeeds-for-code-flow` with `code token`: `OpenIDHybridGrant` requires a nonce for every response type.
-  The Hybrid and `formpost-hybrid` plans fail on it.
-- `oidcc-ensure-request-without-nonce-fails` with `form_post`: Authlib sends the error in the default response mode, not in `form_post`.
-  The `formpost-implicit` and `formpost-hybrid` plans fail on it.
+The Basic, Implicit, Hybrid and Form Post plans have an entry for `oidcc-userinfo-post-body`.
+Authlib reads the access token from the Authorization header only, so this module ends with a warning.
 
 When an Authlib release fixes a finding:
 
