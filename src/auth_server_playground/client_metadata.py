@@ -3,11 +3,26 @@
 import json
 from urllib.parse import urlsplit
 
+from authlib.oauth2.rfc6749 import normalize_response_type
+from authlib.oauth2.rfc7591 import ClientMetadataClaims
+from authlib.oidc.backchannel import ClientMetadataClaims as BackchannelClaims
+from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
+from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
+from joserfc.errors import JoseError
+
+from .client_keys import client_key_errors
 from .outbound import OutboundError
 from .outbound import fetch
 from .outbound import is_fetchable_url
+from .outbound import is_web_url
+from .settings import AUTH_METHODS
+from .settings import CLIENT_JWT_ALGORITHMS
 from .settings import GRANT_TYPES
+from .settings import MAX_LIFETIME
+from .settings import REQUEST_OBJECT_ALGORITHMS
 from .settings import grant_types_of
+from .settings import invalid_scopes
+from .settings import is_oidc_enabled
 from .settings import missing_grants_message
 
 #: The response type that a grant type gives, per RFC 7591 §2.1.
@@ -160,3 +175,264 @@ def with_default_types(metadata):
         return {**metadata, "grant_types": [g for g in GRANT_TYPES if g in needed]}
 
     return metadata
+
+
+def unsigned_id_token_error(metadata):
+    """Tell whether Authlib refuses the ID token algorithm of the client.
+
+    Per OIDC Registration §2, none only fits a client without ID token from
+    the authorization endpoint. Authlib applies this rule at registration.
+    """
+    claims = OIDCClientMetadataClaims(
+        {
+            "id_token_signed_response_alg": metadata.get(
+                "id_token_signed_response_alg"
+            ),
+            "response_types": metadata.get("response_types", []),
+        },
+        {},
+    )
+    try:
+        claims.validate_id_token_signed_response_alg()
+    except JoseError:
+        return True
+
+    return False
+
+
+def post_logout_uri_error(metadata):
+    """Tell whether Authlib refuses the post-logout redirect URIs of the client.
+
+    Per RP-Initiated §3.1, a public client uses https only.
+    """
+    claims = EndSessionClaims(
+        {
+            "post_logout_redirect_uris": metadata.get("post_logout_redirect_uris"),
+            "token_endpoint_auth_method": metadata.get("token_endpoint_auth_method"),
+        },
+        {},
+    )
+    try:
+        claims.validate()
+    except JoseError:
+        return True
+
+    return False
+
+
+def backchannel_uri_error(metadata):
+    """Tell whether Authlib refuses the back-channel logout URI of the client.
+
+    Per Back-Channel §2.2, the URI has no fragment, and a public client uses
+    https only.
+    """
+    claims = BackchannelClaims(
+        {
+            "backchannel_logout_uri": metadata.get("backchannel_logout_uri"),
+            "token_endpoint_auth_method": metadata.get("token_endpoint_auth_method"),
+        },
+        {},
+    )
+    try:
+        claims.validate()
+    except JoseError:
+        return True
+
+    return False
+
+
+def normalized_types(response_types):
+    """Return the response types with their values sorted, without duplicates.
+
+    Per RFC 6749 §3.1.1, the order of the values does not matter.
+    """
+    return list(dict.fromkeys(map(normalize_response_type, response_types)))
+
+
+#: The client metadata that only OpenID Connect uses.
+OIDC_CLIENT_METADATA = (
+    "id_token_signed_response_alg",
+    "userinfo_signed_response_alg",
+    "subject_type",
+    "sector_identifier_uri",
+    "default_max_age",
+    "request_object_signing_alg",
+    "require_signed_request_object",
+    "request_uris",
+    "post_logout_redirect_uris",
+    "backchannel_logout_uri",
+    "backchannel_logout_session_required",
+)
+URL_METADATA = (
+    "client_uri",
+    "logo_uri",
+    "jwks_uri",
+    "tos_uri",
+    "policy_uri",
+    "sector_identifier_uri",
+    "backchannel_logout_uri",
+)
+REDIRECT_METADATA = ("redirect_uris", "post_logout_redirect_uris")
+
+
+def is_redirect_uri(value):
+    """Per RFC 6749 §3.1.2, redirection endpoints have no fragment."""
+    return is_web_url(value) and "#" not in value
+
+
+def accepted_values(document):
+    """Return the values that a client may have, for each closed metadata."""
+    metadata = document["metadata"]
+    return {
+        "grant_types": GRANT_TYPES,
+        "response_types": metadata["response_types_supported"],
+        "token_endpoint_auth_method": AUTH_METHODS,
+        "token_endpoint_auth_signing_alg": CLIENT_JWT_ALGORITHMS,
+        "id_token_signed_response_alg": metadata[
+            "id_token_signing_alg_values_supported"
+        ],
+        "userinfo_signed_response_alg": metadata[
+            "userinfo_signing_alg_values_supported"
+        ],
+        "subject_type": metadata["subject_types_supported"],
+        "request_object_signing_alg": REQUEST_OBJECT_ALGORITHMS,
+    }
+
+
+def as_list(value):
+    if value is None:
+        return []
+
+    return value if isinstance(value, list) else [value]
+
+
+def closed_value_errors(metadata, document, previous):
+    """Refuse the unknown values, except those the client already has."""
+    stored = {
+        **previous,
+        "response_types": normalized_types(previous.get("response_types") or []),
+    }
+    errors = {}
+    for key, accepted in accepted_values(document).items():
+        values = as_list(metadata.get(key))
+        if key == "response_types":
+            values = normalized_types(values)
+
+        known = [*accepted, *as_list(stored.get(key))]
+        if all(value in known for value in values):
+            continue
+
+        errors[key] = (
+            f"Accepted values: {', '.join(accepted)}."
+            if accepted
+            else "The server supports no value."
+        )
+
+    return errors
+
+
+def format_errors(metadata, document, previous):
+    """Return the errors of the URLs, the scopes, the keys and the maximum age.
+
+    A value that the client already has is not checked again. Dynamic
+    registration accepts more values, such as the URIs of native applications.
+    """
+    errors = {
+        key: "Use an http or https URL."
+        for key in URL_METADATA
+        if metadata.get(key)
+        and metadata[key] != previous.get(key)
+        and not is_web_url(metadata[key])
+    }
+    errors.update(
+        {
+            key: "Use http or https URLs without fragment."
+            for key in REDIRECT_METADATA
+            if not all(
+                uri in as_list(previous.get(key)) or is_redirect_uri(uri)
+                for uri in metadata.get(key) or []
+            )
+        }
+    )
+
+    stored = [
+        *document["metadata"]["scopes_supported"],
+        *(previous.get("scope") or "").split(),
+    ]
+    if bad := invalid_scopes((metadata.get("scope") or "").split(), stored):
+        errors["scope"] = f"Invalid scopes: {', '.join(bad)}."
+
+    if metadata.get("jwks") is not None:
+        keys = {"jwks": metadata["jwks"]}
+        # Per RFC 7591 §2, jwks and jwks_uri exclude each other.
+        if metadata.get("jwks_uri"):
+            keys["jwks_uri"] = metadata["jwks_uri"]
+
+        try:
+            ClientMetadataClaims(keys, {}).validate_jwks()
+        except JoseError:
+            errors["jwks"] = (
+                "Use a JSON Web Key Set of public keys, without a key set URL."
+            )
+
+    max_age = metadata.get("default_max_age")
+    if max_age not in (None, previous.get("default_max_age")) and not (
+        isinstance(max_age, int) and 0 <= max_age <= MAX_LIFETIME
+    ):
+        errors["default_max_age"] = f"A number of seconds, from 0 to {MAX_LIFETIME}."
+
+    return errors
+
+
+def logout_and_id_token_errors(metadata):
+    """Return the errors of the rules that Authlib applies at registration."""
+    errors = {}
+    if unsigned_id_token_error(metadata):
+        errors["id_token_signed_response_alg"] = (
+            "none only fits the response types without id_token."
+        )
+
+    if post_logout_uri_error(metadata):
+        errors["post_logout_redirect_uris"] = (
+            "Use valid URLs. A public client needs https URLs."
+        )
+
+    if backchannel_uri_error(metadata):
+        errors["backchannel_logout_uri"] = (
+            "Use a valid URL without fragment. A public client needs an https URL."
+        )
+
+    return errors
+
+
+def client_errors(metadata, document, previous=None):
+    """Return the errors of a client, by metadata key.
+
+    These rules need no network request: call sector_errors after them. The
+    values of `previous`, the stored metadata of the client, stay accepted.
+    """
+    previous = previous or {}
+    oidc = is_oidc_enabled(document)
+    if not oidc:
+        metadata = {
+            key: value
+            for key, value in metadata.items()
+            if key not in OIDC_CLIENT_METADATA
+        }
+
+    rules = [
+        closed_value_errors(metadata, document, previous),
+        format_errors(metadata, document, previous),
+        client_key_errors(metadata),
+        grant_type_errors(metadata),
+    ]
+    if oidc:
+        rules.append(client_metadata_errors(metadata, document["metadata"]))
+        rules.append(logout_and_id_token_errors(metadata))
+
+    errors = {}
+    for found in rules:
+        for key, message in found.items():
+            errors.setdefault(key, message)
+
+    return errors

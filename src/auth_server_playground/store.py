@@ -1,6 +1,7 @@
 import copy
 import json
 import secrets
+import time
 
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.exc import IntegrityError
@@ -103,6 +104,21 @@ def save_document(document):
     row.revision = Settings.revision + 1
     ensure_keys(signing_algorithms(document))
     db.session.commit()
+
+
+def save_client(metadata, client=None, client_id=None):
+    """Create or update the client, and return it."""
+    if client is None:
+        client = Client(
+            client_id=client_id or secrets.token_urlsafe(18),
+            client_id_issued_at=int(time.time()),
+        )
+        db.session.add(client)
+
+    client.set_client_metadata(metadata)
+    client.update_secret()
+    db.session.commit()
+    return client
 
 
 def delete_client_rows(client_id):

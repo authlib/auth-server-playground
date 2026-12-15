@@ -8,6 +8,7 @@ from auth_server_playground.models import Client
 from auth_server_playground.models import ClientAssertion
 from auth_server_playground.models import Token
 from auth_server_playground.models import db
+from auth_server_playground.settings import MAX_LIFETIME
 from auth_server_playground.store import delete_dynamic_clients
 from tests.conftest import make_client
 from tests.utils import client_credentials_token
@@ -1372,3 +1373,32 @@ def test_stale_page_adds_a_row_to_a_deleted_list(testapp, client, configure):
         headers={"HX-Request": "true", "HX-Source": "#add_request_uri"},
     )
     assert res.status_code < 500
+
+
+def test_too_long_max_age(app, testapp):
+    """The snapshot import refuses such a value, so the form does too."""
+    form = new_client_form(testapp, default_max_age=str(MAX_LIFETIME + 1))
+    assert text(form.submit(), "#default_max_age-error")
+
+
+def test_stored_max_age_is_kept(app, testapp):
+    """Dynamic registration accepts a longer age than the form."""
+    client = make_client(
+        app,
+        client_id="long-age",
+        client_secret="secret",
+        metadata={
+            "grant_types": ["authorization_code"],
+            "response_types": ["code"],
+            "token_endpoint_auth_method": "client_secret_basic",
+            "default_max_age": MAX_LIFETIME + 1,
+        },
+    )
+    page = testapp.get(f"/admin/en/clients/{client['client_id']}")
+    form = page.forms["client"]
+    form["client_name"] = "Renamed"
+    form.submit(status=302)
+    with app.app_context():
+        stored = Client.query.filter_by(client_id="long-age").one()
+        assert stored.client_name == "Renamed"
+        assert stored.client_metadata["default_max_age"] == MAX_LIFETIME + 1

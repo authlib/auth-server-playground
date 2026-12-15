@@ -1,20 +1,10 @@
-import datetime
 import functools
 import json
-import re
 import secrets
-import time
-import uuid
-import zoneinfo
 
-from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
-from authlib.oidc.backchannel import ClientMetadataClaims as BackchannelClaims
-from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
-from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from babel import Locale
 from babel import UnknownLocaleError
-from babel import localedata
 from flask import current_app
 from flask import render_template
 from flask_babel import get_locale
@@ -56,23 +46,24 @@ from wtforms_htmx_components import ComboboxMultiField
 from wtforms_htmx_components import ComboboxSingleField
 from wtforms_htmx_components import NoPendingQuery
 
-from .client_keys import client_key_errors
-from .client_metadata import client_metadata_errors
-from .client_metadata import grant_type_errors
+from .client_metadata import client_errors
+from .client_metadata import is_redirect_uri
+from .client_metadata import normalized_types
 from .client_metadata import sector_errors
 from .client_metadata import subject_type_of
 from .models import Client
-from .models import Persona
-from .models import db
 from .models import is_valid_client_id
 from .outbound import is_web_url
 from .personas import ADDRESS_FIELDS
 from .personas import RANDOM_LOCALES
 from .personas import STANDARD_CLAIMS
 from .personas import STRING_CLAIMS
-from .personas import find_by_username
+from .personas import is_birthdate
 from .personas import is_valid_sub
-from .personas import render_avatar
+from .personas import locales
+from .personas import persona_errors
+from .personas import save_persona
+from .personas import time_zones
 from .settings import AUTH_METHODS
 from .settings import CLIENT_JWT_ALGORITHMS
 from .settings import ENDPOINTS
@@ -91,8 +82,10 @@ from .settings import SUBJECT_TYPES
 from .settings import UI_LOCALES
 from .settings import USERINFO_ALGORITHMS
 from .settings import inactive_keys
+from .settings import invalid_scopes
 from .settings import is_oidc_enabled
 from .store import current_document
+from .store import save_client
 
 # The render_kw keys that field_wrapper reads, and that are not HTML attributes.
 WRAPPER_DEFAULTS = {
@@ -231,9 +224,6 @@ refuse_pending_query = NoPendingQuery(
     message=_("Choose a suggestion or clear the text.")
 )
 
-#: The syntax of a scope-token (RFC 6749 §3.3).
-SCOPE_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
-
 #: The scopes that the server form suggests (OIDC Core §5.4 and §11).
 STANDARD_SCOPES = ["openid", "profile", "email", "address", "phone", "offline_access"]
 
@@ -245,13 +235,7 @@ def scope_syntax(stored_scopes):
     """
 
     def check(form, field):
-        stored = stored_scopes(form)
-        bad = [
-            scope
-            for scope in field.data or []
-            if scope not in stored and not SCOPE_TOKEN_PATTERN.fullmatch(scope)
-        ]
-        if bad:
+        if bad := invalid_scopes(field.data or [], stored_scopes(form)):
             raise ValidationError(
                 _(
                     'Invalid scopes: %(scopes)s. A scope has no space, no " and no \\.',
@@ -636,87 +620,14 @@ def list_values(field):
     return [value.strip() for value in field.data if value and value.strip()]
 
 
-def unsigned_id_token_error(metadata):
-    """Tell whether Authlib refuses the ID token algorithm of the client.
-
-    Per OIDC Registration §2, none only fits a client without ID token from
-    the authorization endpoint. Authlib applies this rule at registration.
-    """
-    claims = OIDCClientMetadataClaims(
-        {
-            "id_token_signed_response_alg": metadata.get(
-                "id_token_signed_response_alg"
-            ),
-            "response_types": metadata.get("response_types", []),
-        },
-        {},
-    )
-    try:
-        claims.validate_id_token_signed_response_alg()
-    except JoseError:
-        return True
-
-    return False
-
-
-def post_logout_uri_error(metadata):
-    """Tell whether Authlib refuses the post-logout redirect URIs of the client.
-
-    Per RP-Initiated §3.1, a public client uses https only.
-    """
-    claims = EndSessionClaims(
-        {
-            "post_logout_redirect_uris": metadata.get("post_logout_redirect_uris"),
-            "token_endpoint_auth_method": metadata.get("token_endpoint_auth_method"),
-        },
-        {},
-    )
-    try:
-        claims.validate()
-    except JoseError:
-        return True
-
-    return False
-
-
-def backchannel_uri_error(metadata):
-    """Tell whether Authlib refuses the back-channel logout URI of the client.
-
-    Per Back-Channel §2.2, the URI has no fragment, and a public client uses
-    https only.
-    """
-    claims = BackchannelClaims(
-        {
-            "backchannel_logout_uri": metadata.get("backchannel_logout_uri"),
-            "token_endpoint_auth_method": metadata.get("token_endpoint_auth_method"),
-        },
-        {},
-    )
-    try:
-        claims.validate()
-    except JoseError:
-        return True
-
-    return False
-
-
 def check_url(form, field):
     if field.data and not is_web_url(field.data):
         raise ValidationError(_("This is not an http or https URL."))
 
 
 def check_redirect_uri(form, field):
-    # Redirection endpoints have no fragment (RFC 6749 §3.1.2).
-    if field.data and (not is_web_url(field.data) or "#" in field.data):
+    if field.data and not is_redirect_uri(field.data):
         raise ValidationError(_("Use an http or https URL without fragment."))
-
-
-def normalized_types(response_types):
-    """Return the response types with their values sorted, without duplicates.
-
-    Per RFC 6749 §3.1.1, the order of the values does not matter.
-    """
-    return list(dict.fromkeys(map(normalize_response_type, response_types)))
 
 
 def with_stored(values, stored):
@@ -939,32 +850,40 @@ class ClientForm(BaseForm):
         "tos_uri",
         "policy_uri",
     )
-    #: The messages of the errors that client_key_errors returns.
-    KEY_ERRORS = {
+    #: The messages of the errors that client_errors returns. The fields
+    #: have already checked the format of their values.
+    ERRORS = {
         "jwks": _("private_key_jwt needs keys: fill the keys or the key set URL."),
         "jwks_uri": _("Use an https URL."),
         "token_endpoint_auth_signing_alg": _(
             "This algorithm does not fit the authentication method."
         ),
-    }
-
-    #: The messages of the errors that client_metadata_errors returns.
-    RULE_ERRORS = {
         "request_uris": _("Each request URI must be an https URL."),
         "sector_identifier_uri": _("Use an https URL."),
         "redirect_uris": _(
             "A pairwise client without sector identifier URI needs all its "
             "redirect URIs on one host."
         ),
-    }
-    #: The messages of the errors that grant_type_errors returns.
-    GRANT_TYPE_ERRORS = {
         "response_types": _(
             "Each response type needs its grants: code needs authorization_code, "
             "id_token and token need implicit, the hybrid types need both."
         ),
         "grant_types": _(
             "authorization_code and implicit each need a response type that uses them."
+        ),
+        "id_token_signed_response_alg": _(
+            "An ID token from the authorization endpoint is signed: "
+            "none only fits the response types without id_token."
+        ),
+        "post_logout_redirect_uris": _(
+            "Each URI must be a valid URL. A public client needs https URLs."
+        ),
+        "backchannel_logout_uri": _(
+            "Must be a valid URL without a fragment. "
+            "A public client needs an https URL."
+        ),
+        "default_max_age": _(
+            "Use a number of seconds, from 0 to %(max)s.", max=MAX_LIFETIME
         ),
     }
 
@@ -1132,67 +1051,24 @@ class ClientForm(BaseForm):
             return False
 
         metadata = self.client_metadata()
-        key_errors = client_key_errors(metadata)
-        for key in key_errors:
-            self[key].errors.append(self.KEY_ERRORS[key])
+        previous = self.client.client_metadata if self.client else None
+        errors = client_errors(metadata, self.document, previous)
+        for key, message in errors.items():
+            self[key].errors.append(self.ERRORS.get(key, message))
 
-        # The rules of client_metadata_errors apply to OpenID Connect keys, and
-        # the form hides their fields without OpenID Connect. The sector
-        # identifier URI is fetched only with OpenID Connect.
-        rule_errors = (
-            client_metadata_errors(metadata, self.document["metadata"])
-            if self.oidc
-            else {}
-        )
-        for key in rule_errors:
-            self[key].errors.append(self.RULE_ERRORS[key])
-
-        type_errors = grant_type_errors(metadata)
-        for key in type_errors:
-            self[key].errors.append(self.GRANT_TYPE_ERRORS[key])
-
-        alg_error = self.oidc and unsigned_id_token_error(metadata)
-        if alg_error:
-            self.id_token_signed_response_alg.errors.append(
-                _(
-                    "An ID token from the authorization endpoint is signed: "
-                    "none only fits the response types without id_token."
-                )
-            )
-
-        logout_error = self.oidc and post_logout_uri_error(metadata)
-        if logout_error:
-            self.post_logout_redirect_uris.errors.append(
-                _("Each URI must be a valid URL. A public client needs https URLs.")
-            )
-
-        backchannel_error = self.oidc and backchannel_uri_error(metadata)
-        if backchannel_error:
-            self.backchannel_logout_uri.errors.append(
-                _(
-                    "Must be a valid URL without a fragment. "
-                    "A public client needs an https URL."
-                )
-            )
-
-        if (
-            key_errors
-            or rule_errors
-            or type_errors
-            or alg_error
-            or logout_error
-            or backchannel_error
-        ):
+        if errors:
             return False
 
         if not self.oidc:
             return True
 
         # After the other rules: it makes a request.
-        allow_private = self.document["settings"]["outbound_private_addresses"]
-        previous = self.client.client_metadata if self.client else None
         errors = sector_errors(
-            metadata, allow_private_addresses=allow_private, previous=previous
+            metadata,
+            allow_private_addresses=self.document["settings"][
+                "outbound_private_addresses"
+            ],
+            previous=previous,
         )
         for message in errors.values():
             self.sector_identifier_uri.errors.append(
@@ -1259,32 +1135,8 @@ class ClientForm(BaseForm):
 
     def save_client(self):
         """Create or update the client, and return it."""
-        client = self.client
-        if client is None:
-            client = Client(
-                client_id=self.client_id.data or secrets.token_urlsafe(18),
-                client_id_issued_at=int(time.time()),
-            )
-            db.session.add(client)
-
-        client.set_client_metadata(self.client_metadata())
-        client.update_secret()
-        db.session.commit()
-        return client
-
-
-#: The forms of a birthdate: a full date, a year, or a day without year (OIDC Core §5.1).
-BIRTHDATE_PATTERN = re.compile(r"\d{4}(-\d{2}-\d{2})?")
-
-
-@functools.cache
-def time_zones():
-    return sorted(zoneinfo.available_timezones())
-
-
-@functools.cache
-def locales():
-    return sorted(tag.replace("_", "-") for tag in localedata.locale_identifiers())
+        client_id = self.client_id.data if self.client is None else None
+        return save_client(self.client_metadata(), self.client, client_id)
 
 
 def build_locale_label(tag, ui_locale):
@@ -1351,21 +1203,10 @@ def known_or_stored(values):
 
 
 def check_birthdate(form, field):
-    if not field.data:
-        return
-
-    if not BIRTHDATE_PATTERN.fullmatch(field.data):
-        raise ValidationError(_("Use YYYY-MM-DD, YYYY or 0000-MM-DD."))
-
-    if len(field.data) == 4:
-        return
-
-    # 0000 is the year of a birthdate without year. 2000 accepts 29 February.
-    year = "2000" if field.data.startswith("0000") else field.data[:4]
-    try:
-        datetime.date.fromisoformat(year + field.data[4:])
-    except ValueError:
-        raise ValidationError(_("This date does not exist.")) from None
+    if field.data and not is_birthdate(field.data):
+        raise ValidationError(
+            _("Use an existing date, as YYYY-MM-DD, YYYY or 0000-MM-DD.")
+        )
 
 
 class PersonaForm(BaseForm):
@@ -1448,6 +1289,13 @@ class PersonaForm(BaseForm):
     )
     save = SubmitField(_("Save"))
 
+    #: The messages of the errors that persona_errors returns. The fields
+    #: have already checked the format of their values.
+    ERRORS = {
+        "sub": _("A persona already uses this subject."),
+        "preferred_username": _("A persona already uses this username."),
+    }
+
     # The birthdate field has its own validation.
     TEXT_CLAIMS = tuple(claim for claim in STRING_CLAIMS if claim != "birthdate")
 
@@ -1487,15 +1335,6 @@ class PersonaForm(BaseForm):
         if not is_valid_sub(field.data):
             raise ValidationError(_("Use at most 255 printable ASCII characters."))
 
-        existing = Persona.query.filter_by(sub=field.data).first()
-        if existing is not None and existing is not self.persona:
-            raise ValidationError(_("A persona already uses this subject."))
-
-    def validate_preferred_username(self, field):
-        existing = find_by_username(field.data) if field.data else None
-        if existing is not None and existing is not self.persona:
-            raise ValidationError(_("A persona already uses this username."))
-
     def validate_extra_claims(self, field):
         try:
             claims = json.loads(field.data.strip() or "{}")
@@ -1513,6 +1352,16 @@ class PersonaForm(BaseForm):
                     claims=", ".join(standard),
                 )
             )
+
+    def validate(self, extra_validators=None):
+        if not super().validate(extra_validators):
+            return False
+
+        errors = persona_errors(self.sub.data, self.to_claims(), self.persona)
+        for key, message in errors.items():
+            self[key].errors.append(self.ERRORS.get(key, message))
+
+        return not errors
 
     def to_claims(self):
         """Return the claims of the form. Empty values are left out."""
@@ -1545,20 +1394,11 @@ class PersonaForm(BaseForm):
         if address:
             claims["address"] = address
 
-        claims["updated_at"] = int(time.time())
         return claims
 
     def save_persona(self):
         """Create or update the persona, and return it."""
-        persona = self.persona
-        if persona is None:
-            persona = Persona(picture_svg=render_avatar())
-            db.session.add(persona)
-
-        persona.sub = self.sub.data or str(uuid.uuid4())
-        persona.claims = self.to_claims()
-        db.session.commit()
-        return persona
+        return save_persona(self.sub.data, self.to_claims(), self.persona)
 
 
 class RandomPersonaForm(FlaskForm):

@@ -1,15 +1,20 @@
+import datetime
+import functools
 import re
 import secrets
 import time
 import unicodedata
 import uuid
+import zoneinfo
 
 import python_avatars
 from authlib.oidc.core import UserInfo
+from babel import localedata
 from faker import Faker
 
 from .models import Persona
 from .models import db
+from .outbound import is_web_url
 
 #: The Faker locales offered for random personas, with their time zone.
 RANDOM_LOCALES = {
@@ -261,3 +266,92 @@ def random_persona(locale):
             "updated_at": int(time.time()),
         },
     )
+
+
+#: The forms of a birthdate: a full date, a year, or a day without year (OIDC Core §5.1).
+BIRTHDATE_PATTERN = re.compile(r"\d{4}(-\d{2}-\d{2})?")
+
+
+@functools.cache
+def time_zones():
+    return sorted(zoneinfo.available_timezones())
+
+
+@functools.cache
+def locales():
+    return sorted(tag.replace("_", "-") for tag in localedata.locale_identifiers())
+
+
+URL_CLAIMS = ("profile", "website", "picture")
+
+
+def is_birthdate(value):
+    """Per OIDC Core §5.1: a full date, a year, or a day with the year 0000."""
+    if not BIRTHDATE_PATTERN.fullmatch(value):
+        return False
+
+    if len(value) == 4:
+        return True
+
+    # 0000 is the year of a birthdate without year. 2000 accepts 29 February.
+    year = "2000" if value.startswith("0000") else value[:4]
+    try:
+        datetime.date.fromisoformat(year + value[4:])
+    except ValueError:
+        return False
+
+    return True
+
+
+def persona_errors(sub, claims, persona=None):
+    """Return the errors of a persona, by claim.
+
+    The stored time zone and locale of `persona` stay accepted. An empty sub
+    is accepted: save_persona generates it.
+    """
+    if invalid := invalid_claims(claims):
+        return {key: "This value has the wrong type." for key in invalid}
+
+    errors = {}
+    if sub and not is_valid_sub(sub):
+        errors["sub"] = "Use at most 255 printable ASCII characters."
+    elif sub and Persona.query.filter_by(sub=sub).first() not in (None, persona):
+        errors["sub"] = "A persona already uses this subject."
+
+    username = claims.get("preferred_username")
+    if username and find_by_username(username) not in (None, persona):
+        errors["preferred_username"] = "A persona already uses this username."
+
+    for key in URL_CLAIMS:
+        if claims.get(key) and not is_web_url(claims[key]):
+            errors[key] = "Use an http or https URL."
+
+    if claims.get("birthdate") and not is_birthdate(claims["birthdate"]):
+        errors["birthdate"] = "Use an existing date, as YYYY-MM-DD, YYYY or 0000-MM-DD."
+
+    stored = persona.claims if persona else {}
+    for key, known_values in (("zoneinfo", time_zones), ("locale", locales)):
+        value = claims.get(key)
+        if value and value != stored.get(key) and value not in known_values():
+            errors[key] = "Unknown value."
+
+    return errors
+
+
+def save_persona(sub, claims, persona=None):
+    """Create or update the persona, and return it."""
+    if persona is None:
+        persona = Persona(picture_svg=render_avatar())
+        db.session.add(persona)
+
+    persona.sub = sub or str(uuid.uuid4())
+    persona.claims = {**claims, "updated_at": int(time.time())}
+    db.session.commit()
+    return persona
+
+
+def redraw_avatar(persona):
+    """Draw a new avatar. The picture claim changes with it."""
+    persona.picture_svg = render_avatar()
+    persona.claims = {**persona.claims, "updated_at": int(time.time())}
+    db.session.commit()

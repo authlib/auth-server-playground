@@ -2,12 +2,16 @@ import faker.providers.internet
 import pytest
 
 from auth_server_playground.models import Persona
+from auth_server_playground.models import db
 from auth_server_playground.personas import COMPLETE_SUB
 from auth_server_playground.personas import MINIMAL_SUB
 from auth_server_playground.personas import RANDOM_LOCALES
+from auth_server_playground.personas import is_birthdate
+from auth_server_playground.personas import persona_errors
 from auth_server_playground.personas import random_locale_for
 from auth_server_playground.personas import random_persona
 from auth_server_playground.personas import render_avatar
+from auth_server_playground.personas import save_persona
 from auth_server_playground.personas import user_info
 from auth_server_playground.personas import username_from
 
@@ -76,3 +80,47 @@ def test_user_info_without_client_keeps_the_persona_sub(app):
     with app.test_request_context():
         persona = Persona.query.filter_by(sub=COMPLETE_SUB).one()
         assert user_info(persona, "openid")["sub"] == COMPLETE_SUB
+
+
+@pytest.mark.parametrize("value", ["1990-12-10", "1990", "0000-02-29"])
+def test_valid_birthdate(value):
+    assert is_birthdate(value)
+
+
+@pytest.mark.parametrize("value", ["tomorrow", "1990-02-30", "1990-12"])
+def test_invalid_birthdate(value):
+    assert not is_birthdate(value)
+
+
+@pytest.mark.parametrize(
+    "sub, claims, key",
+    [
+        ("é", {}, "sub"),
+        (COMPLETE_SUB, {}, "sub"),
+        ("", {"preferred_username": "alice"}, "preferred_username"),
+        ("", {"website": "nope"}, "website"),
+        ("", {"birthdate": "tomorrow"}, "birthdate"),
+        ("", {"zoneinfo": "Europe/Nowhere"}, "zoneinfo"),
+        ("", {"locale": "xx-XX"}, "locale"),
+        ("", {"email_verified": "yes"}, "email_verified"),
+    ],
+)
+def test_persona_errors(app, sub, claims, key):
+    with app.app_context():
+        assert list(persona_errors(sub, claims)) == [key]
+
+
+def test_persona_keeps_its_own_values(app):
+    with app.app_context():
+        persona = Persona.query.filter_by(sub=COMPLETE_SUB).one()
+        persona.claims = {**persona.claims, "zoneinfo": "Europe/Nowhere"}
+        db.session.commit()
+        assert persona_errors(persona.sub, persona.claims, persona) == {}
+
+
+def test_save_persona_generates_the_sub(app):
+    with app.app_context():
+        persona = save_persona("", {"name": "Carol"})
+        assert persona.sub
+        assert persona.picture_svg
+        assert persona.claims["updated_at"]

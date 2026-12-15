@@ -5,6 +5,7 @@ document.
 """
 
 import copy
+import re
 import secrets
 
 from authlib.oauth2.rfc6749 import normalize_response_type
@@ -165,6 +166,19 @@ LIST_CHOICES = {
     "ui_locales_supported": UI_LOCALES,
     "revocation_endpoint_auth_methods_supported": AUTH_METHODS,
 }
+
+
+#: The syntax of a scope-token (RFC 6749 §3.3).
+SCOPE_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
+
+
+def invalid_scopes(scopes, stored=()):
+    """Return the scopes with a wrong syntax, except the stored ones."""
+    return [
+        scope
+        for scope in scopes
+        if scope not in stored and not SCOPE_TOKEN_PATTERN.fullmatch(scope)
+    ]
 
 
 class InvalidDocument(ValueError):

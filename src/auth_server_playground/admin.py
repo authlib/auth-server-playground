@@ -1,6 +1,5 @@
 import json
 import secrets
-import time
 
 from flask import Blueprint
 from flask import abort
@@ -38,7 +37,7 @@ from .models import SigningKey
 from .models import db
 from .personas import create_random_persona
 from .personas import random_locale_for
-from .personas import render_avatar
+from .personas import redraw_avatar as redraw_persona_avatar
 from .settings import ENDPOINTS
 from .settings import InvalidDocument
 from .settings import default_document
@@ -399,10 +398,7 @@ def edit_persona(persona_id):
 @bp.route("/personas/<int:persona_id>/avatar", methods=["POST"])
 def redraw_avatar(persona_id):
     persona = get_persona(persona_id)
-    persona.picture_svg = render_avatar()
-    # The picture claim changes with the avatar.
-    persona.claims = {**persona.claims, "updated_at": int(time.time())}
-    db.session.commit()
+    redraw_persona_avatar(persona)
     return redirect(url_for("admin.edit_persona", persona_id=persona_id))
 
 
