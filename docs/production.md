@@ -13,7 +13,7 @@ The proxy can restrict this prefix, for example to a list of addresses, and leav
 The rule must match the decoded path, as an nginx `location` does: the server decodes `%61dmin` to `admin`.
 Behind a path prefix, the web interface is under `<prefix>/admin/`.
 
-The `auth-server-playground` command uses the Flask development server.
+The `auth-server-playground run` command uses the Flask development server.
 It is enough for local tests.
 For a public deployment, install the `granian` extra and serve the application with Granian:
 

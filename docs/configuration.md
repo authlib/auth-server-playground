@@ -19,8 +19,8 @@ Copy it to `.env`: the `auth-server-playground` command loads `.env` from the cu
 | `SENTRY_DSN` | unset | DSN of the Sentry project that receives the errors. See [Report the errors to Sentry](production.md#report-the-errors-to-sentry). |
 | `SENTRY_ENVIRONMENT` | `production` | Environment of the Sentry reports. |
 | `SENTRY_RELEASE` | `auth-server-playground@<version>` | Release of the Sentry reports. |
-| `FLASK_RUN_HOST` | `127.0.0.1` | Address of the `auth-server-playground` command. |
-| `FLASK_RUN_PORT` | `3000` | Port of the `auth-server-playground` command. |
+| `FLASK_RUN_HOST` | `127.0.0.1` | Address of `auth-server-playground run`. |
+| `FLASK_RUN_PORT` | `3000` | Port of `auth-server-playground run`. |
 | `FLASK_DEBUG` | `False` | Set to `True` to enable the Flask debug mode. |
 
 Per RFC 6749 §3.1 and §3.2, the OAuth 2.0 endpoints require TLS.

@@ -23,7 +23,7 @@ It does not explain how to build a server with Authlib: for that, read the [Auth
 Run the server from the source code with [uv](https://docs.astral.sh/uv/):
 
 ```console
-$ uv run auth-server-playground
+$ uv run auth-server-playground run
  * Serving Flask app 'auth_server_playground'
  * Debug mode: off
 WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.

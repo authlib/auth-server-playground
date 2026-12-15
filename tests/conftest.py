@@ -5,12 +5,14 @@ from urllib.parse import parse_qsl
 
 import httpx2
 import pytest
+from click.testing import CliRunner
 from flask_webtest import TestApp
 from joserfc.jwk import RSAKey
 
 from auth_server_playground import create_app
 from auth_server_playground import keys
 from auth_server_playground import outbound
+from auth_server_playground.cli import main
 from auth_server_playground.models import Client
 from auth_server_playground.models import Persona
 from auth_server_playground.models import db
@@ -325,3 +327,34 @@ def outbound_urls(monkeypatch):
         lambda allow_private_addresses: httpx2.MockTransport(handle),
     )
     return urls
+
+
+@pytest.fixture
+def cli_database(monkeypatch, tmp_path):
+    """Give the command line its own database file, in an empty directory."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/db.sqlite")
+    monkeypatch.delenv("INITIAL_SNAPSHOT", raising=False)
+    return tmp_path / "db.sqlite"
+
+
+@pytest.fixture
+def cli_app(make_app, cli_database):
+    """Return an application on the database of the command line."""
+    return make_app(f"sqlite:///{cli_database}", SECRET_KEY="test-secret-key")
+
+
+@pytest.fixture
+def invoke(cli_database):
+    """Run a command, and return its result."""
+
+    def invoke(*args, input=None):
+        return CliRunner().invoke(main, args, input=input, catch_exceptions=False)
+
+    return invoke
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    """Let the commands ask for a confirmation."""
+    monkeypatch.setattr("auth_server_playground.cli.options.is_terminal", lambda: True)

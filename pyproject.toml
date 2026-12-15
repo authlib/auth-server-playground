@@ -16,6 +16,7 @@ maintainers = [{name="Éloi Rivard", email="eloi@yaal.coop"}]
 dependencies = [
     "authlib>=1.10.0b3",
     "babel>=2.18.0",
+    "click>=8.5.1",
     "faker>=40.54.0",
     "flask>=3.1.2",
     "flask-babel>=4.0.0",
@@ -33,7 +34,7 @@ dependencies = [
 repository = "https://github.com/authlib/auth-server-playground"
 
 [project.scripts]
-auth-server-playground = "auth_server_playground.cli:run"
+auth-server-playground = "auth_server_playground.cli:main"
 
 [project.optional-dependencies]
 granian = [
