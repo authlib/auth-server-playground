@@ -471,7 +471,7 @@ def test_algorithm_without_key_is_shown(
     res = forget(logged_in).follow()
     assert outbound_urls.posted == []
     assert flashes(res, "error") == [
-        "Back-channel logout to Test client failed: no active signing key for ES256."
+        "Back-channel logout to Test client failed: missing_key: no active signing key for ES256."
     ]
 
 

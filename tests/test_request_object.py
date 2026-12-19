@@ -16,6 +16,7 @@ from tests.utils import callback_params
 from tests.utils import consent
 from tests.utils import decode_id_token
 from tests.utils import exchange_code
+from tests.utils import log_in_on_the_way
 from tests.utils import session_of
 
 # joserfc warns on each use of alg none.
@@ -72,6 +73,14 @@ def test_request_uri_is_refused_by_default(logged_in, client):
         client_id=client["client_id"], request_uri="https://client.test/request.jwt"
     )
     res = logged_in.get(url, status=303)
+    assert callback_params(res)["error"] == "request_uri_not_supported"
+
+
+def test_request_uri_is_refused_after_the_login(testapp, client, persona):
+    url = authorize_url(
+        client_id=client["client_id"], request_uri="https://client.test/request.jwt"
+    )
+    res = log_in_on_the_way(testapp.get(url, status=302), persona)
     assert callback_params(res)["error"] == "request_uri_not_supported"
 
 

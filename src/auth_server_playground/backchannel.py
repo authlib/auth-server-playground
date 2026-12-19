@@ -6,9 +6,8 @@ from dataclasses import dataclass
 from authlib.oidc.backchannel import BackchannelLogoutSender
 from authlib.oidc.backchannel import LogoutDeliveryError
 from authlib.oidc.backchannel import LogoutTokenError
-from joserfc.jwk import import_key
 
-from .keys import active_key
+from .keys import signing_key
 from .metadata import issuer_for
 from .models import Client
 from .outbound import OutboundError
@@ -38,6 +37,7 @@ class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
     """Send the logout tokens of one session, and keep the results."""
 
     def __init__(self, client_ids):
+        super().__init__()
         self.client_ids = client_ids
         self.document = current_document()
         self.results = []
@@ -45,17 +45,9 @@ class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
     def get_issuer(self):
         return issuer_for(self.document["metadata"]["issuer"])
 
-    def resolve_client_private_key(self, client):
-        # The active key only, so that create_logout_token sets its kid.
-        # private_key_set() also holds the retired keys.
-        alg = self.get_client_algorithm(client)
-        key = active_key(alg)
-        # The key is missing when the client algorithm is no longer enabled,
-        # and its key was deleted.
-        if key is None:
-            raise LookupError(f"no active signing key for {alg}")
-
-        return import_key(key.jwk)
+    def resolve_signing_key(self, alg):
+        # Back-Channel §2.6: the logout tokens use the keys of the ID tokens.
+        return signing_key(alg)
 
     def get_logout_sessions(self, sub, sid):
         found = {

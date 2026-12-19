@@ -39,10 +39,8 @@ from .client_keys import public_keys
 from .interaction import SESSION_SID
 from .interaction import end_browser_session
 from .interaction import remember_logout_client
-from .keys import active_key_set
-from .keys import active_kid
 from .keys import private_key_set
-from .keys import public_jwks
+from .keys import signing_key
 from .metadata import issuer_for
 from .models import AuthorizationCode
 from .models import Client
@@ -119,20 +117,6 @@ class IDTokenHooks:
 
     def get_client_claims(self, client):
         return {"iss": issuer_for(self.issuer)}
-
-    def resolve_client_private_key(self, client):
-        return private_key_set()
-
-    def get_encode_header(self, client):
-        # Authlib has no separate hook for the keys that verify id_token_hint.
-        # So resolve_client_private_key returns the retired keys too, and joserfc
-        # would sign with a random key of the algorithm. The kid picks the active key.
-        alg = self.get_client_algorithm(client)
-        header = {"alg": alg}
-        if kid := active_kid(alg):
-            header["kid"] = kid
-
-        return header
 
     def generate_user_info(self, user, scope, claims):
         return user_info(user, self.id_token_scope(scope), claims)
@@ -237,10 +221,6 @@ class PlaygroundIssuerParameter(IssuerParameter):
 class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
     """OpenID Connect RP-Initiated Logout 1.0."""
 
-    def get_server_jwks(self):
-        # The retired keys still verify the ID tokens they signed.
-        return public_jwks()
-
     def end_session(self, end_session_request):
         g.logout_results = end_browser_session()
 
@@ -277,11 +257,6 @@ class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
         # The published list limits registration, not signing. ID tokens
         # behave the same way: Authlib signs with the client algorithm.
         return USERINFO_ALGORITHMS
-
-    def resolve_private_key(self):
-        # With a key set, joserfc picks the key of the algorithm and writes
-        # its kid. With a single key, it writes no kid (joserfc#115).
-        return active_key_set()
 
 
 class PlaygroundJWTAuthenticationRequest(OpenIDJWTAuthenticationRequest):
@@ -330,13 +305,10 @@ class PlaygroundJWTAuthenticationRequest(OpenIDJWTAuthenticationRequest):
         g.request_object_digest = hashlib.sha256(body).hexdigest()
         return document
 
-    def resolve_client_public_key(self, client):
+    def resolve_client_jwks(self, client):
         # Authlib asks for it only for a signed object, so an unsigned object
         # fetches nothing.
         return public_keys(client, allow_private_addresses=self.allow_private_addresses)
-
-    def resolve_client_secret(self, client):
-        return client.client_secret or None
 
     def get_request_object_signing_algorithms(self, client):
         # Authlib keeps the request_object_signing_alg of the client among them.
@@ -465,7 +437,7 @@ class PlaygroundClientSecretJWT(AssertionHooks, ClientSecretJWTAuthentication):
 
 
 class PlaygroundPrivateKeyJWT(AssertionHooks, PrivateKeyJWTAuthentication):
-    def resolve_client_public_key(self, client):
+    def resolve_client_jwks(self, client):
         self.check_algorithms()
         try:
             return public_keys(
@@ -558,6 +530,16 @@ def with_sid(cls, sid_supported):
     return type(cls.__name__, (SessionIDClaimMixin, cls), {})
 
 
+class PlaygroundAuthorizationServer(AuthorizationServer):
+    """Sign with the active keys. The retired keys still verify the ID tokens they signed."""
+
+    def resolve_jwks(self):
+        return private_key_set()
+
+    def resolve_signing_key(self, alg):
+        return signing_key(alg)
+
+
 def build_server(document):
     """Build an authorization server that follows the configuration document."""
     metadata = document["metadata"]
@@ -567,7 +549,7 @@ def build_server(document):
     pkce_methods = metadata["code_challenge_methods_supported"]
     sid_supported = is_backchannel_logout_enabled(document)
 
-    server = AuthorizationServer(
+    server = PlaygroundAuthorizationServer(
         query_client=create_query_client_func(db.session, Client),
         save_token=token_saver(settings["refresh_token_lifetime"]),
     )

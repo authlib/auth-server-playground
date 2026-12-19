@@ -56,6 +56,16 @@ def select_persona(testapp, persona):
     return form.submit()
 
 
+def log_in_on_the_way(res, persona):
+    """Choose the persona after a redirection to the persona selector.
+
+    Return the response of the request that the selector sends back to.
+    """
+    form = res.follow().forms["select-persona"]
+    form["persona"] = str(persona["id"])
+    return form.submit().follow()
+
+
 def consent(testapp, url, *, accept=True):
     """Open the consent page and accept or deny."""
     form = testapp.get(url).forms["consent"]

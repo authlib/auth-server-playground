@@ -1,6 +1,7 @@
 from tests.utils import REDIRECT_URI
 from tests.utils import callback_params
 from tests.utils import error_page_code
+from tests.utils import log_in_on_the_way
 from tests.utils import oidc_url
 
 
@@ -35,6 +36,13 @@ def test_redirectable_error_goes_to_the_client(logged_in, client):
     res = logged_in.get(oidc_url(client, response_type="unknown"))
     assert res.location.startswith(REDIRECT_URI)
     assert callback_params(res)["error"] == "unsupported_response_type"
+
+
+def test_anonymous_error_goes_to_the_client_after_the_login(testapp, client, persona):
+    """Per RFC 9700 §4.11.2, the error is redirected once the user is known."""
+    res = testapp.get(oidc_url(client, response_type=None), status=302)
+    res = log_in_on_the_way(res, persona)
+    assert callback_params(res)["error"] == "invalid_request"
 
 
 def test_end_session_error(logged_in):

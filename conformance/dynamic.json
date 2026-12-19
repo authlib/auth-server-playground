@@ -132,22 +132,6 @@
         }
       ]
     },
-    "oidcc-response-type-missing": {
-      "browser": [
-        {
-          "match": "{TARGET}/oauth/authorize*",
-          "tasks": [
-            {
-              "task": "Expect a missing response type error",
-              "match": "{TARGET}/oauth/authorize*",
-              "commands": [
-                ["wait", "xpath", "//*", 10, "unsupported_response_type|invalid_request", "update-image-placeholder"]
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "oidcc-ensure-registered-redirect-uri": {
       "browser": [
         {

@@ -3,6 +3,7 @@
 import time
 
 from joserfc.errors import JoseError
+from joserfc.errors import MissingKeyError
 from joserfc.jwk import ECKey
 from joserfc.jwk import KeySet
 from joserfc.jwk import OKPKey
@@ -121,11 +122,15 @@ def all_keys():
     return SigningKey.query.order_by(SigningKey.created_at, SigningKey.kid).all()
 
 
-def active_key_set():
-    """Return the active keys, one per algorithm."""
-    return KeySet(
-        [import_key(key.jwk) for key in SigningKey.query.filter_by(active=True)]
-    )
+def signing_key(alg):
+    """Return the active key of the algorithm, which signs the server JWTs."""
+    key = active_key(alg)
+    # The key is missing when the algorithm is no longer enabled, and its key
+    # was deleted.
+    if key is None:
+        raise MissingKeyError(f"no active signing key for {alg}")
+
+    return import_key(key.jwk)
 
 
 def private_key_set():

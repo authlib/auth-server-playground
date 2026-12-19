@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 
 import pytest
 from joserfc import jwt
+from joserfc.errors import MissingKeyError
 
 from auth_server_playground import keys
 from auth_server_playground.models import Client
@@ -400,8 +401,8 @@ def test_disabled_client_algorithm_is_refused(app, logged_in, configure):
 
 @pytest.mark.xfail(
     strict=True,
-    raises=ValueError,
-    reason="Authlib raises ValueError, not an OAuth error, when no key has the client algorithm.",
+    raises=MissingKeyError,
+    reason="Authlib lets MissingKeyError through, not an OAuth error, when no key has the client algorithm.",
 )
 def test_deleted_client_algorithm_key(app, logged_in, configure):
     configure(metadata={"id_token_signing_alg_values_supported": ["RS256", "ES256"]})
