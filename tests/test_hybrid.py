@@ -202,3 +202,28 @@ def test_claims_parameter_at_userinfo(logged_in, hybrid_client):
         "/oauth/userinfo", headers=bearer(params["access_token"])
     ).json
     assert userinfo["name"] == "Alice Martin"
+
+
+def test_refresh_token_reuse_revokes_the_front_channel_token(
+    app, logged_in, oidc_flows
+):
+    """The access token of the fragment belongs to the grant of the code."""
+    client = make_client(
+        app,
+        client_id="hybrid-refresh-client",
+        client_secret="hybrid-refresh-secret",
+        metadata={
+            "scope": "openid profile",
+            "grant_types": ["authorization_code", "implicit", "refresh_token"],
+            "response_types": ["code token"],
+            "token_endpoint_auth_method": "client_secret_basic",
+        },
+    )
+    params = hybrid_params(logged_in, client, "code token")
+    token = exchange_code(logged_in, client, params["code"]).json
+    refresh = {"grant_type": "refresh_token", "refresh_token": token["refresh_token"]}
+    logged_in.post("/oauth/token", refresh, headers=basic_auth(client))
+
+    logged_in.post("/oauth/token", refresh, headers=basic_auth(client), status=400)
+
+    logged_in.get("/api/resource", headers=bearer(params["access_token"]), status=401)

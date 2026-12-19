@@ -22,7 +22,10 @@ The server supports these grants and endpoints:
 - Resource owner password credentials grant, off by default.
 - Client credentials grant.
 - Refresh token grant.
+  With rotation, the reuse of an old refresh token revokes all the tokens of its authorization (RFC 9700 §4.14.2).
+  A code or a refresh token used by two simultaneous requests gives a token to only one of them.
 - Token revocation (RFC 7009).
+  Revoking a refresh token also revokes the tokens of its authorization (RFC 7009 §2.1).
 - Dynamic client registration (RFC 7591) and client configuration (RFC 7592), at `/oauth/register`.
 - Client authentication with `client_secret_basic`, `client_secret_post`, `private_key_jwt` and `client_secret_jwt` (RFC 7523 §2.2, OpenID Connect Core §9), and public clients with `none`.
 - Authorization server metadata (RFC 8414), at `/.well-known/oauth-authorization-server`.

@@ -3,6 +3,7 @@
 import hashlib
 import time
 
+from authlib.common.security import generate_token
 from authlib.integrations.flask_oauth2 import AuthorizationServer
 from authlib.integrations.flask_oauth2 import ResourceProtector
 from authlib.integrations.sqla_oauth2 import create_bearer_token_validator
@@ -11,6 +12,7 @@ from authlib.integrations.sqla_oauth2 import create_revocation_endpoint
 from authlib.oauth2.form_post import FormPost
 from authlib.oauth2.multiple_response_types import MultipleResponseTypes
 from authlib.oauth2.rfc6749 import InvalidClientError
+from authlib.oauth2.rfc6749 import InvalidGrantError
 from authlib.oauth2.rfc6749 import grants
 from authlib.oauth2.rfc6750 import FormEncodedBodyToken
 from authlib.oauth2.rfc7636 import CodeChallenge
@@ -33,6 +35,7 @@ from flask import g
 from flask import session
 from flask import url_for
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import InvalidRequestError
 
 from .client_keys import ClientKeysError
 from .client_keys import public_keys
@@ -95,6 +98,7 @@ class StoredCodeMixin:
             code_challenge_method=request.payload.data.get("code_challenge_method"),
             # SessionIDClaimMixin reads it from the code at the token endpoint.
             sid=session.get(SESSION_SID),
+            grant_id=generate_token(48),
         )
         if is_openid_scope(request.scope):
             remember_logout_client(request.client)
@@ -154,19 +158,26 @@ class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
             return auth_code
 
     def delete_authorization_code(self, authorization_code):
-        db.session.delete(authorization_code)
+        """Delete the code, or refuse it if another request used it first."""
+        # The OpenID Connect hooks read the code after this method. It stays
+        # loaded and leaves the session, so the deletion does not expire it.
+        try:
+            db.session.refresh(authorization_code)
+        except InvalidRequestError as error:
+            raise InvalidGrantError() from error
+
+        db.session.expunge(authorization_code)
+        deleted = AuthorizationCode.query.filter_by(id=authorization_code.id).delete()
         db.session.commit()
+        if not deleted:
+            raise InvalidGrantError()
 
     def authenticate_user(self, authorization_code):
         return authorization_code.persona
 
     def revoke_authorization_code_tokens(self, code, client):
         """Revoke every token based on the code (RFC 6749 §4.1.2)."""
-        now = int(time.time())
-        Token.query.filter_by(authorization_code=code).update(
-            {"access_token_revoked_at": now, "refresh_token_revoked_at": now}
-        )
-        db.session.commit()
+        revoke_tokens(authorization_code=code)
 
 
 class PlaygroundOpenIDImplicitGrant(
@@ -364,12 +375,34 @@ class RefreshTokenGrant(grants.RefreshTokenGrant):
 
     def revoke_old_credential(self, credential):
         now = int(time.time())
-        credential.access_token_revoked_at = now
         # Without rotation, no new refresh token is issued: the old one stays valid.
-        if self.INCLUDE_NEW_REFRESH_TOKEN:
-            credential.refresh_token_revoked_at = now
+        if not self.INCLUDE_NEW_REFRESH_TOKEN:
+            credential.access_token_revoked_at = now
+            db.session.commit()
+            return
 
+        # Two requests may use the refresh token at the same time. Only the
+        # first one revokes it.
+        revoked = Token.query.filter_by(
+            id=credential.id, refresh_token_revoked_at=0
+        ).update({"access_token_revoked_at": now, "refresh_token_revoked_at": now})
         db.session.commit()
+        if not revoked:
+            raise InvalidGrantError()
+
+    def revoke_refresh_token_tokens(self, refresh_token, client):
+        """Revoke the tokens of the grant when a revoked refresh token is used.
+
+        Per RFC 9700 §4.14.2, the server cannot tell the attacker from the
+        client. An unknown or expired refresh token revokes nothing.
+        """
+        token = Token.query.filter_by(
+            refresh_token=refresh_token, client_id=client.client_id
+        ).first()
+        if token is None or not token.refresh_token_revoked_at or not token.grant_id:
+            return
+
+        revoke_tokens(grant_id=token.grant_id)
 
 
 class PlaygroundCodeChallenge(CodeChallenge):
@@ -462,6 +495,44 @@ GRANTS = {
 }
 
 
+class RevocationEndpoint(create_revocation_endpoint(db.session, Token)):
+    def revoke_token(self, token, request):
+        """Revoke the token. A refresh token also revokes the tokens of its grant.
+
+        Per RFC 7009 §2.1, the access tokens of the same grant should be
+        revoked with the refresh token.
+        """
+        super().revoke_token(token, request)
+        if request.refresh_token is None or not token.grant_id:
+            return
+
+        revoke_tokens(grant_id=token.grant_id)
+
+
+def revoke_tokens(**criteria):
+    """Revoke the access and refresh tokens that match the criteria."""
+    now = int(time.time())
+    Token.query.filter_by(**criteria).update(
+        {"access_token_revoked_at": now, "refresh_token_revoked_at": now}
+    )
+    db.session.commit()
+
+
+def grant_of(request):
+    """Return the grant id of the new token.
+
+    It is the one of the refreshed token or of the code, or a new one.
+    """
+    refresh_token = getattr(request, "refresh_token", None)
+    if refresh_token and refresh_token.grant_id:
+        return refresh_token.grant_id
+
+    if authorization_code := getattr(request, "authorization_code", None):
+        return authorization_code.grant_id
+
+    return generate_token(48)
+
+
 def code_of(request):
     """Return the authorization code that the new token comes from, if any."""
     if authorization_code := getattr(request, "authorization_code", None):
@@ -496,6 +567,7 @@ def token_saver(refresh_token_lifetime):
             client_id=request.client.client_id,
             persona_id=request.user.id if request.user else None,
             authorization_code=code_of(request),
+            grant_id=grant_of(request),
             claims_request=claims_request_of(request),
             **{**token, "issued_at": now},
         )
@@ -647,9 +719,8 @@ def build_server(document):
     server.register_extension(TokenEndpointAuthSigningAlg())
 
     if settings["revocation_enabled"]:
-        endpoint = create_revocation_endpoint(db.session, Token)
         server.register_endpoint(
-            configured(endpoint, CLIENT_AUTH_METHODS=list(revocation_methods))
+            configured(RevocationEndpoint, CLIENT_AUTH_METHODS=list(revocation_methods))
         )
 
     if is_oidc_enabled(document):

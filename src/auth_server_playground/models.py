@@ -166,6 +166,9 @@ class AuthorizationCode(db.Model, OAuth2AuthorizationCodeMixin):
     claims_request = db.Column(db.JSON)
     # The browser session of the code. Per Back-Channel §2.1, the ID tokens hold it.
     sid = db.Column(db.String(64))
+    # The grant of the tokens that come from the code, at both endpoints in
+    # the hybrid flow.
+    grant_id = db.Column(db.String(48), nullable=False)
 
     def get_claims_request(self):
         return self.claims_request
@@ -184,6 +187,8 @@ class Token(db.Model, OAuth2TokenMixin):
     refresh_token_expires_at = db.Column(db.Integer)
     # The authorization code that the token comes from, if any.
     authorization_code = db.Column(db.String(120), index=True)
+    # The tokens of one authorization share it: a refreshed token keeps it.
+    grant_id = db.Column(db.String(48), index=True)
     # The claims parameter of the authorization request, if any.
     claims_request = db.Column(db.JSON)
 

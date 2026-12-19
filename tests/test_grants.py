@@ -100,3 +100,25 @@ def test_implicit_grant(logged_in, public_client, persona, legacy_grants):
 
     res = logged_in.get("/api/resource", headers=bearer(params["access_token"]))
     assert res.json["sub"] == persona["sub"]
+
+
+def test_password_refresh_token_reuse_revokes_the_grant(
+    testapp, client, persona, legacy_grants
+):
+    """Per RFC 9700 §4.14.2, a password grant is revoked like a code grant."""
+    first = password_token(testapp, client, persona).json
+    res = testapp.post(
+        "/oauth/token",
+        {"grant_type": "refresh_token", "refresh_token": first["refresh_token"]},
+        headers=basic_auth(client),
+    )
+    second = res.json
+
+    testapp.post(
+        "/oauth/token",
+        {"grant_type": "refresh_token", "refresh_token": first["refresh_token"]},
+        headers=basic_auth(client),
+        status=400,
+    )
+
+    testapp.get("/api/resource", headers=bearer(second["access_token"]), status=401)
