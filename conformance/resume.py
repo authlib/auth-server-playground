@@ -42,7 +42,7 @@ def matches(variant, expected):
 
 def plan_short_name(plan, plans):
     """Return the run.sh name of the plan, or None."""
-    for short_name, spec in plans.items():
+    for short_name, spec in plans:
         name, variant = parse_spec(spec)
         if name == plan["planName"] and variant == (plan.get("variant") or {}):
             return short_name
@@ -189,7 +189,7 @@ async def resume(args, conformance, server):
     if plan.get("immutable"):
         raise SystemExit("The plan is published and takes no more runs.")
 
-    short_name = plan_short_name(plan, dict(item.split("=", 1) for item in args.plans))
+    short_name = plan_short_name(plan, [item.split("=", 1) for item in args.plans])
     if short_name is None:
         print(f"{plan['planName']} is not a plan of run.sh: no expected failures.")
     expected = {

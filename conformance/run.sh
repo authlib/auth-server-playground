@@ -17,11 +17,26 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 STATIC="[server_metadata=discovery][client_registration=static_client]"
+RP_INITIATED=oidcc-rp-initiated-logout-certification-test-plan
+BACKCHANNEL=oidcc-backchannel-rp-initiated-logout-certification-test-plan
+
+# The logout plans take the response type when they are created. A run.sh
+# plan runs the suite plan once for each response type of its profile, as
+# the certification needs. Prints one plan per line.
+logout_plans() {
+    local plan=$1 response_type
+    shift
+    for response_type in "$@"; do
+        echo "${plan}[response_type=$response_type][client_registration=dynamic_client]"
+    done
+}
+
 PLAN_ORDER=(
     config basic dynamic dynamic-id_token dynamic-id_token-token dynamic-code-id_token dynamic-code-token dynamic-code-id_token-token
     implicit hybrid
     formpost-basic formpost-implicit formpost-hybrid
-    rp-initiated-logout backchannel-logout
+    rp-initiated-logout-basic rp-initiated-logout-implicit rp-initiated-logout-hybrid
+    backchannel-logout-basic backchannel-logout-implicit backchannel-logout-hybrid
 )
 declare -A PLANS=(
     [config]="oidcc-config-certification-test-plan"
@@ -37,8 +52,12 @@ declare -A PLANS=(
     [formpost-basic]="oidcc-formpost-basic-certification-test-plan$STATIC"
     [formpost-implicit]="oidcc-formpost-implicit-certification-test-plan$STATIC"
     [formpost-hybrid]="oidcc-formpost-hybrid-certification-test-plan$STATIC"
-    [rp-initiated-logout]="oidcc-rp-initiated-logout-certification-test-plan[response_type=code][client_registration=dynamic_client]"
-    [backchannel-logout]="oidcc-backchannel-rp-initiated-logout-certification-test-plan[response_type=code][client_registration=dynamic_client]"
+    [rp-initiated-logout-basic]=$(logout_plans "$RP_INITIATED" code)
+    [rp-initiated-logout-implicit]=$(logout_plans "$RP_INITIATED" "id_token" "id_token token")
+    [rp-initiated-logout-hybrid]=$(logout_plans "$RP_INITIATED" "code id_token" "code token" "code id_token token")
+    [backchannel-logout-basic]=$(logout_plans "$BACKCHANNEL" code)
+    [backchannel-logout-implicit]=$(logout_plans "$BACKCHANNEL" "id_token" "id_token token")
+    [backchannel-logout-hybrid]=$(logout_plans "$BACKCHANNEL" "code id_token" "code token" "code id_token token")
 )
 declare -A CONFIGS=(
     [config]=config.json
@@ -54,8 +73,12 @@ declare -A CONFIGS=(
     [formpost-basic]=config.json
     [formpost-implicit]=config.json
     [formpost-hybrid]=config.json
-    [rp-initiated-logout]=dynamic.json
-    [backchannel-logout]=dynamic.json
+    [rp-initiated-logout-basic]=dynamic.json
+    [rp-initiated-logout-implicit]=dynamic.json
+    [rp-initiated-logout-hybrid]=dynamic.json
+    [backchannel-logout-basic]=dynamic.json
+    [backchannel-logout-implicit]=dynamic.json
+    [backchannel-logout-hybrid]=dynamic.json
 )
 USAGE="Usage: conformance/run.sh [--keep] [--remote] [plan...]
        conformance/run.sh [--remote] --plan <id> [module...]
@@ -160,8 +183,8 @@ for file in run-test-plan.py conformance.py test_plan_parser.py; do
     fi
 done
 
-# The plans as the suite knows them. On a remote suite, they register their
-# clients.
+# The plans as the suite knows them, one per line. On a remote suite, they
+# register their clients.
 plan_spec() {
     if [ "$remote" = true ]; then
         echo "${PLANS[$1]//client_registration=static_client/client_registration=dynamic_client}"
@@ -173,9 +196,11 @@ plan_spec() {
 # Run modules again in a plan of the suite, with the expected files of the
 # plans of this script.
 run_resume() {
-    local plans=() name
+    local plans=() name spec
     for name in "${PLAN_ORDER[@]}"; do
-        plans+=("$name=$(plan_spec "$name")")
+        while IFS= read -r spec; do
+            plans+=("$name=$spec")
+        done < <(plan_spec "$name")
     done
     mkdir -p results
     env "${runner_env[@]}" PYTHONPATH="$CACHE" \
@@ -261,11 +286,13 @@ done
 # On a remote suite, every plan uses dynamic.json and registers its clients.
 plan_arguments=()
 for name in "${selected[@]}"; do
+    config=$work/${CONFIGS[$name]}
     if [ "$remote" = true ]; then
-        plan_arguments+=("$(plan_spec "$name")" "$work/dynamic.json")
-    else
-        plan_arguments+=("$(plan_spec "$name")" "$work/${CONFIGS[$name]}")
+        config=$work/dynamic.json
     fi
+    while IFS= read -r spec; do
+        plan_arguments+=("$spec" "$config")
+    done < <(plan_spec "$name")
 done
 
 # Each plan has its own expected results. A plan with no entry has no file.

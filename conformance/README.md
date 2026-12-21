@@ -26,7 +26,7 @@ conformance/run.sh basic dynamic
 
 `just conformance` runs the same script, with the same arguments.
 
-The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit`, `formpost-hybrid`, `rp-initiated-logout` and `backchannel-logout`.
+The plans are `config`, `basic`, `dynamic`, `dynamic-id_token`, `dynamic-id_token-token`, `dynamic-code-id_token`, `dynamic-code-token`, `dynamic-code-id_token-token`, `implicit`, `hybrid`, `formpost-basic`, `formpost-implicit`, `formpost-hybrid`, `rp-initiated-logout-basic`, `rp-initiated-logout-implicit`, `rp-initiated-logout-hybrid`, `backchannel-logout-basic`, `backchannel-logout-implicit` and `backchannel-logout-hybrid`.
 Without a name, the script runs all of them, in this order.
 An unknown name prints the usage and exits with 2.
 
@@ -45,8 +45,11 @@ The script does these steps:
    A hyphen replaces the space in their short names.
    `implicit` and `hybrid` are the Implicit and Hybrid plans, with discovery and static clients.
    `formpost-basic`, `formpost-implicit` and `formpost-hybrid` are the Form Post plans of the same three flows.
-   `rp-initiated-logout` is the RP-Initiated Logout plan, with dynamic registration and the `code` response type.
-   `backchannel-logout` is the Back-Channel Logout plan, with the same variants.
+   The `rp-initiated-logout-<flow>` plans are the RP-Initiated Logout plan, with dynamic registration.
+   The `backchannel-logout-<flow>` plans are the Back-Channel Logout plan, with the same variants.
+   The suite asks for the response type when it creates these plans.
+   So each of them runs the suite plan once for each response type of its flow, as the certification needs:
+   `code` for `basic`, `id_token` and `id_token token` for `implicit`, and `code id_token`, `code token` and `code id_token token` for `hybrid`.
    The plans with static clients run one module at a time.
    The plans with dynamic registration run three modules at a time, two plans at once, next to the plans with static clients.
 6. Compare the results with the expected files of the plans that ran.
@@ -118,7 +121,7 @@ A person must check their screenshots for a certification:
 - `oidcc-ensure-redirect-uri-in-authorization-request`, `oidcc-redirect-uri-query-mismatch` and `oidcc-redirect-uri-query-added`: the playground shows an error page.
 - `oidcc-registration-logo-uri`, `oidcc-registration-policy-uri` and `oidcc-registration-tos-uri`: the persona page shows the client details.
 
-The RP-Initiated Logout plan has eight of them.
+Each run of the RP-Initiated Logout plan has eight of them, so each response type has its own screenshots.
 A person must check their screenshots for a certification:
 
 - `oidcc-rp-initiated-logout-bad-id-token-hint` and `oidcc-rp-initiated-logout-modified-id-token-hint`: the playground answers `invalid_request` to the invalid `id_token_hint`.

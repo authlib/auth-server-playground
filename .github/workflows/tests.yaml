@@ -208,8 +208,12 @@ jobs:
           - formpost-basic
           - formpost-implicit
           - formpost-hybrid
-          - rp-initiated-logout
-          - backchannel-logout
+          - rp-initiated-logout-basic
+          - rp-initiated-logout-implicit
+          - rp-initiated-logout-hybrid
+          - backchannel-logout-basic
+          - backchannel-logout-implicit
+          - backchannel-logout-hybrid
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
