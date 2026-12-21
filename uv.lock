@@ -73,6 +73,7 @@ dev = [
     { name = "rust-just" },
     { name = "sentry-sdk", extra = ["flask"] },
     { name = "tox-uv" },
+    { name = "types-pygments" },
     { name = "webtest" },
 ]
 
@@ -112,6 +113,7 @@ dev = [
     { name = "rust-just", specifier = ">=1.59.0" },
     { name = "sentry-sdk", extras = ["flask"], specifier = ">=3.1.0" },
     { name = "tox-uv", specifier = ">=1.37.7" },
+    { name = "types-pygments", specifier = ">=2.21.0.20261216" },
     { name = "webtest", specifier = ">=3.0.7" },
 ]
 
@@ -1457,6 +1459,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/ee/9f/c5201d42a484c061e528825fc8e2d565f5abd50a4ced6fb7d29c4ec99b2b/truststore-0.10.5.tar.gz", hash = "sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd", size = 28091, upload-time = "2026-10-12T22:27:31.808Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c", size = 19017, upload-time = "2026-10-12T22:27:30.377Z" },
+]
+
+[[package]]
+name = "types-pygments"
+version = "2.21.0.20261216"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9e/fa/356bc603ed3a8cd08a57fcd82c41460696b3b7c630db98280069e56e4fd6/types_pygments-2.21.0.20261216.tar.gz", hash = "sha256:9c1a09f2f9258cc68d769e8b1f48eb234ec45ff7783d828a5efa68ff492ab4b1", size = 21840, upload-time = "2026-12-16T12:58:02.128Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8c/42/3fc6b407db1e0aa9f01693fce0ce57fda1ad455fb3e9412753c4dccbd2f6/types_pygments-2.21.0.20261216-py3-none-any.whl", hash = "sha256:21d40ed87d8c7931a3e81ffaedb2bffc60d42cb794955e35ad658dbde0050b66", size = 29247, upload-time = "2026-12-16T12:58:01.188Z" },
 ]
 
 [[package]]

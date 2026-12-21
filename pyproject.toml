@@ -59,6 +59,7 @@ dev = [
     "rust-just>=1.59.0",
     "sentry-sdk[flask]>=3.1.0",
     "tox-uv>=1.37.7",
+    "types-pygments>=2.21.0.20261216",
     "webtest>=3.0.7",
 ]
 
