@@ -151,6 +151,25 @@ def test_code_reuse_revokes_the_refreshed_tokens(logged_in, client):
     refresh(logged_in, client, refreshed["refresh_token"], status=400)
 
 
+def test_code_of_another_client_revokes_nothing(app, logged_in, client):
+    """Another client cannot use the code, so it cannot revoke its tokens."""
+    other = make_client(
+        app,
+        client_id="other-client",
+        client_secret="other-secret",
+        metadata={
+            "grant_types": ["authorization_code"],
+            "token_endpoint_auth_method": "client_secret_basic",
+        },
+    )
+    code, token = code_token(logged_in, client)
+
+    reuse_code(logged_in, other, code)
+
+    logged_in.get("/api/resource", headers=bearer(token["access_token"]))
+    refresh(logged_in, client, token["refresh_token"])
+
+
 def test_unknown_code_revokes_nothing(logged_in, client):
     _, token = code_token(logged_in, client)
 

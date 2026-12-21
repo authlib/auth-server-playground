@@ -215,7 +215,7 @@ class AuthorizationCodeGrant(
 
     def revoke_authorization_code_tokens(self, code: str, client: Client) -> None:
         """Revoke every token based on the code (RFC 6749 §4.1.2)."""
-        revoke_tokens(authorization_code=code)
+        revoke_tokens(authorization_code=code, client_id=client.client_id)
 
 
 class PlaygroundOpenIDImplicitGrant(
