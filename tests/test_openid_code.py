@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy import update
 
 from auth_server_playground import keys
+from auth_server_playground.models import AuthorizationCode
 from auth_server_playground.models import Client
 from auth_server_playground.models import SigningKey
 from auth_server_playground.models import db
@@ -155,6 +156,18 @@ def test_nonce_of_a_pending_code_is_refused(logged_in, client):
     params = callback_params(res)
     assert params["error"] == "invalid_request"
     assert params["error_description"] == "Replay attack"
+
+
+def test_nonce_of_an_expired_code_is_accepted(app, logged_in, client):
+    consent(logged_in, oidc_url(client, nonce="same"))
+    with app.app_context():
+        db.session.execute(
+            update(AuthorizationCode).values(issued_at=int(time.time()) - 301)
+        )
+        db.session.commit()
+
+    res = logged_in.get(oidc_url(client, nonce="same", state="second"))
+    assert "code" in callback_params(res)
 
 
 def test_issuer_follows_the_setting(logged_in, client, configure):

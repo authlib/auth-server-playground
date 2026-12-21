@@ -88,14 +88,17 @@ CACHE_KEY = "auth_server_playground.server"
 
 T = TypeVar("T")
 
+# Authlib's code mixin expires a code 5 minutes after it is issued.
+CODE_LIFETIME = 300
+
 
 def code_nonce_exists(nonce: str, request: OAuth2Request) -> bool:
-    """Tell whether a stored code of the client has this nonce."""
+    """Tell whether an unexpired code of the client has this nonce."""
     return (
         db.session.scalar(
-            select(AuthorizationCode).filter_by(
-                client_id=request.payload.client_id, nonce=nonce
-            )
+            select(AuthorizationCode)
+            .filter_by(client_id=request.payload.client_id, nonce=nonce)
+            .where(AuthorizationCode.issued_at >= int(time.time()) - CODE_LIFETIME)
         )
         is not None
     )
