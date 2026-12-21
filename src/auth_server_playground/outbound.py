@@ -35,6 +35,13 @@ ALLOWED_HOST = re.compile(
     r"(?P<host>[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*\.?)"
     r"(:(?P<port>[0-9]{1,5}))?"
 )
+#: The IPv6 prefixes whose last 32 bits hold an IPv4 address: the well-known
+#: NAT64 prefix (RFC 6052 §2.1) and the deprecated IPv4-compatible addresses
+#: (RFC 4291 §2.5.5.1). A gateway or a tunnel can reach the IPv4 address.
+IPV4_EMBEDDING_PREFIXES = (
+    ipaddress.IPv6Network("64:ff9b::/96"),
+    ipaddress.IPv6Network("::/96"),
+)
 HEADERS = {
     "User-Agent": "auth-server-playground",
     # A compressed body could expand far beyond MAX_SIZE in memory.
@@ -171,6 +178,17 @@ def is_ip_address(value: str) -> bool:
     return True
 
 
+def is_public(address: str) -> bool:
+    """Tell whether the address, and the IPv4 address it holds, are global."""
+    ip = ipaddress.ip_address(address)
+    if isinstance(ip, ipaddress.IPv6Address) and any(
+        ip in prefix for prefix in IPV4_EMBEDDING_PREFIXES
+    ):
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
+
+    return ip.is_global
+
+
 def allowed_hosts() -> set[HostPort]:
     """Return the (host, port) pairs of OUTBOUND_ALLOWED_HOSTS, in lower case.
 
@@ -214,7 +232,7 @@ class PublicAddressBackend(DeadlineBackend):
 
         found = [str(info[4][0]) for info in infos]
         for address in found:
-            if not ipaddress.ip_address(address).is_global:
+            if not is_public(address):
                 raise OutboundError(f"address {address} is not public")
 
         if not found:

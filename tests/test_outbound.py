@@ -208,6 +208,11 @@ def test_backend_reports_an_empty_answer(monkeypatch, connections):
         ("::1",),
         ("fe80::1",),
         ("93.184.215.14", "192.168.1.1"),
+        # NAT64 addresses of 169.254.169.254 and 10.0.0.3 (RFC 6052).
+        ("64:ff9b::a9fe:a9fe",),
+        ("64:ff9b::a00:3",),
+        # IPv4-compatible address of 169.254.169.254 (RFC 4291 §2.5.5.1).
+        ("::a9fe:a9fe",),
     ],
 )
 def test_backend_refuses_non_global_addresses(monkeypatch, connections, values):
@@ -216,6 +221,14 @@ def test_backend_refuses_non_global_addresses(monkeypatch, connections, values):
         PublicAddressBackend().connect_tcp("client.test", 443)
 
     assert connections == []
+
+
+def test_backend_connects_to_a_nat64_address_of_a_public_address(
+    monkeypatch, connections
+):
+    resolve_to(monkeypatch, "64:ff9b::5db8:d70e")
+    PublicAddressBackend().connect_tcp("client.test", 443)
+    assert connections == ["64:ff9b::5db8:d70e"]
 
 
 def test_backend_connects_to_an_allowed_host(monkeypatch, connections):
