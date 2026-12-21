@@ -771,13 +771,13 @@ def build_server(document: Document) -> PlaygroundAuthorizationServer:
     if settings["revocation_enabled"]:
         jwt_methods |= set(revocation_methods)
 
-    for method, cls in ASSERTION_METHODS.items():
+    for method, auth_cls in ASSERTION_METHODS.items():
         if method not in jwt_methods:
             continue
 
         server.register_client_auth_method(
             method,
-            cls(
+            auth_cls(
                 metadata["token_endpoint_auth_signing_alg_values_supported"],
                 metadata["issuer"],
                 settings["outbound_private_addresses"],

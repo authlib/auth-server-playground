@@ -125,7 +125,8 @@ def preview_of(form: ServerForm) -> tuple[dict[str, Any] | None, dict[str, Any]]
 def server() -> ResponseReturnValue:
     document = current_document()
     form = ServerForm.from_document(document)
-    metadata, errors = current_metadata(), {}
+    metadata: dict[str, Any] | None = current_metadata()
+    errors: dict[str, Any] = {}
     if form.validate_on_submit():
         try:
             save_document(

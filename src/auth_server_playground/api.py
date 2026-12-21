@@ -20,6 +20,8 @@ def require_json() -> ResponseReturnValue | None:
     if not request.is_json:
         return jsonify(error="The request body must be JSON."), 415
 
+    return None
+
 
 @bp.post("/keys/rotate")
 def rotate_keys() -> ResponseReturnValue:

@@ -1,6 +1,7 @@
 """The keys that sign the ID tokens and the UserInfo responses."""
 
 import time
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Sequence
 from typing import Any
@@ -9,6 +10,7 @@ from joserfc.errors import JoseError
 from joserfc.errors import MissingKeyError
 from joserfc.jwk import ECKey
 from joserfc.jwk import Key
+from joserfc.jwk import KeyParameters
 from joserfc.jwk import KeySet
 from joserfc.jwk import OKPKey
 from joserfc.jwk import RSAKey
@@ -20,7 +22,7 @@ from sqlalchemy import update
 from .models import SigningKey
 from .models import db
 
-GENERATORS = {
+GENERATORS: dict[str, Callable[[KeyParameters], RSAKey | ECKey | OKPKey]] = {
     "RS256": lambda parameters: RSAKey.generate_key(2048, parameters),
     "PS256": lambda parameters: RSAKey.generate_key(2048, parameters),
     "ES256": lambda parameters: ECKey.generate_key("P-256", parameters),

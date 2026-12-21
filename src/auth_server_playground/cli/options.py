@@ -22,7 +22,7 @@ R = TypeVar("R")
 F = TypeVar("F", bound=Callable[..., Any])
 
 
-class Number(click.ParamType):
+class Number(click.ParamType[int | str, str]):
     """A whole number, or an empty value."""
 
     name = "number"
@@ -39,7 +39,7 @@ class Number(click.ParamType):
             self.fail(f"{value!r} is not a number.", param, ctx)
 
 
-class JsonObject(click.ParamType):
+class JsonObject(click.ParamType[dict[str, Any] | str, str]):
     """A JSON object, or an empty value."""
 
     name = "json"

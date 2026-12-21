@@ -127,10 +127,12 @@ def authorize() -> ResponseReturnValue:
         return server.create_authorization_response(grant=grant)
 
     if request_object_changed(grant):
-        error = InvalidRequestUriError(
-            description="The request_uri gave another document after the consent page."
+        return server.create_authorization_response(
+            grant=grant,
+            error=InvalidRequestUriError(
+                description="The request_uri gave another document after the consent page."
+            ),
         )
-        return server.create_authorization_response(grant=grant, error=error)
 
     grant_consent(persona, grant.client.client_id, grant.request.scope)
     return server.create_authorization_response(grant=grant, grant_user=persona)
