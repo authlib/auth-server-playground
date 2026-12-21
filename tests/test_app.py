@@ -2,6 +2,9 @@ import logging
 import sqlite3
 
 import pytest
+from sqlalchemy import delete
+from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import OperationalError
@@ -89,7 +92,7 @@ def test_default_personas_are_created_once(tmp_path, make_app):
     make_app(database)
     app = make_app(database)
     with app.app_context():
-        assert Persona.query.count() == 2
+        assert db.session.scalar(select(func.count()).select_from(Persona)) == 2
 
 
 @pytest.mark.parametrize("lost_races", [1, 3])
@@ -125,7 +128,7 @@ def test_missing_settings_with_existing_personas(tmp_path, make_app):
     database = f"sqlite:///{tmp_path}/db.sqlite"
     app = make_app(database)
     with app.app_context():
-        Settings.query.delete()
+        db.session.execute(delete(Settings))
         db.session.commit()
 
     with pytest.raises(IntegrityError):
@@ -143,8 +146,8 @@ def test_another_worker_creates_the_settings(app, monkeypatch):
 
     monkeypatch.setattr(store, "settings_row", settings_row)
     with app.app_context():
-        key = Settings.query.one().secret_key
+        key = db.session.scalars(select(Settings)).one().secret_key
 
     assert init_database(app) == key
     with app.app_context():
-        assert Persona.query.count() == 2
+        assert db.session.scalar(select(func.count()).select_from(Persona)) == 2

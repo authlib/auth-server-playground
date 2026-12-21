@@ -6,6 +6,8 @@ from urllib.parse import urlparse
 import pytest
 from joserfc import jwt
 from joserfc.errors import MissingKeyError
+from sqlalchemy import select
+from sqlalchemy import update
 
 from auth_server_playground import keys
 from auth_server_playground.models import Client
@@ -133,9 +135,15 @@ def test_unsigned_id_token(app, logged_in, configure):
 def test_header_has_no_kid_without_an_active_key(app, client):
     """Task 7 covers the real flow of a client with a deleted algorithm key."""
     with app.app_context():
-        SigningKey.query.filter_by(alg="RS256", active=True).update({"active": False})
+        db.session.execute(
+            update(SigningKey)
+            .filter_by(alg="RS256", active=True)
+            .values({"active": False})
+        )
         db.session.commit()
-        stored = Client.query.filter_by(client_id=client["client_id"]).one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id=client["client_id"])
+        ).one()
         header = PlaygroundOpenIDCode("", 3600).get_encode_header(stored)
 
     assert header == {"alg": "RS256"}

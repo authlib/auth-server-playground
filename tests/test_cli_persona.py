@@ -2,6 +2,7 @@ import json
 import time
 
 import pytest
+from sqlalchemy import select
 
 from auth_server_playground.models import Consent
 from auth_server_playground.models import Persona
@@ -13,7 +14,9 @@ from auth_server_playground.personas import MINIMAL_SUB
 def claims(app, sub=COMPLETE_SUB):
     """Return the stored claims, without the date of the update."""
     with app.app_context():
-        stored = dict(Persona.query.filter_by(sub=sub).one().claims)
+        stored = dict(
+            db.session.scalars(select(Persona).filter_by(sub=sub)).one().claims
+        )
 
     stored.pop("updated_at", None)
     return stored
@@ -21,7 +24,7 @@ def claims(app, sub=COMPLETE_SUB):
 
 def subs(app):
     with app.app_context():
-        return {persona.sub for persona in Persona.query}
+        return {persona.sub for persona in db.session.scalars(select(Persona))}
 
 
 def test_list_and_show(invoke, cli_app):
@@ -148,13 +151,13 @@ def test_redraw_avatar(invoke, cli_app, monkeypatch):
     )
     assert invoke("persona", "redraw-avatar", "alice").exit_code == 0
     with cli_app.app_context():
-        persona = Persona.query.filter_by(sub=COMPLETE_SUB).one()
+        persona = db.session.scalars(select(Persona).filter_by(sub=COMPLETE_SUB)).one()
         assert persona.picture_svg == "<svg>new</svg>"
 
 
 def test_revoke_consent(invoke, cli_app):
     with cli_app.app_context():
-        persona = Persona.query.filter_by(sub=COMPLETE_SUB).one()
+        persona = db.session.scalars(select(Persona).filter_by(sub=COMPLETE_SUB)).one()
         db.session.add(
             Consent(
                 persona_id=persona.id,

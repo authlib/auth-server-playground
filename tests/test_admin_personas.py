@@ -1,4 +1,6 @@
 import pytest
+from sqlalchemy import func
+from sqlalchemy import select
 
 from auth_server_playground.models import Persona
 from auth_server_playground.models import Token
@@ -14,7 +16,7 @@ def text(res, selector):
 
 def stored(app, sub):
     with app.app_context():
-        persona = Persona.query.filter_by(sub=sub).one()
+        persona = db.session.scalars(select(Persona).filter_by(sub=sub)).one()
         return {"id": persona.id, "claims": persona.claims, "svg": persona.picture_svg}
 
 
@@ -56,8 +58,10 @@ def test_generated_sub(app, testapp):
     form["preferred_username"] = "dave"
     form.submit()
     with app.app_context():
-        persona = Persona.query.filter(
-            Persona.claims["preferred_username"].as_string() == "dave"
+        persona = db.session.scalars(
+            select(Persona).filter(
+                Persona.claims["preferred_username"].as_string() == "dave"
+            )
         ).one()
         assert persona.sub
 
@@ -82,7 +86,7 @@ def test_invalid_extra_claims(app, testapp, value):
     assert res.status_int == 200
     assert text(res, "#extra_claims-error")
     with app.app_context():
-        assert Persona.query.count() == 2
+        assert db.session.scalar(select(func.count()).select_from(Persona)) == 2
 
 
 def test_edit_persona(app, testapp, persona):
@@ -115,7 +119,9 @@ def test_random_persona_from_admin(app, testapp):
     form["random-locale"] = "fr_FR"
     res = form.submit()
     with app.app_context():
-        persona = Persona.query.order_by(Persona.id.desc()).first()
+        persona = db.session.scalars(
+            select(Persona).order_by(Persona.id.desc())
+        ).first()
         assert persona.claims["locale"] == "fr-FR"
 
     assert res.location.endswith(f"/admin/en/personas/{persona.id}")
@@ -148,7 +154,14 @@ def test_delete_persona_with_its_tokens(app, testapp, client, persona, legacy_gr
     assert res.location.endswith("/admin/en/personas")
     with app.app_context():
         assert db.session.get(Persona, persona["id"]) is None
-        assert Token.query.filter_by(persona_id=persona["id"]).count() == 0
+        assert (
+            db.session.scalar(
+                select(func.count())
+                .select_from(Token)
+                .filter_by(persona_id=persona["id"])
+            )
+            == 0
+        )
 
 
 def test_persona_page_has_unique_ids(testapp, persona):
@@ -162,7 +175,7 @@ def test_random_persona_from_the_selector(app, testapp):
     res = page.forms["random"].submit()
     assert res.location == "/admin/en/"
     with app.app_context():
-        assert Persona.query.count() == 3
+        assert db.session.scalar(select(func.count()).select_from(Persona)) == 3
 
     assert "Forget persona" in testapp.get("/admin/en/")
 
@@ -171,7 +184,9 @@ def test_random_persona_follows_the_language(app, testapp):
     page = testapp.get("/interaction/persona", headers={"Accept-Language": "fr"})
     page.forms["random"].submit(headers={"Accept-Language": "fr"})
     with app.app_context():
-        persona = Persona.query.order_by(Persona.id.desc()).first()
+        persona = db.session.scalars(
+            select(Persona).order_by(Persona.id.desc())
+        ).first()
         assert persona.claims["locale"] == "fr-FR"
 
 

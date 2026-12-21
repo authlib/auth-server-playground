@@ -2,6 +2,7 @@ import time
 
 from authlib.common.security import generate_token
 from authlib.oauth2.rfc7636 import create_s256_code_challenge
+from sqlalchemy import select
 
 from auth_server_playground import keys
 from auth_server_playground.models import Token
@@ -274,7 +275,9 @@ def test_refresh_token_lifetime(app, logged_in, client, configure):
     configure(settings={"refresh_token_lifetime": 600})
     token = authorization_code_token(logged_in, client, verifier=generate_token(48))
     with app.app_context():
-        row = Token.query.filter_by(refresh_token=token["refresh_token"]).one()
+        row = db.session.scalars(
+            select(Token).filter_by(refresh_token=token["refresh_token"])
+        ).one()
         assert row.refresh_token_expires_at == row.issued_at + 600
         row.refresh_token_expires_at = int(time.time()) - 1
         db.session.commit()
@@ -289,7 +292,9 @@ def test_refresh_token_lifetime_does_not_follow_the_access_token(
     configure(settings={"access_token_lifetime": 1, "refresh_token_lifetime": 600})
     token = authorization_code_token(logged_in, client, verifier=generate_token(48))
     with app.app_context():
-        row = Token.query.filter_by(refresh_token=token["refresh_token"]).one()
+        row = db.session.scalars(
+            select(Token).filter_by(refresh_token=token["refresh_token"])
+        ).one()
         row.issued_at -= 10
         db.session.commit()
 

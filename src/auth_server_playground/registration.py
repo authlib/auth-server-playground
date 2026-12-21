@@ -13,6 +13,7 @@ from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadata
 from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from flask import request as flask_request
 from flask import url_for
+from sqlalchemy import select
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
@@ -190,14 +191,18 @@ class ConfigurationEndpoint(ClientConfigurationEndpoint):
         if token is None:
             return None
 
-        client = Client.query.filter_by(registration_access_token=token).first()
+        client = db.session.scalar(
+            select(Client).filter_by(registration_access_token=token)
+        )
         return RegistrationToken(client) if client else None
 
     def authenticate_client(self, request):
-        return Client.query.filter(
-            Client.client_id == flask_request.view_args["client_id"],
-            Client.registration_access_token.is_not(None),
-        ).first()
+        return db.session.scalar(
+            select(Client).where(
+                Client.client_id == flask_request.view_args["client_id"],
+                Client.registration_access_token.is_not(None),
+            )
+        )
 
     def revoke_access_token(self, token, request):
         """Per RFC 7592 §2, the server SHOULD revoke the token.

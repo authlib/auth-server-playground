@@ -5,6 +5,7 @@ import httpx2
 import pytest
 from flask import session
 from joserfc import jwt
+from sqlalchemy import select
 
 from auth_server_playground import backchannel
 from auth_server_playground import keys
@@ -128,7 +129,9 @@ def test_no_sid_without_the_setting_in_the_implicit_flow(
 def update_metadata(app, client, values):
     """Add the values to the metadata of the client, and return the client."""
     with app.app_context():
-        stored = Client.query.filter_by(client_id=client["client_id"]).one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id=client["client_id"])
+        ).one()
         stored.set_client_metadata({**stored.client_metadata, **values})
         db.session.commit()
 
@@ -512,7 +515,9 @@ def test_deleted_client_is_skipped(app, logged_in, notified_client, outbound_url
     code_id_token(logged_in, notified_client)
     with app.app_context():
         delete_client(
-            Client.query.filter_by(client_id=notified_client["client_id"]).one()
+            db.session.scalars(
+                select(Client).filter_by(client_id=notified_client["client_id"])
+            ).one()
         )
 
     res = forget(logged_in).follow()

@@ -15,6 +15,8 @@ from flask_wtf.file import FileRequired
 from flask_wtforms_htmx import HtmxFlaskForm
 from joserfc.errors import JoseError
 from markupsafe import Markup
+from sqlalchemy import exists
+from sqlalchemy import select
 from wtforms import BooleanField
 from wtforms import ButtonField
 from wtforms import FieldList
@@ -53,6 +55,7 @@ from .client_metadata import normalized_types
 from .client_metadata import sector_errors
 from .client_metadata import subject_type_of
 from .models import Client
+from .models import db
 from .models import is_valid_client_id
 from .outbound import is_web_url
 from .personas import ADDRESS_FIELDS
@@ -1044,7 +1047,7 @@ class ClientForm(BaseForm):
                 _("Use 1 to 48 letters, digits, and . _ ~ - characters.")
             )
 
-        if Client.query.filter_by(client_id=field.data).count():
+        if db.session.scalar(select(exists().where(Client.client_id == field.data))):
             raise ValidationError(_("A client already uses this ID."))
 
     def validate_jwks(self, field):

@@ -1,9 +1,11 @@
 """The commands of the personas."""
 
 import click
+from sqlalchemy import select
 
 from ..models import Consent
 from ..models import Persona
+from ..models import db
 from ..personas import ADDRESS_FIELDS
 from ..personas import BOOLEAN_CLAIMS
 from ..personas import RANDOM_LOCALES
@@ -44,7 +46,7 @@ VERIFIED_CLAIMS = {
 
 def find_persona(identifier):
     """Return the persona with this sub, else with this username."""
-    persona = Persona.query.filter_by(sub=identifier).first()
+    persona = db.session.scalar(select(Persona).filter_by(sub=identifier))
     persona = persona or find_by_username(identifier)
     if persona is None:
         raise click.ClickException(f"No persona {identifier}.")
@@ -141,7 +143,7 @@ def list_personas():
                 "preferred_username": persona.preferred_username,
                 "name": persona.claims.get("name"),
             }
-            for persona in Persona.query.order_by(Persona.id)
+            for persona in db.session.scalars(select(Persona).order_by(Persona.id))
         ]
     )
 
@@ -193,9 +195,11 @@ def new_avatar(persona):
 @with_app
 def remove_consent(persona, client_id):
     """Revoke the consent of a persona to a client."""
-    consent = Consent.query.filter_by(
-        persona_id=find_persona(persona).id, client_id=client_id
-    ).first()
+    consent = db.session.scalar(
+        select(Consent).filter_by(
+            persona_id=find_persona(persona).id, client_id=client_id
+        )
+    )
     if consent is None:
         raise click.ClickException(f"No consent to {client_id}.")
 

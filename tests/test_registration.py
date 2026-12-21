@@ -1,8 +1,10 @@
 import httpx2
 import pytest
 from joserfc.jwk import RSAKey
+from sqlalchemy import select
 
 from auth_server_playground.models import Client
+from auth_server_playground.models import db
 from auth_server_playground.settings import MAX_LIFETIME
 from tests.utils import REDIRECT_URI
 from tests.utils import bearer
@@ -46,7 +48,7 @@ def test_open_registration(app, testapp):
         == f"http://localhost/oauth/register/{client_id}"
     )
     with app.app_context():
-        client = Client.query.filter_by(client_id=client_id).one()
+        client = db.session.scalars(select(Client).filter_by(client_id=client_id)).one()
         assert client.registration_access_token == body["registration_access_token"]
         assert client.is_dynamic
 
@@ -61,7 +63,9 @@ def test_client_without_scope_gets_the_server_scopes(app, testapp):
     body = register(testapp, {"redirect_uris": [REDIRECT_URI]}).json
     assert body["scope"] == "openid profile email address phone"
     with app.app_context():
-        client = Client.query.filter_by(client_id=body["client_id"]).one()
+        client = db.session.scalars(
+            select(Client).filter_by(client_id=body["client_id"])
+        ).one()
         assert client.scope == body["scope"]
 
 

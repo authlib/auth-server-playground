@@ -2,6 +2,9 @@ import time
 from types import SimpleNamespace
 from urllib.parse import urlparse
 
+from sqlalchemy import func
+from sqlalchemy import select
+
 from auth_server_playground.interaction import SESSION_AUTH_TIME
 from auth_server_playground.interaction import PlaygroundSession
 from auth_server_playground.models import Consent
@@ -18,7 +21,9 @@ def consents_of(app, persona):
     with app.app_context():
         return [
             (item.client_id, item.scope)
-            for item in Consent.query.filter_by(persona_id=persona["id"])
+            for item in db.session.scalars(
+                select(Consent).filter_by(persona_id=persona["id"])
+            )
         ]
 
 
@@ -63,7 +68,7 @@ def test_persona_page_lists_and_revokes_consents(app, logged_in, client, persona
     ids = [element["id"] for element in page.html.select("[id]")]
     assert len(ids) == len(set(ids))
     with app.app_context():
-        consent_id = Consent.query.one().id
+        consent_id = db.session.scalars(select(Consent)).one().id
 
     button = page.html.select_one(f"#revoke-{consent_id} [type=submit]")
     assert button["aria-label"] == "Revoke the consent of confidential-client"
@@ -77,7 +82,7 @@ def test_revoke_through_another_persona_is_refused(
 ):
     consent(logged_in, code_url(client))
     with app.app_context():
-        consent_id = Consent.query.one().id
+        consent_id = db.session.scalars(select(Consent)).one().id
 
     logged_in.post(
         f"/admin/en/personas/{other_persona['id']}/consents/{consent_id}/revoke",
@@ -107,7 +112,7 @@ def test_deleting_the_persona_deletes_its_consents(app, logged_in, client, perso
     form = logged_in.get(f"/admin/en/personas/{persona['id']}").forms["delete"]
     form.submit()
     with app.app_context():
-        assert Consent.query.count() == 0
+        assert db.session.scalar(select(func.count()).select_from(Consent)) == 0
 
 
 def test_anonymous_request_goes_through_authlib_first(testapp, client):
@@ -143,7 +148,7 @@ def test_consent_time_is_the_time_of_the_covering_consent(
 ):
     consent(logged_in, code_url(client))
     with app.app_context():
-        granted_at = Consent.query.one().granted_at
+        granted_at = db.session.scalars(select(Consent)).one().granted_at
 
     assert interaction_time(app, persona, {}, "consent") == granted_at
     assert interaction_time(app, persona, {}, "consent", "profile email") is None

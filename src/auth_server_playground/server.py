@@ -34,6 +34,9 @@ from flask import current_app
 from flask import g
 from flask import session
 from flask import url_for
+from sqlalchemy import delete
+from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import InvalidRequestError
 
@@ -71,9 +74,11 @@ CACHE_KEY = "auth_server_playground.server"
 def code_nonce_exists(nonce, request):
     """Tell whether a stored code of the client has this nonce."""
     return (
-        AuthorizationCode.query.filter_by(
-            client_id=request.payload.client_id, nonce=nonce
-        ).first()
+        db.session.scalar(
+            select(AuthorizationCode).filter_by(
+                client_id=request.payload.client_id, nonce=nonce
+            )
+        )
         is not None
     )
 
@@ -151,9 +156,9 @@ class LogoutClientClaims:
 
 class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
     def query_authorization_code(self, code, client):
-        auth_code = AuthorizationCode.query.filter_by(
-            code=code, client_id=client.client_id
-        ).first()
+        auth_code = db.session.scalar(
+            select(AuthorizationCode).filter_by(code=code, client_id=client.client_id)
+        )
         if auth_code and not auth_code.is_expired():
             return auth_code
 
@@ -167,7 +172,9 @@ class AuthorizationCodeGrant(StoredCodeMixin, grants.AuthorizationCodeGrant):
             raise InvalidGrantError() from error
 
         db.session.expunge(authorization_code)
-        deleted = AuthorizationCode.query.filter_by(id=authorization_code.id).delete()
+        deleted = db.session.execute(
+            delete(AuthorizationCode).filter_by(id=authorization_code.id)
+        ).rowcount
         db.session.commit()
         if not deleted:
             raise InvalidGrantError()
@@ -366,7 +373,7 @@ class PasswordGrant(grants.ResourceOwnerPasswordCredentialsGrant):
 
 class RefreshTokenGrant(grants.RefreshTokenGrant):
     def authenticate_refresh_token(self, refresh_token):
-        token = Token.query.filter_by(refresh_token=refresh_token).first()
+        token = db.session.scalar(select(Token).filter_by(refresh_token=refresh_token))
         if token and token.is_refresh_token_active():
             return token
 
@@ -383,9 +390,11 @@ class RefreshTokenGrant(grants.RefreshTokenGrant):
 
         # Two requests may use the refresh token at the same time. Only the
         # first one revokes it.
-        revoked = Token.query.filter_by(
-            id=credential.id, refresh_token_revoked_at=0
-        ).update({"access_token_revoked_at": now, "refresh_token_revoked_at": now})
+        revoked = db.session.execute(
+            update(Token)
+            .filter_by(id=credential.id, refresh_token_revoked_at=0)
+            .values(access_token_revoked_at=now, refresh_token_revoked_at=now)
+        ).rowcount
         db.session.commit()
         if not revoked:
             raise InvalidGrantError()
@@ -396,9 +405,11 @@ class RefreshTokenGrant(grants.RefreshTokenGrant):
         Per RFC 9700 §4.14.2, the server cannot tell the attacker from the
         client. An unknown or expired refresh token revokes nothing.
         """
-        token = Token.query.filter_by(
-            refresh_token=refresh_token, client_id=client.client_id
-        ).first()
+        token = db.session.scalar(
+            select(Token).filter_by(
+                refresh_token=refresh_token, client_id=client.client_id
+            )
+        )
         if token is None or not token.refresh_token_revoked_at or not token.grant_id:
             return
 
@@ -512,8 +523,10 @@ class RevocationEndpoint(create_revocation_endpoint(db.session, Token)):
 def revoke_tokens(**criteria):
     """Revoke the access and refresh tokens that match the criteria."""
     now = int(time.time())
-    Token.query.filter_by(**criteria).update(
-        {"access_token_revoked_at": now, "refresh_token_revoked_at": now}
+    db.session.execute(
+        update(Token)
+        .filter_by(**criteria)
+        .values(access_token_revoked_at=now, refresh_token_revoked_at=now)
     )
     db.session.commit()
 

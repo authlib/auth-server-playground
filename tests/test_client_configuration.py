@@ -1,5 +1,7 @@
 import httpx2
 import pytest
+from sqlalchemy import func
+from sqlalchemy import select
 
 from auth_server_playground.models import Client
 from auth_server_playground.models import Token
@@ -136,8 +138,22 @@ def test_delete_the_client_with_its_tokens(app, testapp):
         configuration_url(registered), headers=headers_of(registered), status=204
     )
     with app.app_context():
-        assert Client.query.filter_by(client_id=registered["client_id"]).count() == 0
-        assert Token.query.filter_by(client_id=registered["client_id"]).count() == 0
+        assert (
+            db.session.scalar(
+                select(func.count())
+                .select_from(Client)
+                .filter_by(client_id=registered["client_id"])
+            )
+            == 0
+        )
+        assert (
+            db.session.scalar(
+                select(func.count())
+                .select_from(Token)
+                .filter_by(client_id=registered["client_id"])
+            )
+            == 0
+        )
 
 
 def test_disabled_registration_keeps_the_clients(testapp, configure):
@@ -248,7 +264,9 @@ def test_replace_with_inconsistent_types(testapp, registered):
 def test_replace_keeps_a_stored_max_age(app, testapp, registered):
     """The client sends its whole registration back (RFC 7592 §2.2)."""
     with app.app_context():
-        client = Client.query.filter_by(client_id=registered["client_id"]).one()
+        client = db.session.scalars(
+            select(Client).filter_by(client_id=registered["client_id"])
+        ).one()
         client.set_client_metadata(
             {**client.client_metadata, "default_max_age": MAX_LIFETIME + 1}
         )

@@ -4,6 +4,9 @@ from urllib.parse import urlparse
 import pytest
 from authlib.common.security import generate_token
 from authlib.oauth2.rfc7636 import create_s256_code_challenge
+from sqlalchemy import delete
+from sqlalchemy import select
+from sqlalchemy import update
 
 from auth_server_playground.models import AuthorizationCode
 from auth_server_playground.models import Token
@@ -216,12 +219,14 @@ def another_code_token(logged_in, client):
 
 def token_row(app, access_token):
     with app.app_context():
-        return Token.query.filter_by(access_token=access_token).one()
+        return db.session.scalars(
+            select(Token).filter_by(access_token=access_token)
+        ).one()
 
 
 def grant_is_revoked(app, grant_id):
     with app.app_context():
-        tokens = Token.query.filter_by(grant_id=grant_id).all()
+        tokens = db.session.scalars(select(Token).filter_by(grant_id=grant_id)).all()
         return bool(tokens) and all(
             token.access_token_revoked_at and token.refresh_token_revoked_at
             for token in tokens
@@ -273,8 +278,10 @@ def test_refresh_token_reuse_spares_the_other_grants(app, logged_in, client):
 def test_expired_refresh_token_revokes_nothing(app, logged_in, client):
     _, token = code_token(logged_in, client)
     with app.app_context():
-        Token.query.filter_by(refresh_token=token["refresh_token"]).update(
-            {"refresh_token_expires_at": 0}
+        db.session.execute(
+            update(Token)
+            .filter_by(refresh_token=token["refresh_token"])
+            .values({"refresh_token_expires_at": 0})
         )
         db.session.commit()
 
@@ -317,7 +324,7 @@ def test_token_without_grant_is_not_revoked_on_reuse(app, logged_in, client):
     _, token = code_token(logged_in, client)
     refreshed = refresh(logged_in, client, token["refresh_token"]).json
     with app.app_context():
-        Token.query.update({"grant_id": None})
+        db.session.execute(update(Token).values({"grant_id": None}))
         db.session.commit()
 
     refresh(logged_in, client, token["refresh_token"], status=400)
@@ -328,7 +335,7 @@ def test_token_without_grant_is_not_revoked_on_reuse(app, logged_in, client):
 def test_token_without_grant_gets_one_on_refresh(app, logged_in, client):
     _, token = code_token(logged_in, client)
     with app.app_context():
-        Token.query.update({"grant_id": None})
+        db.session.execute(update(Token).values({"grant_id": None}))
         db.session.commit()
 
     refreshed = refresh(logged_in, client, token["refresh_token"]).json
@@ -344,7 +351,9 @@ def test_simultaneous_refresh_revokes_the_grant(app, logged_in, client, monkeypa
 
     def authenticate_then_lose(self, refresh_token):
         found = authenticate(self, refresh_token)
-        Token.query.filter_by(id=found.id).update({"refresh_token_revoked_at": 1})
+        db.session.execute(
+            update(Token).filter_by(id=found.id).values({"refresh_token_revoked_at": 1})
+        )
         db.session.commit()
         return found
 
@@ -377,7 +386,10 @@ def test_code_used_before_the_token_is_saved(app, logged_in, client, monkeypatch
         found = query(self, code, client)
         # The row is gone when the token is saved, as if another request
         # deleted it in the meantime.
-        AuthorizationCode.query.filter_by(id=found.id).delete(synchronize_session=False)
+        db.session.execute(
+            delete(AuthorizationCode).filter_by(id=found.id),
+            execution_options={"synchronize_session": False},
+        )
         return found
 
     monkeypatch.setattr(
@@ -388,7 +400,9 @@ def test_code_used_before_the_token_is_saved(app, logged_in, client, monkeypatch
 
     assert res.json["error"] == "invalid_grant"
     with app.app_context():
-        tokens = Token.query.filter_by(authorization_code=code).all()
+        tokens = db.session.scalars(
+            select(Token).filter_by(authorization_code=code)
+        ).all()
         assert tokens
         assert all(token.access_token_revoked_at for token in tokens)
 
@@ -400,7 +414,7 @@ def test_code_used_during_the_deletion(app, logged_in, client, monkeypatch):
 
     def expunge_then_lose(instance):
         expunge(instance)
-        AuthorizationCode.query.filter_by(id=instance.id).delete()
+        db.session.execute(delete(AuthorizationCode).filter_by(id=instance.id))
 
     monkeypatch.setattr(db.session, "expunge", expunge_then_lose)
 
@@ -408,6 +422,8 @@ def test_code_used_during_the_deletion(app, logged_in, client, monkeypatch):
 
     assert res.json["error"] == "invalid_grant"
     with app.app_context():
-        tokens = Token.query.filter_by(authorization_code=code).all()
+        tokens = db.session.scalars(
+            select(Token).filter_by(authorization_code=code)
+        ).all()
         assert tokens
         assert all(token.access_token_revoked_at for token in tokens)

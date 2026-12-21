@@ -1,6 +1,8 @@
 """The commands of the clients."""
 
 import click
+from sqlalchemy import exists
+from sqlalchemy import select
 
 from ..client_metadata import OIDC_CLIENT_METADATA
 from ..client_metadata import client_errors
@@ -8,6 +10,7 @@ from ..client_metadata import normalized_types
 from ..client_metadata import sector_errors
 from ..client_metadata import with_default_types
 from ..models import Client
+from ..models import db
 from ..models import is_valid_client_id
 from ..settings import AUTH_METHODS
 from ..settings import CLIENT_JWT_ALGORITHMS
@@ -67,7 +70,7 @@ KEPT_LISTS = ("redirect_uris", "contacts", "grant_types", "response_types")
 
 
 def find_client(client_id):
-    client = Client.query.filter_by(client_id=client_id).first()
+    client = db.session.scalar(select(Client).filter_by(client_id=client_id))
     if client is None:
         raise click.ClickException(f"No client {client_id}.")
 
@@ -123,7 +126,7 @@ def client_id_errors(client_id):
     if not is_valid_client_id(client_id):
         return {"client_id": "Use 1 to 48 letters, digits, and . _ ~ - characters."}
 
-    if Client.query.filter_by(client_id=client_id).count():
+    if db.session.scalar(select(exists().where(Client.client_id == client_id))):
         return {"client_id": "A client already uses this ID."}
 
     return {}
@@ -145,7 +148,7 @@ def list_clients():
                 "client_name": client.client_name,
                 "dynamic": client.is_dynamic,
             }
-            for client in Client.query.order_by(Client.id)
+            for client in db.session.scalars(select(Client).order_by(Client.id))
         ]
     )
 

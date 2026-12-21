@@ -3,6 +3,8 @@ import json
 import secrets
 import time
 
+from sqlalchemy import delete
+from sqlalchemy import select
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.exc import IntegrityError
 
@@ -161,7 +163,7 @@ def save_client(metadata, client=None, client_id=None):
 def delete_client_rows(client_id):
     """Delete the codes, tokens, consents and assertions of the client."""
     for model in (AuthorizationCode, Token, Consent, ClientAssertion):
-        model.query.filter_by(client_id=client_id).delete()
+        db.session.execute(delete(model).filter_by(client_id=client_id))
 
 
 def delete_client(client):
@@ -173,8 +175,8 @@ def delete_client(client):
 
 def dynamic_clients():
     """Return the clients that registered themselves."""
-    query = Client.query.filter(Client.registration_access_token.is_not(None))
-    return query.order_by(Client.id).all()
+    query = select(Client).where(Client.registration_access_token.is_not(None))
+    return db.session.scalars(query.order_by(Client.id)).all()
 
 
 def delete_dynamic_clients(client_ids):

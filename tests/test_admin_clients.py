@@ -3,6 +3,8 @@ import json
 import httpx2
 import pytest
 from joserfc.jwk import RSAKey
+from sqlalchemy import func
+from sqlalchemy import select
 
 from auth_server_playground.models import Client
 from auth_server_playground.models import ClientAssertion
@@ -45,7 +47,7 @@ def submit_new_client(testapp, **values):
 
 def stored(app, client_id):
     with app.app_context():
-        client = Client.query.filter_by(client_id=client_id).one()
+        client = db.session.scalars(select(Client).filter_by(client_id=client_id)).one()
         return {
             "client_id": client.client_id,
             "client_secret": client.client_secret,
@@ -68,7 +70,7 @@ def test_create_client_with_a_chosen_id(app, testapp):
 def test_create_client_with_a_random_id(app, testapp):
     res = submit_new_client(testapp).follow()
     with app.app_context():
-        client = Client.query.one()
+        client = db.session.scalars(select(Client)).one()
 
     assert client.client_id
     assert client.client_id in res
@@ -149,7 +151,9 @@ def test_scope_text_not_picked(app, testapp):
     assert res.status_int == 200
     assert text(res, "#scope-error") == "Choose a suggestion or clear the text."
     with app.app_context():
-        assert not Client.query.filter_by(client_id="typed").first()
+        assert not db.session.scalars(
+            select(Client).filter_by(client_id="typed")
+        ).first()
 
 
 def test_picked_scopes_with_an_empty_text(app, testapp):
@@ -168,7 +172,9 @@ def test_invalid_scope_syntax(app, testapp, scope):
         f'Invalid scopes: {scope}. A scope has no space, no " and no \\.'
     )
     with app.app_context():
-        assert not Client.query.filter_by(client_id="bad-scope").first()
+        assert not db.session.scalars(
+            select(Client).filter_by(client_id="bad-scope")
+        ).first()
 
 
 def test_invalid_scope_is_escaped(app, testapp):
@@ -238,7 +244,9 @@ def test_server_scopes_skip_the_client_syntax_check(app, testapp, configure):
         'Invalid scopes: a"b. A scope has no space, no " and no \\.'
     )
     with app.app_context():
-        assert not Client.query.filter_by(client_id="forged-scopes").first()
+        assert not db.session.scalars(
+            select(Client).filter_by(client_id="forged-scopes")
+        ).first()
 
 
 def test_redirect_uri_with_spaces_is_stripped(app, testapp):
@@ -297,8 +305,22 @@ def test_delete_client_with_its_tokens(app, testapp, client):
     res = page.forms["delete"].submit()
     assert res.location.endswith("/admin/en/clients")
     with app.app_context():
-        assert Client.query.filter_by(client_id=client["client_id"]).count() == 0
-        assert Token.query.filter_by(client_id=client["client_id"]).count() == 0
+        assert (
+            db.session.scalar(
+                select(func.count())
+                .select_from(Client)
+                .filter_by(client_id=client["client_id"])
+            )
+            == 0
+        )
+        assert (
+            db.session.scalar(
+                select(func.count())
+                .select_from(Token)
+                .filter_by(client_id=client["client_id"])
+            )
+            == 0
+        )
 
 
 def test_unsupported_values_are_marked(testapp, client):
@@ -344,7 +366,7 @@ def test_invalid_client_id(app, testapp, value):
     res = submit_new_client(testapp, client_id=value)
     assert res.status_int == 200
     with app.app_context():
-        assert Client.query.count() == 0
+        assert db.session.scalar(select(func.count()).select_from(Client)) == 0
 
 
 def test_client_id_is_stripped(app, testapp):
@@ -376,7 +398,7 @@ def test_invalid_logo_uri(testapp):
 
 def set_metadata(app, client_id, **metadata):
     with app.app_context():
-        client = Client.query.filter_by(client_id=client_id).one()
+        client = db.session.scalars(select(Client).filter_by(client_id=client_id)).one()
         client.set_client_metadata({**client.client_metadata, **metadata})
         db.session.commit()
 
@@ -435,7 +457,11 @@ def test_client_openid_fields(app, testapp, configure):
     form["default_max_age"] = "600"
     form.submit().follow()
     with app.app_context():
-        metadata = Client.query.filter_by(client_id="oidc-client").one().client_metadata
+        metadata = (
+            db.session.scalars(select(Client).filter_by(client_id="oidc-client"))
+            .one()
+            .client_metadata
+        )
         assert metadata["id_token_signed_response_alg"] == "ES256"
         assert metadata["default_max_age"] == 600
 
@@ -455,7 +481,9 @@ def test_client_userinfo_algorithm(app, testapp, configure):
     form.submit().follow()
     with app.app_context():
         metadata = (
-            Client.query.filter_by(client_id="signed-client").one().client_metadata
+            db.session.scalars(select(Client).filter_by(client_id="signed-client"))
+            .one()
+            .client_metadata
         )
         assert metadata["userinfo_signed_response_alg"] == "ES256"
 
@@ -493,7 +521,9 @@ def test_client_openid_fields_are_optional(app, testapp):
     form.submit().follow()
     with app.app_context():
         metadata = (
-            Client.query.filter_by(client_id="plain-client").one().client_metadata
+            db.session.scalars(select(Client).filter_by(client_id="plain-client"))
+            .one()
+            .client_metadata
         )
         assert "id_token_signed_response_alg" not in metadata
         assert "default_max_age" not in metadata
@@ -508,7 +538,9 @@ def test_no_openid_fields_without_openid(testapp, configure):
 
 def test_openid_values_are_kept_without_openid(app, testapp, configure, client):
     with app.app_context():
-        stored = Client.query.filter_by(client_id="confidential-client").one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id="confidential-client")
+        ).one()
         stored.set_client_metadata(
             {
                 **stored.client_metadata,
@@ -521,7 +553,9 @@ def test_openid_values_are_kept_without_openid(app, testapp, configure, client):
     configure(metadata={"scopes_supported": ["profile"]})
     testapp.get("/admin/en/clients/confidential-client").forms["client"].submit()
     with app.app_context():
-        stored = Client.query.filter_by(client_id="confidential-client").one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id="confidential-client")
+        ).one()
         assert stored.client_metadata["default_max_age"] == 60
         assert stored.client_metadata["id_token_signed_response_alg"] == "ES256"
 
@@ -555,21 +589,31 @@ def test_delete_client_deletes_its_assertions(app, testapp, client):
     form = testapp.get(f"/admin/en/clients/{client['client_id']}").forms["delete"]
     form.submit()
     with app.app_context():
-        assert ClientAssertion.query.count() == 0
+        assert db.session.scalar(select(func.count()).select_from(ClientAssertion)) == 0
 
 
 def test_delete_dynamic_clients(app, client, dynamic_client):
     """A static client in the list stays."""
     with app.app_context():
         assert delete_dynamic_clients([client["client_id"], "dynamic-client"]) == 1
-        assert [c.client_id for c in Client.query] == [client["client_id"]]
+        assert [c.client_id for c in db.session.scalars(select(Client))] == [
+            client["client_id"]
+        ]
 
 
 def test_is_dynamic(app, client, dynamic_client):
     with app.app_context():
-        assert Client.query.filter_by(client_id="dynamic-client").one().is_dynamic
         assert (
-            not Client.query.filter_by(client_id=client["client_id"]).one().is_dynamic
+            db.session.scalars(select(Client).filter_by(client_id="dynamic-client"))
+            .one()
+            .is_dynamic
+        )
+        assert (
+            not db.session.scalars(
+                select(Client).filter_by(client_id=client["client_id"])
+            )
+            .one()
+            .is_dynamic
         )
 
 
@@ -580,7 +624,9 @@ def test_private_key_jwt_client_has_no_secret(app, testapp, client):
     form.submit()
     with app.app_context():
         assert (
-            Client.query.filter_by(client_id=client["client_id"]).one().client_secret
+            db.session.scalars(select(Client).filter_by(client_id=client["client_id"]))
+            .one()
+            .client_secret
             == ""
         )
 
@@ -591,7 +637,11 @@ def public_jwks(rsa_pool):
 
 def metadata_of(app, client_id):
     with app.app_context():
-        return Client.query.filter_by(client_id=client_id).one().client_metadata
+        return (
+            db.session.scalars(select(Client).filter_by(client_id=client_id))
+            .one()
+            .client_metadata
+        )
 
 
 def test_private_key_jwt_client_with_jwks_uri(app, testapp):
@@ -704,7 +754,9 @@ def test_stored_request_uris_do_not_block_a_save_without_openid(
     app, testapp, client, configure
 ):
     with app.app_context():
-        stored = Client.query.filter_by(client_id=client["client_id"]).one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id=client["client_id"])
+        ).one()
         stored.set_client_metadata(
             {**stored.client_metadata, "request_uris": ["ftp://client.test/a.jwt"]}
         )
@@ -781,12 +833,14 @@ def test_delete_the_dynamic_clients(app, testapp, client, dynamic_client):
         "dynamic-client"
     ]
     with app.app_context():
-        assert Client.query.count() == 2
+        assert db.session.scalar(select(func.count()).select_from(Client)) == 2
 
     res = page.forms["delete-dynamic"].submit().follow()
     assert 'data-type="success"' in res
     with app.app_context():
-        assert [c.client_id for c in Client.query] == [client["client_id"]]
+        assert [c.client_id for c in db.session.scalars(select(Client))] == [
+            client["client_id"]
+        ]
 
 
 def test_client_registered_after_the_confirmation_stays(app, testapp, dynamic_client):
@@ -800,7 +854,9 @@ def test_client_registered_after_the_confirmation_stays(app, testapp, dynamic_cl
     )
     form.submit()
     with app.app_context():
-        assert [c.client_id for c in Client.query] == ["late-client"]
+        assert [c.client_id for c in db.session.scalars(select(Client))] == [
+            "late-client"
+        ]
 
 
 def test_delete_without_client_ids_shows_the_confirmation(app, testapp, dynamic_client):
@@ -810,7 +866,7 @@ def test_delete_without_client_ids_shows_the_confirmation(app, testapp, dynamic_
     )
     assert res.html.select_one("#delete-dynamic")
     with app.app_context():
-        assert Client.query.count() == 1
+        assert db.session.scalar(select(func.count()).select_from(Client)) == 1
 
 
 def test_confirmation_without_dynamic_clients(testapp, client):
@@ -1065,7 +1121,9 @@ def test_stored_response_type_in_another_order(app, testapp, oidc_flows):
 
     res.forms["client"].submit()
     with app.app_context():
-        client = Client.query.filter_by(client_id="unordered-client").one()
+        client = db.session.scalars(
+            select(Client).filter_by(client_id="unordered-client")
+        ).one()
         assert client.client_metadata["response_types"] == ["id_token token"]
 
 
@@ -1127,7 +1185,9 @@ def test_stored_post_logout_uris_do_not_block_a_save_without_openid(
     app, testapp, client, configure
 ):
     with app.app_context():
-        stored = Client.query.filter_by(client_id=client["client_id"]).one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id=client["client_id"])
+        ).one()
         stored.set_client_metadata(
             {
                 **stored.client_metadata,
@@ -1214,7 +1274,9 @@ def test_stored_backchannel_logout_uri_does_not_block_a_save_without_openid(
     app, testapp, client, configure
 ):
     with app.app_context():
-        stored = Client.query.filter_by(client_id=client["client_id"]).one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id=client["client_id"])
+        ).one()
         stored.set_client_metadata(
             {
                 **stored.client_metadata,
@@ -1399,7 +1461,9 @@ def test_stored_max_age_is_kept(app, testapp):
     form["client_name"] = "Renamed"
     form.submit(status=302)
     with app.app_context():
-        stored = Client.query.filter_by(client_id="long-age").one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id="long-age")
+        ).one()
         assert stored.client_name == "Renamed"
         assert stored.client_metadata["default_max_age"] == MAX_LIFETIME + 1
 
@@ -1416,7 +1480,9 @@ def test_client_of_a_native_application(app, testapp):
     form["client_name"] = "Native"
     form.submit(status=302)
     with app.app_context():
-        client = Client.query.filter_by(client_id=registered["client_id"]).one()
+        client = db.session.scalars(
+            select(Client).filter_by(client_id=registered["client_id"])
+        ).one()
         assert client.client_name == "Native"
         assert {key: client.client_metadata[key] for key in native} == native
 
@@ -1430,7 +1496,9 @@ def test_client_of_a_native_application(app, testapp):
 def test_stored_null_list(app, testapp, client):
     """The snapshot import accepts a null list."""
     with app.app_context():
-        row = Client.query.filter_by(client_id=client["client_id"]).one()
+        row = db.session.scalars(
+            select(Client).filter_by(client_id=client["client_id"])
+        ).one()
         row.set_client_metadata({**row.client_metadata, "redirect_uris": None})
         db.session.commit()
 

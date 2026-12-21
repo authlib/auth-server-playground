@@ -9,6 +9,8 @@ from joserfc.jwk import ECKey
 from joserfc.jwk import OKPKey
 from joserfc.jwk import RSAKey
 from joserfc.jwk import import_key
+from sqlalchemy import delete
+from sqlalchemy import select
 
 from auth_server_playground import keys
 from auth_server_playground.keys import KeyInUse
@@ -48,7 +50,7 @@ def test_ensure_keys_adds_one_active_key_per_algorithm(app):
         keys.ensure_keys(["RS256", "ES256"])
         keys.ensure_keys(["RS256", "ES256"])
         db.session.commit()
-        active = SigningKey.query.filter_by(active=True).all()
+        active = db.session.scalars(select(SigningKey).filter_by(active=True)).all()
         assert sorted(key.alg for key in active) == ["ES256", "RS256"]
 
 
@@ -127,7 +129,7 @@ def test_jwks_publishes_the_public_keys(app, testapp):
 
 def test_empty_jwks(app, testapp):
     with app.app_context():
-        SigningKey.query.delete()
+        db.session.execute(delete(SigningKey))
         db.session.commit()
 
     assert testapp.get("/oauth/jwks").json == {"keys": []}

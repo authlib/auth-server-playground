@@ -9,11 +9,28 @@ from authlib.integrations.sqla_oauth2 import OAuth2TokenMixin
 from authlib.oauth2.rfc6749.util import scope_to_list
 from flask import url_for
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import JSON
+from sqlalchemy import Boolean
+from sqlalchemy import ForeignKey
+from sqlalchemy import Integer
+from sqlalchemy import String
+from sqlalchemy import Text
+from sqlalchemy import UniqueConstraint
 from sqlalchemy import event
+from sqlalchemy import select
+from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
+from sqlalchemy.orm import relationship
 
 from .settings import SECRET_AUTH_METHODS
 
-db = SQLAlchemy()
+
+class Base(DeclarativeBase):
+    pass
+
+
+db = SQLAlchemy(model_class=Base)
 
 
 def setup_sqlite(app):
@@ -42,50 +59,50 @@ def set_sqlite_pragmas(connection, record):
 SETTINGS_ID = 1
 
 
-class Settings(db.Model):
+class Settings(Base):
     __tablename__ = "settings"
 
-    id = db.Column(db.Integer, primary_key=True)
-    document = db.Column(db.JSON, nullable=False)
-    revision = db.Column(db.Integer, nullable=False, default=1)
-    secret_key = db.Column(db.String(64), nullable=False)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    secret_key: Mapped[str] = mapped_column(String(64))
 
 
-class SigningKey(db.Model):
+class SigningKey(Base):
     """A private key that signs the ID tokens and the UserInfo responses."""
 
     __tablename__ = "signing_key"
 
-    kid = db.Column(db.String(64), primary_key=True)
-    alg = db.Column(db.String(16), nullable=False)
-    jwk = db.Column(db.JSON, nullable=False)
-    created_at = db.Column(db.Integer, nullable=False)
-    active = db.Column(db.Boolean, nullable=False)
+    kid: Mapped[str] = mapped_column(String(64), primary_key=True)
+    alg: Mapped[str] = mapped_column(String(16))
+    jwk: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[int] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean)
 
     @property
     def created(self):
         return datetime.datetime.fromtimestamp(self.created_at, datetime.UTC)
 
 
-class Persona(db.Model):
+class Persona(Base):
     __tablename__ = "persona"
     # SQLite reuses the id of a deleted row without it. A browser session
     # that still holds that id would then act as another persona.
     __table_args__ = {"sqlite_autoincrement": True}
 
-    id = db.Column(db.Integer, primary_key=True)
-    sub = db.Column(db.String(255), unique=True, nullable=False)
-    claims = db.Column(db.JSON, nullable=False, default=dict)
-    picture_svg = db.Column(db.Text)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sub: Mapped[str] = mapped_column(String(255), unique=True)
+    claims: Mapped[dict] = mapped_column(JSON, default=dict)
+    picture_svg: Mapped[str | None] = mapped_column(Text)
 
-    codes = db.relationship(
-        "AuthorizationCode", back_populates="persona", cascade="all, delete-orphan"
+    codes: Mapped[list["AuthorizationCode"]] = relationship(
+        back_populates="persona", cascade="all, delete-orphan"
     )
-    tokens = db.relationship(
-        "Token", back_populates="persona", cascade="all, delete-orphan"
+    tokens: Mapped[list["Token"]] = relationship(
+        back_populates="persona", cascade="all, delete-orphan"
     )
-    consents = db.relationship(
-        "Consent", back_populates="persona", cascade="all, delete-orphan"
+    consents: Mapped[list["Consent"]] = relationship(
+        back_populates="persona", cascade="all, delete-orphan"
     )
 
     def __str__(self):
@@ -121,12 +138,14 @@ def is_valid_client_id(value):
     )
 
 
-class Client(db.Model, OAuth2ClientMixin):
+class Client(Base, OAuth2ClientMixin):
     __tablename__ = "client"
 
-    id = db.Column(db.Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     #: Set for the clients that registered themselves (RFC 7591).
-    registration_access_token = db.Column(db.String(255), unique=True)
+    registration_access_token: Mapped[str | None] = mapped_column(
+        String(255), unique=True
+    )
 
     @property
     def is_dynamic(self):
@@ -145,30 +164,30 @@ class Client(db.Model, OAuth2ClientMixin):
             self.client_secret = secrets.token_urlsafe(36)
 
 
-class ClientAssertion(db.Model):
+class ClientAssertion(Base):
     """The jti of a client assertion, so that it is used only once (RFC 7523 §3)."""
 
     __tablename__ = "client_assertion"
-    __table_args__ = (db.UniqueConstraint("client_id", "jti"),)
+    __table_args__ = (UniqueConstraint("client_id", "jti"),)
 
-    id = db.Column(db.Integer, primary_key=True)
-    client_id = db.Column(db.String(48), nullable=False)
-    jti = db.Column(db.Text, nullable=False)
-    expires_at = db.Column(db.Integer, nullable=False)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id: Mapped[str] = mapped_column(String(48))
+    jti: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[int] = mapped_column(Integer)
 
 
-class AuthorizationCode(db.Model, OAuth2AuthorizationCodeMixin):
+class AuthorizationCode(Base, OAuth2AuthorizationCodeMixin):
     __tablename__ = "authorization_code"
 
-    id = db.Column(db.Integer, primary_key=True)
-    persona_id = db.Column(db.Integer, db.ForeignKey("persona.id"), nullable=False)
-    persona = db.relationship("Persona", back_populates="codes")
-    claims_request = db.Column(db.JSON)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    persona_id: Mapped[int] = mapped_column(Integer, ForeignKey("persona.id"))
+    persona: Mapped[Persona] = relationship(back_populates="codes")
+    claims_request: Mapped[dict | None] = mapped_column(JSON)
     # The browser session of the code. Per Back-Channel §2.1, the ID tokens hold it.
-    sid = db.Column(db.String(64))
+    sid: Mapped[str | None] = mapped_column(String(64))
     # The grant of the tokens that come from the code, at both endpoints in
     # the hybrid flow.
-    grant_id = db.Column(db.String(48), nullable=False)
+    grant_id: Mapped[str] = mapped_column(String(48))
 
     def get_claims_request(self):
         return self.claims_request
@@ -177,23 +196,23 @@ class AuthorizationCode(db.Model, OAuth2AuthorizationCodeMixin):
         return self.sid
 
 
-class Token(db.Model, OAuth2TokenMixin):
+class Token(Base, OAuth2TokenMixin):
     __tablename__ = "token"
 
-    id = db.Column(db.Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Tokens of the client credentials grant have no persona.
-    persona_id = db.Column(db.Integer, db.ForeignKey("persona.id"))
-    persona = db.relationship("Persona", back_populates="tokens")
-    refresh_token_expires_at = db.Column(db.Integer)
+    persona_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("persona.id"))
+    persona: Mapped[Persona | None] = relationship(back_populates="tokens")
+    refresh_token_expires_at: Mapped[int | None] = mapped_column(Integer)
     # The authorization code that the token comes from, if any.
-    authorization_code = db.Column(db.String(120), index=True)
+    authorization_code: Mapped[str | None] = mapped_column(String(120), index=True)
     # The tokens of one authorization share it: a refreshed token keeps it.
-    grant_id = db.Column(db.String(48), index=True)
+    grant_id: Mapped[str | None] = mapped_column(String(48), index=True)
     # The claims parameter of the authorization request, if any.
-    claims_request = db.Column(db.JSON)
+    claims_request: Mapped[dict | None] = mapped_column(JSON)
 
     def get_client(self):
-        return Client.query.filter_by(client_id=self.client_id).first()
+        return db.session.scalar(select(Client).filter_by(client_id=self.client_id))
 
     def is_refresh_token_active(self):
         if self.refresh_token_revoked_at:
@@ -202,18 +221,18 @@ class Token(db.Model, OAuth2TokenMixin):
         return self.refresh_token_expires_at >= time.time()
 
 
-class Consent(db.Model):
+class Consent(Base):
     """The scopes that a persona granted to a client."""
 
     __tablename__ = "consent"
-    __table_args__ = (db.UniqueConstraint("persona_id", "client_id"),)
+    __table_args__ = (UniqueConstraint("persona_id", "client_id"),)
 
-    id = db.Column(db.Integer, primary_key=True)
-    persona_id = db.Column(db.Integer, db.ForeignKey("persona.id"), nullable=False)
-    client_id = db.Column(db.String(48), nullable=False)
-    scope = db.Column(db.Text, nullable=False, default="")
-    granted_at = db.Column(db.Integer, nullable=False)
-    persona = db.relationship("Persona", back_populates="consents")
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    persona_id: Mapped[int] = mapped_column(Integer, ForeignKey("persona.id"))
+    client_id: Mapped[str] = mapped_column(String(48))
+    scope: Mapped[str] = mapped_column(Text, default="")
+    granted_at: Mapped[int] = mapped_column(Integer)
+    persona: Mapped[Persona] = relationship(back_populates="consents")
 
     def covers(self, scope):
         return set(scope_to_list(scope) or []) <= set(self.scope.split())

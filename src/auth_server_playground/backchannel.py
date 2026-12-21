@@ -6,10 +6,12 @@ from dataclasses import dataclass
 from authlib.oidc.backchannel import BackchannelLogoutSender
 from authlib.oidc.backchannel import LogoutDeliveryError
 from authlib.oidc.backchannel import LogoutTokenError
+from sqlalchemy import select
 
 from .keys import signing_key
 from .metadata import issuer_for
 from .models import Client
+from .models import db
 from .outbound import OutboundError
 from .outbound import post_form
 from .store import current_document
@@ -52,7 +54,9 @@ class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
     def get_logout_sessions(self, sub, sid):
         found = {
             client.client_id: client
-            for client in Client.query.filter(Client.client_id.in_(self.client_ids))
+            for client in db.session.scalars(
+                select(Client).where(Client.client_id.in_(self.client_ids))
+            )
         }
         return [
             (found[client_id], sid)

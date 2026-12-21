@@ -16,6 +16,7 @@ from flask import session
 from flask import url_for
 from flask_babel import get_locale
 from flask_babel import gettext as _
+from sqlalchemy import select
 from wtforms.fields import SelectChoice
 
 from . import backchannel
@@ -67,7 +68,7 @@ class PlaygroundSession(AuthorizationSession, AuthorizationSessionMixin):
         if not hint:
             return False
 
-        hinted = hinted_persona(Persona.query.all(), hint)
+        hinted = hinted_persona(db.session.scalars(select(Persona)).all(), hint)
         return hinted is not None and hinted.id != self.user.id
 
     def is_consent_needed(self, request):
@@ -87,7 +88,9 @@ class PlaygroundSession(AuthorizationSession, AuthorizationSessionMixin):
 
 def stored_consent(persona_id, client_id):
     """Return the consent of the persona for the client, or None."""
-    return Consent.query.filter_by(persona_id=persona_id, client_id=client_id).first()
+    return db.session.scalar(
+        select(Consent).filter_by(persona_id=persona_id, client_id=client_id)
+    )
 
 
 def grant_consent(persona, client_id, scope):
@@ -231,7 +234,7 @@ def requesting_client(next_url):
     if not client_id:
         return None
 
-    return Client.query.filter_by(client_id=client_id).first()
+    return db.session.scalar(select(Client).filter_by(client_id=client_id))
 
 
 def hinted_persona(personas, hint):
@@ -253,7 +256,7 @@ def hinted_persona(personas, hint):
 @bp.route("/interaction/persona", methods=["GET", "POST"])
 def select_persona():
     form = SelectPersonaForm()
-    all_personas = Persona.query.order_by(Persona.id).all()
+    all_personas = db.session.scalars(select(Persona).order_by(Persona.id)).all()
     form.persona.choices = [
         SelectChoice(persona.id, str(persona)) for persona in all_personas
     ]

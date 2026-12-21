@@ -1,8 +1,10 @@
 import json
 
 import pytest
+from sqlalchemy import select
 
 from auth_server_playground.models import Client
+from auth_server_playground.models import db
 from tests.conftest import make_client
 from tests.utils import REDIRECT_URI
 
@@ -25,12 +27,16 @@ def client_id(cli_app):
 
 def metadata(app, client_id="demo"):
     with app.app_context():
-        return Client.query.filter_by(client_id=client_id).one().client_metadata
+        return (
+            db.session.scalars(select(Client).filter_by(client_id=client_id))
+            .one()
+            .client_metadata
+        )
 
 
 def client_ids(app):
     with app.app_context():
-        return {client.client_id for client in Client.query}
+        return {client.client_id for client in db.session.scalars(select(Client))}
 
 
 def test_create_with_the_defaults(invoke, cli_app):

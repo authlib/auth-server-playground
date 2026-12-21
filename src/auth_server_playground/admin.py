@@ -11,6 +11,8 @@ from flask import url_for
 from flask_babel import get_locale
 from flask_babel import gettext as _
 from flask_babel import ngettext
+from sqlalchemy import func
+from sqlalchemy import select
 from wtforms_htmx_components import ComboboxField
 
 from .csrf import csrf
@@ -79,7 +81,7 @@ def client_rows(document):
     """Return each client with the values that the server does not support."""
     return [
         (client, unsupported_values(client.client_metadata, document))
-        for client in Client.query.order_by(Client.id)
+        for client in db.session.scalars(select(Client).order_by(Client.id))
     ]
 
 
@@ -93,8 +95,8 @@ def index():
         metadata_url=metadata_url,
         discovery_url=discovery_url,
         endpoints=ENDPOINTS,
-        client_count=Client.query.count(),
-        persona_count=Persona.query.count(),
+        client_count=db.session.scalar(select(func.count()).select_from(Client)),
+        persona_count=db.session.scalar(select(func.count()).select_from(Persona)),
         warnings=[row for row in client_rows(document) if row[1]],
     )
 
@@ -281,7 +283,7 @@ def new_client():
 
 
 def get_client(client_id):
-    return Client.query.filter_by(client_id=client_id).first_or_404()
+    return db.first_or_404(select(Client).filter_by(client_id=client_id))
 
 
 @bp.route("/clients/<client_id>", methods=["GET", "POST"])
@@ -333,7 +335,7 @@ def remove_client(client_id):
 def personas():
     return render_template(
         "admin/personas.html",
-        personas=Persona.query.order_by(Persona.id).all(),
+        personas=db.session.scalars(select(Persona).order_by(Persona.id)).all(),
         random_form=RandomPersonaForm(
             prefix="random", locale=random_locale_for(get_locale().language)
         ),

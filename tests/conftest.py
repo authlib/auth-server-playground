@@ -8,6 +8,7 @@ import pytest
 from click.testing import CliRunner
 from flask_webtest import TestApp
 from joserfc.jwk import RSAKey
+from sqlalchemy import select
 
 from auth_server_playground import create_app
 from auth_server_playground import keys
@@ -197,14 +198,18 @@ def persona_dict(persona):
 def persona(app):
     """Return the complete default persona."""
     with app.app_context():
-        return persona_dict(Persona.query.filter_by(sub=COMPLETE_SUB).one())
+        return persona_dict(
+            db.session.scalars(select(Persona).filter_by(sub=COMPLETE_SUB)).one()
+        )
 
 
 @pytest.fixture
 def other_persona(app):
     """Return the minimal default persona."""
     with app.app_context():
-        return persona_dict(Persona.query.filter_by(sub=MINIMAL_SUB).one())
+        return persona_dict(
+            db.session.scalars(select(Persona).filter_by(sub=MINIMAL_SUB)).one()
+        )
 
 
 @pytest.fixture

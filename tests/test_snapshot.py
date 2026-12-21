@@ -1,6 +1,9 @@
 import json
 
 import pytest
+from sqlalchemy import delete
+from sqlalchemy import func
+from sqlalchemy import select
 from webtest import Upload
 
 from auth_server_playground import keys
@@ -28,7 +31,7 @@ def test_round_trip(app, client, configure):
     configure(settings={"access_token_lifetime": 60})
     with app.app_context():
         snapshot = export_snapshot()
-        Persona.query.delete()
+        db.session.execute(delete(Persona))
         db.session.commit()
         import_snapshot(snapshot)
         assert export_snapshot() == snapshot
@@ -51,16 +54,16 @@ def test_import_purges_tokens_and_keeps_the_secret_key(app, testapp, client):
     with app.app_context():
         key = db.session.get(Settings, SETTINGS_ID).secret_key
         import_snapshot(export_snapshot())
-        assert Token.query.count() == 0
+        assert db.session.scalar(select(func.count()).select_from(Token)) == 0
         assert db.session.get(Settings, SETTINGS_ID).secret_key == key
 
 
 def test_import_deletes_the_consents(app, logged_in, client):
     consent(logged_in, code_url(client))
     with app.app_context():
-        assert Consent.query.count() == 1
+        assert db.session.scalar(select(func.count()).select_from(Consent)) == 1
         import_snapshot(export_snapshot())
-        assert Consent.query.count() == 0
+        assert db.session.scalar(select(func.count()).select_from(Consent)) == 0
 
 
 def test_import_bumps_the_revision(app):
@@ -162,7 +165,7 @@ def test_persona_ids_are_not_reused(app, persona):
     with app.app_context():
         snapshot = export_snapshot()
         import_snapshot(snapshot)
-        ids = {row.id for row in Persona.query}
+        ids = {row.id for row in db.session.scalars(select(Persona))}
 
     assert persona["id"] not in ids
 
@@ -200,7 +203,7 @@ def test_import_a_large_snapshot(app, testapp):
     )
     form.submit().forms["confirm"].submit()
     with app.app_context():
-        assert Persona.query.count() == 21
+        assert db.session.scalar(select(func.count()).select_from(Persona)) == 21
 
 
 @pytest.mark.parametrize(
@@ -391,7 +394,9 @@ def test_imported_client_has_no_default_algorithm(app, client):
     with app.app_context():
         snapshot = export_snapshot()
         import_snapshot(snapshot)
-        stored = Client.query.filter_by(client_id="confidential-client").one()
+        stored = db.session.scalars(
+            select(Client).filter_by(client_id="confidential-client")
+        ).one()
         assert "id_token_signed_response_alg" not in stored.client_metadata
 
 
@@ -496,7 +501,9 @@ def test_dynamic_client_survives_export_and_import(app, dynamic_client):
     with app.app_context():
         data = export_snapshot()
         import_snapshot(data)
-        client = Client.query.filter_by(client_id="dynamic-client").one()
+        client = db.session.scalars(
+            select(Client).filter_by(client_id="dynamic-client")
+        ).one()
         assert client.registration_access_token == "dynamic-registration-token"
 
 

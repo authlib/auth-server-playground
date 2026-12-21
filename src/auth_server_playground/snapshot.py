@@ -6,6 +6,8 @@ from authlib.oidc.backchannel import ClientMetadataClaims as BackchannelClaims
 from authlib.oidc.registration import ClientMetadataClaims as OIDCClientMetadataClaims
 from authlib.oidc.rpinitiated import ClientMetadataClaims as EndSessionClaims
 from joserfc.errors import JoseError
+from sqlalchemy import delete
+from sqlalchemy import select
 
 from .client_keys import client_key_errors
 from .client_metadata import client_metadata_errors
@@ -72,9 +74,12 @@ def export_snapshot():
         "configuration": db.session.get(Settings, SETTINGS_ID).document,
         "personas": [
             {"sub": p.sub, "claims": p.claims, "picture_svg": p.picture_svg}
-            for p in Persona.query.order_by(Persona.id)
+            for p in db.session.scalars(select(Persona).order_by(Persona.id))
         ],
-        "clients": [client_item(c) for c in Client.query.order_by(Client.id)],
+        "clients": [
+            client_item(c)
+            for c in db.session.scalars(select(Client).order_by(Client.id))
+        ],
         "keys": [
             {
                 "kid": key.kid,
@@ -379,7 +384,7 @@ def import_snapshot(data):
             Persona,
             SigningKey,
         ):
-            model.query.delete()
+            db.session.execute(delete(model))
 
         db.session.add_all(snapshot_rows(data))
         row = db.session.get(Settings, SETTINGS_ID)

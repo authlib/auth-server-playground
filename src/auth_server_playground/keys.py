@@ -10,6 +10,8 @@ from joserfc.jwk import OKPKey
 from joserfc.jwk import RSAKey
 from joserfc.jwk import import_key
 from joserfc.util import base64_to_int
+from sqlalchemy import select
+from sqlalchemy import update
 
 from .models import SigningKey
 from .models import db
@@ -78,7 +80,7 @@ def is_valid_key(jwk, alg, kid):
 
 
 def active_key(alg):
-    return SigningKey.query.filter_by(alg=alg, active=True).first()
+    return db.session.scalar(select(SigningKey).filter_by(alg=alg, active=True))
 
 
 def active_kid(alg):
@@ -88,7 +90,9 @@ def active_kid(alg):
 
 def add_key(alg):
     """Add a new active key for the algorithm, and retire the previous one."""
-    SigningKey.query.filter_by(alg=alg, active=True).update({"active": False})
+    db.session.execute(
+        update(SigningKey).filter_by(alg=alg, active=True).values(active=False)
+    )
     jwk = generate_jwk(alg)
     key = SigningKey(
         kid=jwk["kid"], alg=alg, jwk=jwk, created_at=int(time.time()), active=True
@@ -119,7 +123,9 @@ def delete_key(key, enabled_algorithms):
 
 
 def all_keys():
-    return SigningKey.query.order_by(SigningKey.created_at, SigningKey.kid).all()
+    return db.session.scalars(
+        select(SigningKey).order_by(SigningKey.created_at, SigningKey.kid)
+    ).all()
 
 
 def signing_key(alg):

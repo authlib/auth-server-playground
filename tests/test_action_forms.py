@@ -3,11 +3,14 @@ from urllib.parse import parse_qsl
 from urllib.parse import urlsplit
 
 import pytest
+from sqlalchemy import func
+from sqlalchemy import select
 
 from auth_server_playground.keys import all_keys
 from auth_server_playground.models import Client
 from auth_server_playground.models import Consent
 from auth_server_playground.models import Persona
+from auth_server_playground.models import db
 from auth_server_playground.store import current_document
 from tests.test_authorization_code import code_url
 from tests.utils import consent
@@ -26,12 +29,14 @@ def state(app):
             "document": current_document(),
             "keys": sorted(key.kid for key in all_keys()),
             "clients": sorted(
-                (c.client_id, c.client_secret) for c in Client.query.all()
+                (c.client_id, c.client_secret)
+                for c in db.session.scalars(select(Client)).all()
             ),
             "personas": sorted(
-                (p.id, p.picture_svg, str(p.claims)) for p in Persona.query.all()
+                (p.id, p.picture_svg, str(p.claims))
+                for p in db.session.scalars(select(Persona)).all()
             ),
-            "consents": sorted(c.id for c in Consent.query.all()),
+            "consents": sorted(c.id for c in db.session.scalars(select(Consent)).all()),
         }
 
 
@@ -40,7 +45,7 @@ def targets(app, logged_in, client, dynamic_client, persona):
     """Return the URL of each action, and the page it redirects to."""
     consent(logged_in, code_url(client))
     with app.app_context():
-        consent_id = Consent.query.one().id
+        consent_id = db.session.scalars(select(Consent)).one().id
         kid = next(key.kid for key in all_keys() if key.alg == "RS256")
 
     pid = persona["id"]
@@ -168,7 +173,7 @@ def test_consent_with_a_bad_token_shows_the_consent_page_again(app, logged_in, c
     assert INVALID_TOKEN in error_message(page)
     assert "consent" in page.forms
     with app.app_context():
-        assert Consent.query.count() == 0
+        assert db.session.scalar(select(func.count()).select_from(Consent)) == 0
 
 
 def test_consent_with_a_wrong_persona_field_is_refused(logged_in, client):

@@ -11,6 +11,7 @@ import python_avatars
 from authlib.oidc.core import UserInfo
 from babel import localedata
 from faker import Faker
+from sqlalchemy import select
 
 from .models import Persona
 from .models import db
@@ -180,9 +181,11 @@ def user_info(persona, scope, claims=None):
 
 
 def find_by_username(username):
-    return Persona.query.filter(
-        Persona.claims["preferred_username"].as_string() == username
-    ).first()
+    return db.session.scalar(
+        select(Persona).where(
+            Persona.claims["preferred_username"].as_string() == username
+        )
+    )
 
 
 def render_avatar():
@@ -315,7 +318,10 @@ def persona_errors(sub, claims, persona=None):
     errors = {}
     if sub and not is_valid_sub(sub):
         errors["sub"] = "Use at most 255 printable ASCII characters."
-    elif sub and Persona.query.filter_by(sub=sub).first() not in (None, persona):
+    elif sub and db.session.scalar(select(Persona).filter_by(sub=sub)) not in (
+        None,
+        persona,
+    ):
         errors["sub"] = "A persona already uses this subject."
 
     username = claims.get("preferred_username")

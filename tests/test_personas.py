@@ -1,5 +1,6 @@
 import faker.providers.internet
 import pytest
+from sqlalchemy import select
 
 from auth_server_playground.models import Persona
 from auth_server_playground.models import db
@@ -67,8 +68,16 @@ def test_render_avatar():
 
 def test_default_personas_pictures(app):
     with app.app_context():
-        assert Persona.query.filter_by(sub=COMPLETE_SUB).one().picture_svg
-        assert not Persona.query.filter_by(sub=MINIMAL_SUB).one().picture_svg
+        assert (
+            db.session.scalars(select(Persona).filter_by(sub=COMPLETE_SUB))
+            .one()
+            .picture_svg
+        )
+        assert (
+            not db.session.scalars(select(Persona).filter_by(sub=MINIMAL_SUB))
+            .one()
+            .picture_svg
+        )
 
 
 def test_random_locale_for():
@@ -78,7 +87,7 @@ def test_random_locale_for():
 
 def test_user_info_without_client_keeps_the_persona_sub(app):
     with app.test_request_context():
-        persona = Persona.query.filter_by(sub=COMPLETE_SUB).one()
+        persona = db.session.scalars(select(Persona).filter_by(sub=COMPLETE_SUB)).one()
         assert user_info(persona, "openid")["sub"] == COMPLETE_SUB
 
 
@@ -112,7 +121,7 @@ def test_persona_errors(app, sub, claims, key):
 
 def test_persona_keeps_its_own_values(app):
     with app.app_context():
-        persona = Persona.query.filter_by(sub=COMPLETE_SUB).one()
+        persona = db.session.scalars(select(Persona).filter_by(sub=COMPLETE_SUB)).one()
         persona.claims = {**persona.claims, "zoneinfo": "Europe/Nowhere"}
         db.session.commit()
         assert persona_errors(persona.sub, persona.claims, persona) == {}
