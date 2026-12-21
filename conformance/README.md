@@ -114,6 +114,9 @@ docker compose -f conformance/compose.yaml down --volumes
 Some modules need a screenshot that a person reviews for a certification.
 The browser commands of `config.json` and `dynamic.json` capture the page, and these modules end with `REVIEW`.
 The runner counts `REVIEW` as passed.
+The browser of the suite has no display, so it saves the HTML of the page, not an image.
+The log of the module shows this HTML in the `page_source` field.
+[Add screenshots to a plan](#add-screenshots-to-a-plan) explains how to get images.
 
 Each Dynamic plan has six of them.
 A person must check their screenshots for a certification:
@@ -195,6 +198,27 @@ It refuses a plan that is published for certification.
 
 Without `--remote`, `--plan` uses the local suite.
 The suite must still run: start the first run with `--keep`.
+
+## Add screenshots to a plan
+
+`--screenshots` adds an image to each `REVIEW` module of an existing plan:
+
+```bash
+conformance/run.sh --remote --screenshots --plan <plan id>
+```
+
+For each saved page, the script renders the HTML in Chromium, with the styles of the playground.
+It uploads the image to the log of the module, as a new entry.
+Then it exports the plan to `conformance/results/`.
+
+- The first run installs Chromium for Playwright.
+- A page gets no image when one of its resources does not load, for example when the playground is down.
+  The script goes on with the other modules, then exits with 1.
+- A page that already has an image gets no new one, so the command can run again.
+- The suite takes at most two images for each module.
+
+Without `--remote`, `--screenshots` uses the local suite, as `--plan` does.
+The runs of the CI add no screenshots.
 
 ## Update the suite version
 

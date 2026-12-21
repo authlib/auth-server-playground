@@ -2,6 +2,7 @@
 # Run OpenID Foundation plans against the playground.
 # Usage: conformance/run.sh [--keep] [--remote] [plan...]
 #        conformance/run.sh [--remote] --plan <id> [module...]
+#        conformance/run.sh [--remote] --screenshots --plan <id>
 # Without a plan, it runs them all, in the order of PLAN_ORDER.
 # --keep leaves the containers running, to read the logs at
 # https://localhost.emobix.co.uk:8443.
@@ -12,6 +13,8 @@
 # module, it runs again the modules that need attention. A module may carry
 # a variant, as the runner prints it: name[key=value]. Locally, the stack of
 # a run with --keep must still be running.
+# --screenshots adds screenshots to the REVIEW modules of an existing plan,
+# then exports the plan. The scripted browser of the suite saves only HTML.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -82,17 +85,20 @@ declare -A CONFIGS=(
 )
 USAGE="Usage: conformance/run.sh [--keep] [--remote] [plan...]
        conformance/run.sh [--remote] --plan <id> [module...]
+       conformance/run.sh [--remote] --screenshots --plan <id>
 Plans: ${PLAN_ORDER[*]}"
 STOP_COMMAND="docker compose -f conformance/compose.yaml down --volumes"
 
 keep=false
 remote=false
+screenshots=false
 plan_id=
 arguments=()
 while [ $# -gt 0 ]; do
     case $1 in
         --keep) keep=true ;;
         --remote) remote=true ;;
+        --screenshots) screenshots=true ;;
         --plan)
             if [ $# -lt 2 ]; then
                 echo "$USAGE" >&2
@@ -109,6 +115,11 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+if [ "$screenshots" = true ] && { [ -z "$plan_id" ] || [ ${#arguments[@]} -gt 0 ]; }; then
+    echo "$USAGE" >&2
+    exit 2
+fi
 
 selected=()
 if [ -z "$plan_id" ]; then
@@ -217,6 +228,14 @@ if [ -n "$plan_id" ]; then
     if [ "$remote" = false ] && [ -z "$(docker compose ps --status running --quiet server)" ]; then
         echo "No suite is running. Run the plans with --keep first." >&2
         exit 1
+    fi
+    if [ "$screenshots" = true ]; then
+        uv run --only-group conformance playwright install chromium
+        mkdir -p results
+        env "${runner_env[@]}" PYTHONPATH="$CACHE" \
+            uv run --only-group conformance python screenshots.py \
+            --plan "$plan_id" --base-url "$ADMIN_URL" --export-dir results
+        exit
     fi
     run_resume --plan "$plan_id" -- "${arguments[@]}"
     exit

@@ -47,6 +47,7 @@ sentry = [
 [dependency-groups]
 conformance = [
     "httpx>=0.28.1",
+    "playwright>=1.66.1",
     "pyparsing>=3.3.3",
 ]
 dev = [
