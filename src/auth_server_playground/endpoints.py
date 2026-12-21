@@ -33,6 +33,7 @@ from .interaction import extra_claims
 from .interaction import grant_consent
 from .keys import public_jwks
 from .metadata import current_metadata
+from .models import Client
 from .models import Persona
 from .models import db
 from .server import PlaygroundAuthorizationServer
@@ -138,7 +139,7 @@ def authorize() -> ResponseReturnValue:
     return server.create_authorization_response(grant=grant, grant_user=persona)
 
 
-def remember_request_object(grant: AuthorizationEndpointMixin) -> None:
+def remember_request_object(grant: AuthorizationEndpointMixin[Client, Persona]) -> None:
     """Keep the digest of the request object of the consent page (Authlib #971).
 
     The digests are kept by client and request_uri, so that two open consent
@@ -158,7 +159,7 @@ def remember_request_object(grant: AuthorizationEndpointMixin) -> None:
 
 
 def forget_request_object(
-    grant: AuthorizationEndpointMixin,
+    grant: AuthorizationEndpointMixin[Client, Persona],
 ) -> str | None:
     """Remove the digest of this request, and return it."""
     digests = session.get(SESSION_REQUEST_URI, {})
@@ -171,7 +172,7 @@ def forget_request_object(
     return digest
 
 
-def request_object_changed(grant: AuthorizationEndpointMixin) -> bool:
+def request_object_changed(grant: AuthorizationEndpointMixin[Client, Persona]) -> bool:
     """Tell whether the request_uri gave another document than on the consent page."""
     stored = forget_request_object(grant)
     digest = g.get("request_object_digest")
@@ -183,7 +184,7 @@ def request_object_changed(grant: AuthorizationEndpointMixin) -> bool:
 
 def consent_page(
     form: ConsentForm,
-    grant: AuthorizationEndpointMixin,
+    grant: AuthorizationEndpointMixin[Client, Persona],
     persona: Persona,
     params: Mapping[str, Any],
 ) -> str:
@@ -300,7 +301,7 @@ def jwks() -> ResponseReturnValue:
 
 
 def needs_logout_confirmation(
-    end_session_request: EndSessionRequest, persona: Persona
+    end_session_request: EndSessionRequest[Client, Persona], persona: Persona
 ) -> bool:
     """Tell whether the user must confirm the logout of the persona.
 

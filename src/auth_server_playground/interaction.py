@@ -54,7 +54,7 @@ class PlaygroundSession(AuthorizationSession, AuthorizationSessionMixin):
     """
 
     def get_interaction_time(
-        self, request: OAuth2Request, interaction: str
+        self, request: OAuth2Request[Client, Persona], interaction: str
     ) -> float | None:
         if interaction == "login":
             return self.session.get(SESSION_AUTH_TIME)
@@ -65,12 +65,14 @@ class PlaygroundSession(AuthorizationSession, AuthorizationSessionMixin):
         consent = self.covering_consent(request)
         return consent.granted_at if consent else None
 
-    def get_acr(self, request: OAuth2Request) -> str | None:
+    def get_acr(self, request: OAuth2Request[Client, Persona]) -> str | None:
         """Return the first requested acr value. The playground meets any value."""
         values = get_requested_acr_values(request)
         return values[0] if values else None
 
-    def is_account_selection_needed(self, request: OAuth2Request) -> bool:
+    def is_account_selection_needed(
+        self, request: OAuth2Request[Client, Persona]
+    ) -> bool:
         """Tell if the login_hint is about another persona."""
         hint = request.payload.data.get("login_hint")
         if not hint:
@@ -79,13 +81,15 @@ class PlaygroundSession(AuthorizationSession, AuthorizationSessionMixin):
         hinted = hinted_persona(db.session.scalars(select(Persona)).all(), hint)
         return hinted is not None and hinted.id != self.user.id
 
-    def is_consent_needed(self, request: OAuth2Request) -> bool:
+    def is_consent_needed(self, request: OAuth2Request[Client, Persona]) -> bool:
         return self.covering_consent(request) is None
 
     def get_sid(self) -> str | None:
         return self.session.get(SESSION_SID)
 
-    def covering_consent(self, request: OAuth2Request) -> Consent | None:
+    def covering_consent(
+        self, request: OAuth2Request[Client, Persona]
+    ) -> Consent | None:
         """Return the stored consent when it covers the scope, else None."""
         consent = stored_consent(self.user.id, request.client.client_id)
         if consent is None or not consent.covers(request.scope):

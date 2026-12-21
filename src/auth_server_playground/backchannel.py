@@ -39,7 +39,7 @@ class LogoutResult:
         return self.status in (200, 204)
 
 
-class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
+class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender[Client]):
     """Send the logout tokens of one session, and keep the results."""
 
     def __init__(self, client_ids: Sequence[str]) -> None:

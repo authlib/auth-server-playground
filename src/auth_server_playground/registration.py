@@ -126,7 +126,7 @@ def registration_info(client: Client) -> dict[str, Any]:
     }
 
 
-class RegistrationEndpoint(ClientRegistrationEndpoint):
+class RegistrationEndpoint(ClientRegistrationEndpoint[Client]):
     def __init__(
         self,
         mode: str,
@@ -209,7 +209,7 @@ class RegistrationToken:
         return client.client_id == self.client.client_id
 
 
-class ConfigurationEndpoint(ClientConfigurationEndpoint):
+class ConfigurationEndpoint(ClientConfigurationEndpoint[Client]):
     def __init__(self, oidc: bool, allow_private_addresses: bool) -> None:
         super().__init__(claims_classes=claims_classes(oidc))
         self.allow_private_addresses = allow_private_addresses

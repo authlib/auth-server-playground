@@ -10,9 +10,9 @@ from typing import cast
 from authlib.common.security import generate_token
 from authlib.integrations.flask_oauth2 import AuthorizationServer
 from authlib.integrations.flask_oauth2 import ResourceProtector
-from authlib.integrations.sqla_oauth2 import create_bearer_token_validator
+from authlib.integrations.sqla_oauth2 import SQLAlchemyBearerTokenValidator
+from authlib.integrations.sqla_oauth2 import SQLAlchemyRevocationEndpoint
 from authlib.integrations.sqla_oauth2 import create_query_client_func
-from authlib.integrations.sqla_oauth2 import create_revocation_endpoint
 from authlib.oauth2.form_post import FormPost
 from authlib.oauth2.multiple_response_types import MultipleResponseTypes
 from authlib.oauth2.rfc6749 import InvalidClientError
@@ -92,7 +92,7 @@ T = TypeVar("T")
 CODE_LIFETIME = 300
 
 
-def code_nonce_exists(nonce: str, request: OAuth2Request) -> bool:
+def code_nonce_exists(nonce: str, request: OAuth2Request[Client, Persona]) -> bool:
     """Tell whether an unexpired code of the client has this nonce."""
     return (
         db.session.scalar(
@@ -108,7 +108,7 @@ class StoredCodeMixin:
     """Store the authorization codes of the code and hybrid flows."""
 
     def save_authorization_code(
-        self, code: str, request: OAuth2Request
+        self, code: str, request: OAuth2Request[Client, Persona]
     ) -> AuthorizationCode:
         auth_code = AuthorizationCode(
             code=code,
@@ -167,7 +167,7 @@ class IDTokenHooks:
         return client_sub(client, sub)
 
 
-class LogoutClientClaims(LegacyMixin):
+class LogoutClientClaims(LegacyMixin[Client]):
     """Add the client to the clients to notify at logout.
 
     get_client_claims runs when the grant builds an ID token, in the browser
@@ -181,7 +181,7 @@ class LogoutClientClaims(LegacyMixin):
 
 class AuthorizationCodeGrant(
     StoredCodeMixin,
-    grants.AuthorizationCodeGrant,
+    grants.AuthorizationCodeGrant[Client, Persona, AuthorizationCode],
 ):
     def query_authorization_code(
         self, code: str, client: Client
@@ -222,9 +222,9 @@ class AuthorizationCodeGrant(
 
 
 class PlaygroundOpenIDImplicitGrant(
-    LogoutClientClaims, IDTokenHooks, OpenIDImplicitGrant
+    LogoutClientClaims, IDTokenHooks, OpenIDImplicitGrant[Client, Persona]
 ):
-    def exists_nonce(self, nonce: str, request: OAuth2Request) -> bool:
+    def exists_nonce(self, nonce: str, request: OAuth2Request[Client, Persona]) -> bool:
         """Accept every nonce. The server stores nothing in the implicit flow.
 
         Per OIDC Core §15.5.2, the client checks the nonce.
@@ -246,20 +246,22 @@ class PlaygroundOpenIDHybridGrant(
     LogoutClientClaims,
     StoredCodeMixin,
     IDTokenHooks,
-    OpenIDHybridGrant,
+    OpenIDHybridGrant[Client, Persona],
 ):
-    def exists_nonce(self, nonce: str, request: OAuth2Request) -> bool:
+    def exists_nonce(self, nonce: str, request: OAuth2Request[Client, Persona]) -> bool:
         return code_nonce_exists(nonce, request)
 
 
-class PlaygroundOpenIDCode(IDTokenHooks, OpenIDCode):
+class PlaygroundOpenIDCode(
+    IDTokenHooks, OpenIDCode[Client, Persona, AuthorizationCode]
+):
     def __init__(self, issuer: str | None, id_token_lifetime: int) -> None:
         super().__init__(require_nonce=False)
         self.issuer = issuer
         # Authlib computes iat and exp from one clock reading.
         self.DEFAULT_EXPIRES_IN = id_token_lifetime
 
-    def exists_nonce(self, nonce: str, request: OAuth2Request) -> bool:
+    def exists_nonce(self, nonce: str, request: OAuth2Request[Client, Persona]) -> bool:
         return code_nonce_exists(nonce, request)
 
 
@@ -273,15 +275,17 @@ class PlaygroundIssuerParameter(IssuerParameter):
         return issuer_for(self.issuer)
 
 
-class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
+class PlaygroundEndSessionEndpoint(EndSessionEndpoint[Client, Persona]):
     """OpenID Connect RP-Initiated Logout 1.0."""
 
-    def end_session(self, end_session_request: EndSessionRequest) -> None:
+    def end_session(
+        self, end_session_request: EndSessionRequest[Client, Persona]
+    ) -> None:
         g.logout_results = end_browser_session()
 
     def is_post_logout_redirect_uri_legitimate(
         self,
-        request: OAuth2Request,
+        request: OAuth2Request[Client, Persona],
         post_logout_redirect_uri: str,
         client: Client,
         logout_hint: str | None,
@@ -292,7 +296,7 @@ class PlaygroundEndSessionEndpoint(EndSessionEndpoint):
         return g.get("logout_confirmed", False)
 
 
-class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
+class PlaygroundUserInfoEndpoint(UserInfoEndpoint[Client, Persona]):
     def __init__(
         self, issuer: str | None, resource_protector: ResourceProtector
     ) -> None:
@@ -322,7 +326,7 @@ class PlaygroundUserInfoEndpoint(UserInfoEndpoint):
         return USERINFO_ALGORITHMS
 
 
-class PlaygroundJWTAuthenticationRequest(OpenIDJWTAuthenticationRequest):
+class PlaygroundJWTAuthenticationRequest(OpenIDJWTAuthenticationRequest[Client]):
     """Accept signed and unsigned request objects, by value or by reference."""
 
     def __init__(
@@ -410,13 +414,13 @@ class PlaygroundResponseModes(MultipleResponseTypes):
         return {"response_modes_supported": self.response_modes_supported}
 
 
-class PasswordGrant(grants.ResourceOwnerPasswordCredentialsGrant):
+class PasswordGrant(grants.ResourceOwnerPasswordCredentialsGrant[Client, Persona]):
     def authenticate_user(self, username: str, password: str) -> Persona | None:
         """Return the persona. The playground does not check passwords."""
         return find_by_username(username)
 
 
-class RefreshTokenGrant(grants.RefreshTokenGrant):
+class RefreshTokenGrant(grants.RefreshTokenGrant[Client, Persona, Token]):
     def authenticate_refresh_token(self, refresh_token: str) -> Token | None:
         token = db.session.scalar(select(Token).filter_by(refresh_token=refresh_token))
         if token is None or not token.is_refresh_token_active():
@@ -473,14 +477,14 @@ class PlaygroundCodeChallenge(CodeChallenge):
         self.SUPPORTED_CODE_CHALLENGE_METHOD = list(methods)
         self.required_for = required_for
 
-    def is_code_challenge_required(self, request: OAuth2Request) -> bool:
+    def is_code_challenge_required(self, request: OAuth2Request[Any, Any]) -> bool:
         if self.required_for == "all":
             return True
 
         return super().is_code_challenge_required(request)
 
 
-class AssertionHooks(JWTBearerClientAssertion):
+class AssertionHooks(JWTBearerClientAssertion[Client]):
     """The hooks of private_key_jwt and client_secret_jwt (RFC 7523 §2.2, OIDC Core §9)."""
 
     def __init__(
@@ -527,13 +531,13 @@ class AssertionHooks(JWTBearerClientAssertion):
         return True
 
 
-class PlaygroundClientSecretJWT(AssertionHooks, ClientSecretJWTAuthentication):
+class PlaygroundClientSecretJWT(AssertionHooks, ClientSecretJWTAuthentication[Client]):
     def resolve_client_secret(self, client: Client) -> str | None:
         self.check_algorithms()
         return client.client_secret
 
 
-class PlaygroundPrivateKeyJWT(AssertionHooks, PrivateKeyJWTAuthentication):
+class PlaygroundPrivateKeyJWT(AssertionHooks, PrivateKeyJWTAuthentication[Client]):
     def resolve_client_jwks(self, client: Client) -> KeySet:
         self.check_algorithms()
         try:
@@ -551,11 +555,11 @@ ASSERTION_METHODS = {
 
 
 #: The grants of the authorization endpoint.
-AUTHORIZATION_GRANTS: dict[str, type[AuthorizationEndpointMixin]] = {
+AUTHORIZATION_GRANTS: dict[str, type[AuthorizationEndpointMixin[Client, Persona]]] = {
     "authorization_code": AuthorizationCodeGrant,
     "implicit": grants.ImplicitGrant,
 }
-GRANTS: dict[str, type[BaseGrant]] = {
+GRANTS: dict[str, type[BaseGrant[Client, Persona]]] = {
     "authorization_code": AuthorizationCodeGrant,
     "implicit": grants.ImplicitGrant,
     "password": PasswordGrant,
@@ -564,8 +568,13 @@ GRANTS: dict[str, type[BaseGrant]] = {
 }
 
 
-class RevocationEndpoint(create_revocation_endpoint(db.session, Token)):
-    def revoke_token(self, token: Token, request: OAuth2Request) -> None:
+class RevocationEndpoint(SQLAlchemyRevocationEndpoint[Client, Persona, Token]):
+    session = db.session
+    token_model = Token
+
+    def revoke_token(
+        self, token: Token, request: OAuth2Request[Client, Persona]
+    ) -> None:
         """Revoke the token. A refresh token also revokes the tokens of its grant.
 
         Per RFC 7009 §2.1, the access tokens of the same grant should be
@@ -589,7 +598,7 @@ def revoke_tokens(**criteria: str) -> None:
     db.session.commit()
 
 
-def grant_of(request: OAuth2Request) -> str:
+def grant_of(request: OAuth2Request[Client, Persona]) -> str:
     """Return the grant id of the new token.
 
     It is the one of the refreshed token or of the code, or a new one.
@@ -604,7 +613,7 @@ def grant_of(request: OAuth2Request) -> str:
     return generate_token(48)
 
 
-def code_of(request: OAuth2Request) -> str | None:
+def code_of(request: OAuth2Request[Client, Persona]) -> str | None:
     """Return the authorization code that the new token comes from, if any."""
     if authorization_code := getattr(request, "authorization_code", None):
         return authorization_code.code
@@ -616,7 +625,7 @@ def code_of(request: OAuth2Request) -> str | None:
     return None
 
 
-def claims_request_of(request: OAuth2Request) -> dict[str, Any] | None:
+def claims_request_of(request: OAuth2Request[Client, Persona]) -> dict[str, Any] | None:
     """Return the claims parameter of the request behind the new token, if any."""
     if authorization_code := getattr(request, "authorization_code", None):
         return authorization_code.claims_request
@@ -631,10 +640,12 @@ def claims_request_of(request: OAuth2Request) -> dict[str, Any] | None:
 
 def token_saver(
     refresh_token_lifetime: int,
-) -> Callable[[dict[str, Any], OAuth2Request], None]:
+) -> Callable[[dict[str, Any], OAuth2Request[Client, Persona]], None]:
     """Return a save_token function that sets the expiration of refresh tokens."""
 
-    def save_token(token: dict[str, Any], request: OAuth2Request) -> None:
+    def save_token(
+        token: dict[str, Any], request: OAuth2Request[Client, Persona]
+    ) -> None:
         now = int(time.time())
         item = Token(
             client_id=request.client.client_id,
@@ -675,7 +686,7 @@ def with_sid(cls: type[T], sid_supported: bool) -> type[T]:
     return cast(type[T], type(cls.__name__, (SessionIDClaimMixin, cls), {}))
 
 
-class PlaygroundAuthorizationServer(AuthorizationServer):
+class PlaygroundAuthorizationServer(AuthorizationServer[Client, Persona]):
     """Sign with the active keys. The retired keys still verify the ID tokens they signed."""
 
     def resolve_jwks(self) -> KeySet:
@@ -858,8 +869,11 @@ def get_server() -> PlaygroundAuthorizationServer:
     return cached[1]
 
 
-require_oauth: ResourceProtector = ResourceProtector()
-require_oauth.register_token_validator(
-    create_bearer_token_validator(db.session, Token)()
-)
+class BearerTokenValidator(SQLAlchemyBearerTokenValidator[Token]):
+    session = db.session
+    token_model = Token
+
+
+require_oauth: ResourceProtector[Token] = ResourceProtector()
+require_oauth.register_token_validator(BearerTokenValidator())
 require_oauth.register_extension(FormEncodedBodyToken())
