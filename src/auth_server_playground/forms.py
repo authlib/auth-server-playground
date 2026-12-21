@@ -1,6 +1,11 @@
 import functools
 import json
 import re
+from collections.abc import Callable
+from collections.abc import Collection
+from collections.abc import Iterable
+from typing import Any
+from typing import Self
 
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from babel import Locale
@@ -19,6 +24,7 @@ from sqlalchemy import exists
 from sqlalchemy import select
 from wtforms import BooleanField
 from wtforms import ButtonField
+from wtforms import Field
 from wtforms import FieldList
 from wtforms import HiddenField
 from wtforms import IntegerField
@@ -33,6 +39,7 @@ from wtforms import ValidationError
 from wtforms.csrf.core import CSRFTokenField
 from wtforms.fields import SelectChoice
 from wtforms.fields import SelectFieldBase
+from wtforms.meta import DefaultMeta
 from wtforms.meta import clean_key
 from wtforms.validators import InputRequired
 from wtforms.validators import NumberRange
@@ -55,6 +62,7 @@ from .client_metadata import normalized_types
 from .client_metadata import sector_errors
 from .client_metadata import subject_type_of
 from .models import Client
+from .models import Persona
 from .models import db
 from .models import is_valid_client_id
 from .outbound import is_web_url
@@ -85,6 +93,7 @@ from .settings import RESPONSE_TYPES
 from .settings import SUBJECT_TYPES
 from .settings import UI_LOCALES
 from .settings import USERINFO_ALGORITHMS
+from .settings import Document
 from .settings import fill_initial_access_token
 from .settings import inactive_keys
 from .settings import invalid_scopes
@@ -109,7 +118,7 @@ BARE_FIELDS = (
 )
 
 
-def is_inactive(field):
+def is_inactive(field: Field) -> bool:
     """Tell whether the rules of its form hide the field.
 
     A field with an error stays shown.
@@ -127,14 +136,14 @@ class BaseForm(HtmxFlaskForm):
     protocol parameter it sets after its label.
     """
 
-    def inactive_fields(self):
+    def inactive_fields(self) -> set[str]:
         """Return the names of the fields that have no effect with the form data."""
         return set()
 
-    class Meta:
+    class Meta(DefaultMeta):
         htmx_inline_validation = False
 
-        def render_field(self, field, render_kw):
+        def render_field(self, field: Field, render_kw: dict[str, Any]) -> Markup:
             # WTForms gives the render_kw of a choices field to each of its
             # options, which are rendered without field_wrapper.
             if isinstance(field, SelectFieldBase._Option) and field.render_kw:
@@ -146,7 +155,7 @@ class BaseForm(HtmxFlaskForm):
 
             return super().render_field(field, render_kw)
 
-        def field_wrapper(self, field, render_kw):
+        def field_wrapper(self, field: Field, render_kw: dict[str, Any]) -> Markup:
             wrapper_kw = {
                 key: render_kw.pop(key, default)
                 for key, default in WRAPPER_DEFAULTS.items()
@@ -220,7 +229,7 @@ class ConsentForm(FlaskForm):
     deny = SubmitField(_("Deny"))
 
 
-def remove_label(label):
+def remove_label(label: str) -> str:
     """Return the accessible name of the remove button of a chip."""
     return str(_("Remove %(value)s", value=label))
 
@@ -234,13 +243,15 @@ refuse_pending_query = NoPendingQuery(
 STANDARD_SCOPES = ["openid", "profile", "email", "address", "phone", "offline_access"]
 
 
-def scope_syntax(stored_scopes):
+def scope_syntax(
+    stored_scopes: Callable[[Any], Collection[str]],
+) -> Callable[[BaseForm, Field], None]:
     """Build a validator of the scope syntax.
 
     The scopes that ``stored_scopes(form)`` returns skip the check.
     """
 
-    def check(form, field):
+    def check(form: BaseForm, field: Field) -> None:
         if bad := invalid_scopes(field.data or [], stored_scopes(form)):
             raise ValidationError(
                 _(
@@ -252,12 +263,12 @@ def scope_syntax(stored_scopes):
     return check
 
 
-def server_scopes(form):
+def server_scopes(form: BaseForm) -> list[str]:
     """Return the scopes stored in the server document."""
     return current_document()["metadata"]["scopes_supported"]
 
 
-def client_scopes(form):
+def client_scopes(form: "ClientForm") -> list[str]:
     """Return the scopes of the server, and the scopes stored on the client.
 
     The combobox suggests the scopes of the server, whatever their syntax.
@@ -269,7 +280,9 @@ def client_scopes(form):
     return [*server, *(form.client.client_metadata.get("scope") or "").split()]
 
 
-def rank_matches(values, query, key=str):
+def rank_matches(
+    values: Iterable[str], query: str, key: Callable[[str], str] = str
+) -> list[str]:
     """Put the exact match first, then the values that start with the query.
 
     Each group keeps the order of the values.
@@ -280,7 +293,7 @@ def rank_matches(values, query, key=str):
     )
 
 
-def scope_choices(query, scopes):
+def scope_choices(query: str, scopes: Iterable[str]) -> list[SelectChoice]:
     """Return the scopes that hold the query, in any case, exact match first.
 
     Per RFC 6749 §3.3, scopes are case-sensitive: the combobox still offers
@@ -294,18 +307,18 @@ def scope_choices(query, scopes):
     ]
 
 
-def suggest_standard_scopes(query, form):
+def suggest_standard_scopes(query: str, form: BaseForm) -> list[SelectChoice]:
     """Suggest the standard scopes."""
     return scope_choices(query, STANDARD_SCOPES)
 
 
-def suggest_scopes(query, form):
+def suggest_scopes(query: str, form: BaseForm) -> list[SelectChoice]:
     """Suggest the scopes of the server."""
     # The combobox may call it before the form has its document.
     return scope_choices(query, current_document()["metadata"]["scopes_supported"])
 
 
-def render_oidc_section(form, source, target):
+def render_oidc_section(form: "ServerForm", source: Field | None, target: str) -> str:
     """Render the OpenID Connect section of the server form."""
     return render_template("admin/_server_oidc.html", form=form)
 
@@ -515,12 +528,14 @@ class ServerForm(BaseForm):
     )
 
     @classmethod
-    def from_document(cls, document):
+    def from_document(cls, document: Document) -> Self:
         data = {**document["metadata"], **document["settings"]}
         data["issuer"] = data["issuer"] or ""
         return cls(data=data)
 
-    def to_document(self, initial_access_token, pairwise_salt):
+    def to_document(
+        self, initial_access_token: str | None, pairwise_salt: str
+    ) -> Document:
         """Return the document of the form.
 
         The token mode gets a new initial access token if it has none.
@@ -532,7 +547,7 @@ class ServerForm(BaseForm):
         fill_initial_access_token(settings)
         return document
 
-    def document_metadata(self):
+    def document_metadata(self) -> dict[str, Any]:
         """Return the metadata of the form."""
         return {
             "issuer": self.issuer.data or None,
@@ -578,14 +593,14 @@ class ServerForm(BaseForm):
             ),
         }
 
-    def draft_document(self):
+    def draft_document(self) -> Document:
         """Return the document of the form data, without the secrets."""
         return {
             "metadata": self.document_metadata(),
             "settings": {name: self[name].data for name in self.SETTINGS},
         }
 
-    def oidc_section_hidden(self):
+    def oidc_section_hidden(self) -> bool:
         """Hide the OpenID Connect section without openid, unless a field in it has an error."""
         if is_oidc_enabled(self.draft_document()):
             return False
@@ -596,10 +611,10 @@ class ServerForm(BaseForm):
             if name in self._fields
         )
 
-    def inactive_fields(self):
+    def inactive_fields(self) -> set[str]:
         return inactive_keys(self.draft_document())
 
-    def add_document_errors(self, errors):
+    def add_document_errors(self, errors: dict[str, str]) -> None:
         """Show the errors of the document on their fields, or on the form."""
         for key, message in errors.items():
             # The endpoint URLs are built from the issuer: its own error is enough.
@@ -619,17 +634,17 @@ class ActionForm(FlaskForm):
     submit = SubmitField()
 
 
-def list_values(field):
+def list_values(field: Field) -> list[str]:
     """Return the non-empty rows of a list field."""
     return [value.strip() for value in field.data if value and value.strip()]
 
 
-def check_url(form, field):
+def check_url(form: BaseForm, field: Field) -> None:
     if field.data and not is_web_url(field.data):
         raise ValidationError(_("This is not an http or https URL."))
 
 
-def is_stored_url(form, field):
+def is_stored_url(form: "ClientForm", field: Field) -> bool:
     """Tell whether the client already has the URL.
 
     Dynamic registration accepts the URIs of native applications (RFC 8252 §7.1).
@@ -642,19 +657,19 @@ def is_stored_url(form, field):
     return field.data in as_list(form.client.client_metadata.get(name))
 
 
-def check_client_url(form, field):
+def check_client_url(form: "ClientForm", field: Field) -> None:
     if field.data and not is_client_url(field.data) and not is_stored_url(form, field):
         raise ValidationError(
             _("Use an http or https URL, without fragment or user name.")
         )
 
 
-def with_stored(values, stored):
+def with_stored(values: list[str], stored: Iterable[str]) -> list[str]:
     """Return the known values, followed by the stored values that are unknown."""
     return [*values, *(value for value in stored if value not in values)]
 
 
-def marked_choices(values, supported):
+def marked_choices(values: list[str], supported: Collection[str]) -> list[SelectChoice]:
     """Return the choices, marking the values that the server does not support."""
     return [
         SelectChoice(
@@ -669,7 +684,7 @@ def marked_choices(values, supported):
     ]
 
 
-def marked_options(values, supported):
+def marked_options(values: list[str], supported: Collection[str]) -> list[SelectChoice]:
     """Return select options, writing out the values that the server does not support."""
     # A select option holds text only, so the mark is written out.
     # A lazy string counts as safe markup: str() gets the stored value escaped.
@@ -687,11 +702,11 @@ def marked_options(values, supported):
 class ScopeChipsWidget(ChipsWidget):
     """Chips that mark the scopes the server does not support."""
 
-    def __init__(self, supported):
+    def __init__(self, supported: Collection[str]) -> None:
         super().__init__()
         self.supported = supported
 
-    def render_chip_label(self, field, value, label):
+    def render_chip_label(self, field: Field, value: str, label: str) -> str:
         if not self.supported or value in self.supported:
             return label
 
@@ -908,8 +923,8 @@ class ClientForm(BaseForm):
         ),
     }
 
-    def inactive_fields(self):
-        inactive = set()
+    def inactive_fields(self) -> set[str]:
+        inactive: set[str] = set()
         if self.token_endpoint_auth_method.data not in JWT_AUTH_METHODS:
             inactive.add("token_endpoint_auth_signing_alg")
 
@@ -925,7 +940,9 @@ class ClientForm(BaseForm):
 
         return inactive
 
-    def __init__(self, document, client=None, **kwargs):
+    def __init__(
+        self, document: Document, client: Client | None = None, **kwargs: Any
+    ) -> None:
         if client is not None:
             data = dict(client.client_metadata)
             for name in (
@@ -1038,7 +1055,7 @@ class ClientForm(BaseForm):
             ),
         ]
 
-    def validate_client_id(self, field):
+    def validate_client_id(self, field: Field) -> None:
         if not field.data:
             return
 
@@ -1050,7 +1067,7 @@ class ClientForm(BaseForm):
         if db.session.scalar(select(exists().where(Client.client_id == field.data))):
             raise ValidationError(_("A client already uses this ID."))
 
-    def validate_jwks(self, field):
+    def validate_jwks(self, field: Field) -> None:
         if not (field.data or "").strip():
             return
 
@@ -1067,7 +1084,7 @@ class ClientForm(BaseForm):
         except JoseError:
             raise ValidationError(_("Use a JSON Web Key Set of public keys.")) from None
 
-    def validate(self, extra_validators=None):
+    def validate(self, extra_validators: dict[str, list[Any]] | None = None) -> bool:
         if not super().validate(extra_validators):
             return False
 
@@ -1101,7 +1118,7 @@ class ClientForm(BaseForm):
 
         return not errors
 
-    def client_metadata(self):
+    def client_metadata(self) -> dict[str, Any]:
         """Return the metadata of the client, updated with the form.
 
         The metadata the form has no field for are kept.
@@ -1154,13 +1171,13 @@ class ClientForm(BaseForm):
 
         return metadata
 
-    def save_client(self):
+    def save_client(self) -> Client:
         """Create or update the client, and return it."""
         client_id = self.client_id.data if self.client is None else None
         return save_client(self.client_metadata(), self.client, client_id)
 
 
-def build_locale_label(tag, ui_locale):
+def build_locale_label(tag: str, ui_locale: str) -> str:
     """Return the tag with the name of its locale in the interface language.
 
     For example, fr-FR — French (France) in English.
@@ -1174,19 +1191,19 @@ def build_locale_label(tag, ui_locale):
 
 
 @functools.cache
-def locale_labels(ui_locale):
+def locale_labels(ui_locale: str) -> dict[str, str]:
     """Return the label of each known locale tag in the interface language."""
     return {tag: build_locale_label(tag, ui_locale) for tag in locales()}
 
 
-def locale_label(tag):
+def locale_label(tag: str) -> str:
     """Return the label of a locale tag. An unknown tag is not cached."""
     ui_locale = str(get_locale())
     labels = locale_labels(ui_locale)
     return labels[tag] if tag in labels else build_locale_label(tag, ui_locale)
 
 
-def suggest_time_zones(query, form):
+def suggest_time_zones(query: str, form: BaseForm) -> list[SelectChoice]:
     """Suggest the time zones whose name holds the query."""
     query = query.lower()
     zones = [zone for zone in time_zones() if query in zone.lower()]
@@ -1195,7 +1212,7 @@ def suggest_time_zones(query, form):
     ]
 
 
-def suggest_locales(query, form):
+def suggest_locales(query: str, form: BaseForm) -> list[SelectChoice]:
     """Suggest the locales whose tag or name holds the query.
 
     The tags that start with the query come first, so fr comes before af.
@@ -1209,10 +1226,12 @@ def suggest_locales(query, form):
     ]
 
 
-def known_or_stored(values):
+def known_or_stored(
+    values: Callable[[], Collection[str]],
+) -> Callable[["PersonaForm", Field], None]:
     """Accept the known values and the claim stored on the persona."""
 
-    def check(form, field):
+    def check(form: "PersonaForm", field: Field) -> None:
         if field.errors or not field.data or field.data in values():
             return
 
@@ -1223,7 +1242,7 @@ def known_or_stored(values):
     return check
 
 
-def check_birthdate(form, field):
+def check_birthdate(form: BaseForm, field: Field) -> None:
     if field.data and not is_birthdate(field.data):
         raise ValidationError(
             _("Use an existing date, as YYYY-MM-DD, YYYY or 0000-MM-DD.")
@@ -1320,8 +1339,8 @@ class PersonaForm(BaseForm):
     # The birthdate field has its own validation.
     TEXT_CLAIMS = tuple(claim for claim in STRING_CLAIMS if claim != "birthdate")
 
-    def inactive_fields(self):
-        inactive = set()
+    def inactive_fields(self) -> set[str]:
+        inactive: set[str] = set()
         if not self.email.data:
             inactive.add("email_verified")
 
@@ -1330,7 +1349,7 @@ class PersonaForm(BaseForm):
 
         return inactive
 
-    def __init__(self, persona=None, **kwargs):
+    def __init__(self, persona: Persona | None = None, **kwargs: Any) -> None:
         if persona is not None and "data" not in kwargs:
             kwargs["data"] = self.persona_data(persona)
 
@@ -1338,7 +1357,7 @@ class PersonaForm(BaseForm):
         self.persona = persona
 
     @staticmethod
-    def persona_data(persona):
+    def persona_data(persona: Persona) -> dict[str, Any]:
         claims = dict(persona.claims)
         data = {key: claims.pop(key, None) for key in STANDARD_CLAIMS}
         data["sub"] = persona.sub
@@ -1349,14 +1368,14 @@ class PersonaForm(BaseForm):
         data["extra_claims"] = json.dumps(claims, indent=2) if claims else ""
         return data
 
-    def validate_sub(self, field):
+    def validate_sub(self, field: Field) -> None:
         if not field.data:
             return
 
         if not is_valid_sub(field.data):
             raise ValidationError(_("Use at most 255 printable ASCII characters."))
 
-    def validate_extra_claims(self, field):
+    def validate_extra_claims(self, field: Field) -> None:
         try:
             claims = load_json(field.data.strip() or "{}")
         except ValueError as error:
@@ -1374,7 +1393,7 @@ class PersonaForm(BaseForm):
                 )
             )
 
-    def validate(self, extra_validators=None):
+    def validate(self, extra_validators: dict[str, list[Any]] | None = None) -> bool:
         if not super().validate(extra_validators):
             return False
 
@@ -1384,7 +1403,7 @@ class PersonaForm(BaseForm):
 
         return not errors
 
-    def to_claims(self):
+    def to_claims(self) -> dict[str, Any]:
         """Return the claims of the form. Empty values are left out."""
         claims = json.loads(self.extra_claims.data.strip() or "{}")
         for name in self.TEXT_CLAIMS:
@@ -1417,7 +1436,7 @@ class PersonaForm(BaseForm):
 
         return claims
 
-    def save_persona(self):
+    def save_persona(self) -> Persona:
         """Create or update the persona, and return it."""
         return save_persona(self.sub.data, self.to_claims(), self.persona)
 

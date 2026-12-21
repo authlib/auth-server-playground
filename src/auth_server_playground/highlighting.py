@@ -4,7 +4,8 @@ import functools
 
 import pygments
 from markupsafe import Markup
-from pygments.formatters import HtmlFormatter
+from pygments.formatters.html import HtmlFormatter
+from pygments.lexer import Lexer
 from pygments.lexers import get_lexer_by_name
 
 LIGHT_STYLE = "default"
@@ -15,11 +16,11 @@ FORMATTER = HtmlFormatter(nowrap=True)
 
 
 @functools.cache
-def lexer(language):
+def lexer(language: str) -> Lexer:
     return get_lexer_by_name(language)
 
 
-def highlight(code, language):
+def highlight(code: str, language: str) -> Markup:
     """Return the code as HTML, with a CSS class on each token."""
     html = pygments.highlight(code, lexer(language), FORMATTER)
     # Pygments ends the last line with a newline that the code did not have.
@@ -27,7 +28,7 @@ def highlight(code, language):
 
 
 @functools.cache
-def stylesheet():
+def stylesheet() -> str:
     """Return the token colors, for the light and the dark color schemes.
 
     The background comes from Blades.

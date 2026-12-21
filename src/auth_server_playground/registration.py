@@ -2,7 +2,10 @@
 
 import hmac
 import secrets
+from typing import Any
 
+from authlib.oauth2.claims import BaseClaims
+from authlib.oauth2.rfc6749.requests import JsonRequest
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from authlib.oauth2.rfc7591 import ClientRegistrationEndpoint
 from authlib.oauth2.rfc7591 import InvalidClientMetadataError
@@ -37,14 +40,16 @@ class DefaultScopeClaims(ClientMetadataClaims):
     Authlib documents this pattern.
     """
 
-    def validate_scope(self):
+    def validate_scope(self) -> None:
         if scopes := self.params.get("scopes_supported"):
             self.setdefault("scope", " ".join(scopes))
 
         super().validate_scope()
 
 
-def claims_classes(oidc, base=ClientMetadataClaims):
+def claims_classes(
+    oidc: bool, base: type[BaseClaims] = ClientMetadataClaims
+) -> list[type[BaseClaims]]:
     if oidc:
         return [
             base,
@@ -57,16 +62,21 @@ def claims_classes(oidc, base=ClientMetadataClaims):
     return [base]
 
 
-def bearer_token(request):
+def bearer_token(request: JsonRequest) -> str | None:
     """Return the Bearer token of the Authorization header, or None."""
-    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    scheme, _, token = (request.headers.get("Authorization") or "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         return None
 
     return token
 
 
-def checked_metadata(metadata, server_metadata, allow_private_addresses, previous=None):
+def checked_metadata(
+    metadata: dict[str, Any],
+    server_metadata: dict[str, Any],
+    allow_private_addresses: bool,
+    previous: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Add the default types, and apply the rules that Authlib does not apply."""
     metadata = with_default_types(metadata)
     if unsupported := [key for key in UNSUPPORTED_CLIENT_METADATA if key in metadata]:
@@ -107,7 +117,7 @@ def checked_metadata(metadata, server_metadata, allow_private_addresses, previou
     return metadata
 
 
-def registration_info(client):
+def registration_info(client: Client) -> dict[str, Any]:
     return {
         "registration_client_uri": url_for(
             "oauth.client_configuration", client_id=client.client_id, _external=True
@@ -117,44 +127,60 @@ def registration_info(client):
 
 
 class RegistrationEndpoint(ClientRegistrationEndpoint):
-    def __init__(self, mode, initial_access_token, oidc, allow_private_addresses):
+    def __init__(
+        self,
+        mode: str,
+        initial_access_token: str | None,
+        oidc: bool,
+        allow_private_addresses: bool,
+    ) -> None:
         super().__init__(claims_classes=claims_classes(oidc, DefaultScopeClaims))
         self.mode = mode
         self.initial_access_token = initial_access_token
         self.allow_private_addresses = allow_private_addresses
 
-    def authenticate_token(self, request):
+    def authenticate_token(self, request: JsonRequest) -> bool | None:
         if self.mode == "open":
             return True
 
         token = bearer_token(request)
-        if token and hmac.compare_digest(
-            token.encode(), self.initial_access_token.encode()
+        if (
+            token
+            and self.initial_access_token
+            and hmac.compare_digest(token.encode(), self.initial_access_token.encode())
         ):
             return True
 
         return None
 
-    def extract_client_metadata(self, request):
+    def extract_client_metadata(self, request: JsonRequest) -> dict[str, Any]:
         return checked_metadata(
             super().extract_client_metadata(request),
             self.get_server_metadata(),
             self.allow_private_addresses,
         )
 
-    def generate_client_id(self, request):
+    def generate_client_id(self, request: JsonRequest) -> str:
         return secrets.token_urlsafe(18)
 
-    def generate_client_secret(self, request, client_metadata):
-        if client_metadata["token_endpoint_auth_method"] not in SECRET_AUTH_METHODS:
+    def generate_client_secret(
+        self, request: JsonRequest, client_metadata: dict[str, Any] | None = None
+    ) -> str | None:
+        method = (client_metadata or {}).get("token_endpoint_auth_method")
+        if method not in SECRET_AUTH_METHODS:
             return None
 
         return secrets.token_urlsafe(36)
 
-    def get_server_metadata(self):
+    def get_server_metadata(self) -> dict[str, Any]:
         return current_metadata()
 
-    def save_client(self, client_info, client_metadata, request):
+    def save_client(
+        self,
+        client_info: dict[str, Any],
+        client_metadata: dict[str, Any],
+        request: JsonRequest,
+    ) -> Client:
         client = Client(
             client_id=client_info["client_id"],
             client_secret=client_info.get("client_secret", ""),
@@ -167,26 +193,28 @@ class RegistrationEndpoint(ClientRegistrationEndpoint):
         db.session.commit()
         return client
 
-    def generate_client_registration_info(self, client, request):
+    def generate_client_registration_info(
+        self, client: Client, request: JsonRequest
+    ) -> dict[str, Any]:
         return registration_info(client)
 
 
 class RegistrationToken:
     """The registration access token of a client (RFC 7592 §1)."""
 
-    def __init__(self, client):
+    def __init__(self, client: Client) -> None:
         self.client = client
 
-    def check_client(self, client):
+    def check_client(self, client: Client) -> bool:
         return client.client_id == self.client.client_id
 
 
 class ConfigurationEndpoint(ClientConfigurationEndpoint):
-    def __init__(self, oidc, allow_private_addresses):
+    def __init__(self, oidc: bool, allow_private_addresses: bool) -> None:
         super().__init__(claims_classes=claims_classes(oidc))
         self.allow_private_addresses = allow_private_addresses
 
-    def authenticate_token(self, request):
+    def authenticate_token(self, request: JsonRequest) -> RegistrationToken | None:
         token = bearer_token(request)
         if token is None:
             return None
@@ -196,24 +224,27 @@ class ConfigurationEndpoint(ClientConfigurationEndpoint):
         )
         return RegistrationToken(client) if client else None
 
-    def authenticate_client(self, request):
+    def authenticate_client(self, request: JsonRequest) -> Client | None:
+        view_args = flask_request.view_args or {}
         return db.session.scalar(
             select(Client).where(
-                Client.client_id == flask_request.view_args["client_id"],
+                Client.client_id == view_args.get("client_id"),
                 Client.registration_access_token.is_not(None),
             )
         )
 
-    def revoke_access_token(self, token, request):
+    def revoke_access_token(
+        self, token: RegistrationToken, request: JsonRequest
+    ) -> None:
         """Per RFC 7592 §2, the server SHOULD revoke the token.
 
         The playground keeps it: the token belongs to another client, which still exists.
         """
 
-    def check_permission(self, client, request):
+    def check_permission(self, client: Client, request: JsonRequest) -> bool:
         return True
 
-    def extract_client_metadata(self, request):
+    def extract_client_metadata(self, request: JsonRequest) -> dict[str, Any]:
         return checked_metadata(
             super().extract_client_metadata(request),
             self.get_server_metadata(),
@@ -222,7 +253,7 @@ class ConfigurationEndpoint(ClientConfigurationEndpoint):
             previous=request.client.client_metadata,
         )
 
-    def introspect_client(self, client):
+    def introspect_client(self, client: Client) -> dict[str, Any]:
         info = super().introspect_client(client)
         # The client mixin returns an empty secret for a public client.
         # Per RFC 7591 §3.2.1, client_secret_expires_at goes with the secret.
@@ -232,17 +263,21 @@ class ConfigurationEndpoint(ClientConfigurationEndpoint):
 
         return info
 
-    def update_client(self, client, client_metadata, request):
+    def update_client(
+        self, client: Client, client_metadata: dict[str, Any], request: JsonRequest
+    ) -> Client:
         client.set_client_metadata(client_metadata)
         client.update_secret()
         db.session.commit()
         return client
 
-    def delete_client(self, client, request):
+    def delete_client(self, client: Client, request: JsonRequest) -> None:
         delete_client(client)
 
-    def generate_client_registration_info(self, client, request):
+    def generate_client_registration_info(
+        self, client: Client, request: JsonRequest
+    ) -> dict[str, Any]:
         return registration_info(client)
 
-    def get_server_metadata(self):
+    def get_server_metadata(self) -> dict[str, Any]:
         return current_metadata()

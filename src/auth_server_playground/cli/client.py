@@ -1,5 +1,8 @@
 """The commands of the clients."""
 
+from collections.abc import Container
+from typing import Any
+
 import click
 from sqlalchemy import exists
 from sqlalchemy import select
@@ -69,7 +72,7 @@ CLIENT_ATTRIBUTES = [
 KEPT_LISTS = ("redirect_uris", "contacts", "grant_types", "response_types")
 
 
-def find_client(client_id):
+def find_client(client_id: str) -> Client:
     client = db.session.scalar(select(Client).filter_by(client_id=client_id))
     if client is None:
         raise click.ClickException(f"No client {client_id}.")
@@ -77,7 +80,7 @@ def find_client(client_id):
     return client
 
 
-def updated_metadata(stored, given):
+def updated_metadata(stored: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
     """Return the stored metadata, with the given values."""
     metadata = dict(stored)
     for name, value in given.items():
@@ -93,7 +96,13 @@ def updated_metadata(stored, given):
     return metadata
 
 
-def check_client(metadata, given, options, previous=None, errors=None):
+def check_client(
+    metadata: dict[str, Any],
+    given: dict[str, Any],
+    options: Container[str],
+    previous: dict[str, Any] | None = None,
+    errors: dict[str, str] | None = None,
+) -> None:
     """Refuse the metadata that the client form refuses."""
     document = current_document()
     errors = dict(errors or {})
@@ -119,7 +128,7 @@ def check_client(metadata, given, options, previous=None, errors=None):
         raise RefusedValues(errors, options)
 
 
-def client_id_errors(client_id):
+def client_id_errors(client_id: str | None) -> dict[str, str]:
     if client_id is None:
         return {}
 
@@ -133,13 +142,13 @@ def client_id_errors(client_id):
 
 
 @click.group("client")
-def client_group():
+def client_group() -> None:
     """Manage the clients."""
 
 
 @client_group.command("list")
 @with_app
-def list_clients():
+def list_clients() -> None:
     """Print the ID and the name of the clients."""
     print_json(
         [
@@ -156,7 +165,7 @@ def list_clients():
 @client_group.command()
 @click.argument("client_id", metavar="ID")
 @with_app
-def show(client_id):
+def show(client_id: str) -> None:
     """Print a client, with its secret."""
     print_json(client_item(find_client(client_id)))
 
@@ -164,7 +173,7 @@ def show(client_id):
 @client_group.command()
 @attribute_options([Attribute("client_id"), *CLIENT_ATTRIBUTES])
 @with_app
-def create(**values):
+def create(**values: Any) -> None:
     """Create a client.
 
     The defaults are those of RFC 7591: the code flow, with client_secret_basic.
@@ -181,7 +190,7 @@ def create(**values):
 @click.argument("client_id", metavar="ID")
 @attribute_options(CLIENT_ATTRIBUTES)
 @with_app
-def set_values(client_id, **values):
+def set_values(client_id: str, **values: Any) -> None:
     """Change the given values. An empty value clears the attribute."""
     given = require_values(values)
     client = find_client(client_id)
@@ -194,7 +203,7 @@ def set_values(client_id, **values):
 @client_group.command("regenerate-secret")
 @click.argument("client_id", metavar="ID")
 @with_app
-def new_secret(client_id):
+def new_secret(client_id: str) -> None:
     """Replace the secret of a client."""
     client = find_client(client_id)
     if not client.client_secret:
@@ -208,7 +217,7 @@ def new_secret(client_id):
 @click.argument("client_ids", metavar="ID...", nargs=-1, required=True)
 @yes_option
 @with_app
-def delete(client_ids, yes):
+def delete(client_ids: tuple[str, ...], yes: bool) -> None:
     """Delete clients, with their tokens and consents."""
     clients = [find_client(client_id) for client_id in dict.fromkeys(client_ids)]
     confirm(f"Delete {', '.join(client.client_id for client in clients)}?", yes)
@@ -219,7 +228,7 @@ def delete(client_ids, yes):
 @client_group.command("delete-dynamic")
 @yes_option
 @with_app
-def delete_dynamic(yes):
+def delete_dynamic(yes: bool) -> None:
     """Delete the clients that registered themselves."""
     client_ids = [client.client_id for client in dynamic_clients()]
     if not client_ids:

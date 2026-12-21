@@ -1,16 +1,20 @@
 """OpenID Connect Back-Channel Logout 1.0: the logout tokens to the clients."""
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 
+from authlib.oidc.backchannel import BackchannelLogoutError
 from authlib.oidc.backchannel import BackchannelLogoutSender
 from authlib.oidc.backchannel import LogoutDeliveryError
 from authlib.oidc.backchannel import LogoutTokenError
+from joserfc.jwk import Key
 from sqlalchemy import select
 
 from .keys import signing_key
 from .metadata import issuer_for
 from .models import Client
+from .models import Persona
 from .models import db
 from .outbound import OutboundError
 from .outbound import post_form
@@ -30,7 +34,7 @@ class LogoutResult:
     error: str | None = None
 
     @property
-    def ok(self):
+    def ok(self) -> bool:
         # Per Back-Channel §2.8, the RP answers 200, or 204 for some frameworks.
         return self.status in (200, 204)
 
@@ -38,20 +42,22 @@ class LogoutResult:
 class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
     """Send the logout tokens of one session, and keep the results."""
 
-    def __init__(self, client_ids):
+    def __init__(self, client_ids: Sequence[str]) -> None:
         super().__init__()
         self.client_ids = client_ids
         self.document = current_document()
-        self.results = []
+        self.results: list[LogoutResult] = []
 
-    def get_issuer(self):
+    def get_issuer(self) -> str:
         return issuer_for(self.document["metadata"]["issuer"])
 
-    def resolve_signing_key(self, alg):
+    def resolve_signing_key(self, alg: str) -> Key:
         # Back-Channel §2.6: the logout tokens use the keys of the ID tokens.
         return signing_key(alg)
 
-    def get_logout_sessions(self, sub, sid):
+    def get_logout_sessions(
+        self, sub: str | None, sid: str | None
+    ) -> list[tuple[Client, str | None]]:
         found = {
             client.client_id: client
             for client in db.session.scalars(
@@ -64,10 +70,10 @@ class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
             if client_id in found
         ]
 
-    def get_client_sub(self, client, sub):
+    def get_client_sub(self, client: Client, sub: str) -> str:
         return client_sub(client, sub)
 
-    def deliver_logout_token(self, client, uri, logout_token):
+    def deliver_logout_token(self, client: Client, uri: str, logout_token: str) -> None:
         result = LogoutResult(name_of(client), uri)
         allow = self.document["settings"]["outbound_private_addresses"]
         try:
@@ -79,18 +85,20 @@ class PlaygroundBackchannelLogoutSender(BackchannelLogoutSender):
 
         self.record(result)
 
-    def record(self, result):
+    def record(self, result: LogoutResult) -> None:
         level = logging.INFO if result.ok else logging.WARNING
         reason = result.error or f"HTTP {result.status}"
         logger.log(level, "Back-channel logout to %s: %s", result.uri, reason)
         self.results.append(result)
 
 
-def name_of(client):
+def name_of(client: Client) -> str:
     return client.client_name or client.client_id
 
 
-def notify(persona, sid, client_ids):
+def notify(
+    persona: Persona, sid: str | None, client_ids: Sequence[str]
+) -> list[LogoutResult]:
     """Send the logout tokens of the session, and return the results."""
     sender = PlaygroundBackchannelLogoutSender(client_ids)
     try:
@@ -99,6 +107,9 @@ def notify(persona, sid, client_ids):
         # Authlib still notifies the other clients. deliver_logout_token
         # records the expected errors, so a delivery error here is unexpected.
         for error in group.exceptions:
+            # Authlib raises a flat group.
+            assert isinstance(error, BackchannelLogoutError)
+
             uri = error.client.client_metadata["backchannel_logout_uri"]
             reason = str(error.__cause__)
             sender.record(LogoutResult(name_of(error.client), uri, error=reason))

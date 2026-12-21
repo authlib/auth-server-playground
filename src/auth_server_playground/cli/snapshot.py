@@ -13,20 +13,20 @@ from .options import with_app
 from .options import yes_option
 
 
-def open_private(path, flags):
+def open_private(path: str, flags: int) -> int:
     """Open a file that only its owner can read, if the file is new."""
     return os.open(path, flags, 0o600)
 
 
 @click.group("snapshot")
-def snapshot_group():
+def snapshot_group() -> None:
     """Export and import the whole state of the server."""
 
 
 @snapshot_group.command("export")
 @click.argument("path", metavar="[FILE]", default="-")
 @with_app
-def export_file(path):
+def export_file(path: str) -> None:
     """Write a snapshot to FILE, or to the standard output.
 
     It holds the client secrets and the private keys: keep it private.
@@ -47,7 +47,7 @@ def export_file(path):
 @click.argument("path", metavar="FILE")
 @yes_option
 @with_app
-def import_file(path, yes):
+def import_file(path: str, yes: bool) -> None:
     """Replace everything with the snapshot of FILE. - is the standard input."""
     if path == "-" and not yes:
         raise click.ClickException("Give --yes to import the standard input.")

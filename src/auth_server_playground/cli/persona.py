@@ -1,5 +1,8 @@
 """The commands of the personas."""
 
+from collections.abc import Container
+from typing import Any
+
 import click
 from sqlalchemy import select
 
@@ -44,7 +47,7 @@ VERIFIED_CLAIMS = {
 }
 
 
-def find_persona(identifier):
+def find_persona(identifier: str) -> Persona:
     """Return the persona with this sub, else with this username."""
     persona = db.session.scalar(select(Persona).filter_by(sub=identifier))
     persona = persona or find_by_username(identifier)
@@ -54,7 +57,7 @@ def find_persona(identifier):
     return persona
 
 
-def print_persona(persona):
+def print_persona(persona: Persona) -> None:
     print_json(
         {
             "sub": persona.sub,
@@ -67,14 +70,14 @@ def print_persona(persona):
     )
 
 
-def set_or_remove(target, key, value):
+def set_or_remove(target: dict[str, Any], key: str, value: object) -> None:
     if value is None:
         target.pop(key, None)
     else:
         target[key] = value
 
 
-def updated_claims(stored, given):
+def updated_claims(stored: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
     """Return the stored claims, with the given values."""
     claims = dict(stored)
     if "extra_claims" in given:
@@ -97,7 +100,9 @@ def updated_claims(stored, given):
     return claims
 
 
-def store_persona(given, options, persona=None):
+def store_persona(
+    given: dict[str, Any], options: Container[str], persona: Persona | None = None
+) -> None:
     """Check the persona as the form does, then store it and print it."""
     if standard := sorted(set(given.get("extra_claims") or {}) & set(STANDARD_CLAIMS)):
         raise RefusedValues(
@@ -108,7 +113,7 @@ def store_persona(given, options, persona=None):
     stored = persona.claims if persona else {}
     sub = given.pop("sub", persona.sub if persona else None)
     claims = updated_claims(stored, given)
-    errors = {}
+    errors: dict[str, str] = {}
     for name, claim in VERIFIED_CLAIMS.items():
         if claims.get(claim):
             claims.setdefault(name, False)
@@ -125,7 +130,7 @@ def store_persona(given, options, persona=None):
 
 
 @click.group("persona")
-def persona_group():
+def persona_group() -> None:
     """Manage the personas.
 
     PERSONA is a sub or a preferred_username.
@@ -134,7 +139,7 @@ def persona_group():
 
 @persona_group.command("list")
 @with_app
-def list_personas():
+def list_personas() -> None:
     """Print the sub and the names of the personas."""
     print_json(
         [
@@ -151,7 +156,7 @@ def list_personas():
 @persona_group.command()
 @click.argument("persona")
 @with_app
-def show(persona):
+def show(persona: str) -> None:
     """Print the claims and the consents of a persona."""
     print_persona(find_persona(persona))
 
@@ -159,7 +164,7 @@ def show(persona):
 @persona_group.command()
 @attribute_options(PERSONA_ATTRIBUTES)
 @with_app
-def create(**values):
+def create(**values: Any) -> None:
     """Create a persona. Without --sub, the server generates one."""
     store_persona(given_values(values), values)
 
@@ -167,7 +172,7 @@ def create(**values):
 @persona_group.command("create-random")
 @click.option("--locale", type=click.Choice(list(RANDOM_LOCALES)), default="en_US")
 @with_app
-def create_random(locale):
+def create_random(locale: str) -> None:
     """Create a persona with random claims."""
     print_persona(create_random_persona(locale))
 
@@ -176,7 +181,7 @@ def create_random(locale):
 @click.argument("persona")
 @attribute_options(PERSONA_ATTRIBUTES)
 @with_app
-def set_values(persona, **values):
+def set_values(persona: str, **values: Any) -> None:
     """Change the given claims. An empty value clears the claim."""
     store_persona(require_values(values), values, find_persona(persona))
 
@@ -184,7 +189,7 @@ def set_values(persona, **values):
 @persona_group.command("redraw-avatar")
 @click.argument("persona")
 @with_app
-def new_avatar(persona):
+def new_avatar(persona: str) -> None:
     """Draw a new avatar."""
     redraw_avatar(find_persona(persona))
 
@@ -193,7 +198,7 @@ def new_avatar(persona):
 @click.argument("persona")
 @click.argument("client_id")
 @with_app
-def remove_consent(persona, client_id):
+def remove_consent(persona: str, client_id: str) -> None:
     """Revoke the consent of a persona to a client."""
     consent = db.session.scalar(
         select(Consent).filter_by(
@@ -210,7 +215,7 @@ def remove_consent(persona, client_id):
 @click.argument("personas", metavar="PERSONA...", nargs=-1, required=True)
 @yes_option
 @with_app
-def delete(personas, yes):
+def delete(personas: tuple[str, ...], yes: bool) -> None:
     """Delete personas, with their tokens and consents."""
     found = {persona.sub: persona for persona in map(find_persona, personas)}
     confirm(f"Delete {', '.join(str(persona) for persona in found.values())}?", yes)

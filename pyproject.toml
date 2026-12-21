@@ -113,6 +113,7 @@ select = [
     "F", # pyflakes
     "I", # isort
     "UP", # pyupgrade
+    "ANN", # flake8-annotations
 ]
 ignore = [
     "E501", # line-too-long
@@ -127,7 +128,12 @@ ignore = [
     "D107", # public init
     "D203", # no-blank-line-before-class
     "D213", # multi-line-summary-second-line
+    "ANN401", # any-type
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Only the package is typed.
+"!src/**" = ["ANN"]
 
 [tool.ruff.lint.isort]
 force-single-line = true

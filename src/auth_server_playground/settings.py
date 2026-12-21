@@ -8,6 +8,10 @@ import copy
 import json
 import re
 import secrets
+from collections.abc import Collection
+from collections.abc import Iterable
+from typing import Any
+from typing import TypeAlias
 
 from authlib.oauth2.rfc6749 import normalize_response_type
 from authlib.oauth2.rfc8414 import AuthorizationServerMetadata
@@ -18,6 +22,9 @@ from authlib.oidc.discovery import OpenIDProviderMetadata
 from authlib.oidc.rpinitiated import OpenIDProviderMetadata as EndSessionMetadata
 
 from .outbound import is_web_url
+
+#: The configuration document: server metadata and settings, as stored in JSON.
+Document: TypeAlias = dict[str, Any]
 
 GRANT_TYPES = [
     "authorization_code",
@@ -110,7 +117,7 @@ SECRET_AUTH_METHODS = ["client_secret_basic", "client_secret_post", "client_secr
 MAX_LIFETIME = 365 * 24 * 3600
 
 # Defaults per RFC 9700.
-DEFAULT_DOCUMENT = {
+DEFAULT_DOCUMENT: Document = {
     "metadata": {
         "issuer": None,
         "scopes_supported": ["openid", "profile", "email", "address", "phone"],
@@ -175,14 +182,14 @@ LIST_CHOICES = {
 SCOPE_TOKEN_PATTERN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
 
 
-def load_json(text):
+def load_json(text: str | bytes) -> Any:
     """Read JSON. Raise ValueError for NaN and Infinity (RFC 8259 §6)."""
     data = json.loads(text)
     json.dumps(data, allow_nan=False)
     return data
 
 
-def invalid_scopes(scopes, stored=()):
+def invalid_scopes(scopes: Iterable[str], stored: Collection[str] = ()) -> list[str]:
     """Return the scopes with a wrong syntax, except the stored ones."""
     return [
         scope
@@ -194,30 +201,30 @@ def invalid_scopes(scopes, stored=()):
 class InvalidDocument(ValueError):
     """The configuration document is not valid."""
 
-    def __init__(self, errors):
+    def __init__(self, errors: dict[str, str]) -> None:
         super().__init__("; ".join(f"{key}: {msg}" for key, msg in errors.items()))
         self.errors = errors
 
 
-def default_document():
+def default_document() -> Document:
     """Return the default document, with a new pairwise salt."""
     document = copy.deepcopy(DEFAULT_DOCUMENT)
     document["settings"]["pairwise_salt"] = secrets.token_urlsafe(32)
     return document
 
 
-def fill_initial_access_token(settings):
+def fill_initial_access_token(settings: dict[str, Any]) -> None:
     """Give an initial access token to the token mode, if it has none."""
     if settings["registration"] == "token" and not settings["initial_access_token"]:
         settings["initial_access_token"] = secrets.token_urlsafe(32)
 
 
-def grant_types_of(response_type):
+def grant_types_of(response_type: str) -> list[str] | None:
     """Return the grant types that a response type needs, or None if it is unknown."""
     return RESPONSE_TYPES.get(normalize_response_type(response_type))
 
 
-def default_response_mode(response_type):
+def default_response_mode(response_type: str) -> str:
     """Return the response mode of a response type without response_mode.
 
     Per RFC 6749 §4.1.2 and §4.2.2, and OIDC Core §3.2.2.5 and §3.3.2.5.
@@ -225,13 +232,13 @@ def default_response_mode(response_type):
     return "query" if response_type == "code" else "fragment"
 
 
-def missing_grants_message(response_type, missing):
+def missing_grants_message(response_type: str, missing: list[str]) -> str:
     """Return the error of a response type without some of its grant types."""
     noun = "grants" if len(missing) > 1 else "grant"
     return f"{response_type} needs the {' and '.join(missing)} {noun}."
 
 
-def signing_algorithms(document):
+def signing_algorithms(document: Document) -> list[str]:
     """Return the algorithms that need a server key: ID tokens and UserInfo responses."""
     metadata = document["metadata"]
     used = {
@@ -241,23 +248,23 @@ def signing_algorithms(document):
     return [alg for alg in ASYMMETRIC_ALGORITHMS if alg in used]
 
 
-def is_oidc_enabled(document):
+def is_oidc_enabled(document: Document) -> bool:
     return "openid" in document["metadata"]["scopes_supported"]
 
 
-def is_end_session_enabled(document):
+def is_end_session_enabled(document: Document) -> bool:
     """Tell whether the server has an RP-Initiated Logout endpoint."""
     return is_oidc_enabled(document) and document["settings"]["end_session_enabled"]
 
 
-def is_backchannel_logout_enabled(document):
+def is_backchannel_logout_enabled(document: Document) -> bool:
     """Tell whether the server notifies the clients when a session ends."""
     return (
         is_oidc_enabled(document) and document["settings"]["backchannel_logout_enabled"]
     )
 
 
-def claims_supported(scopes):
+def claims_supported(scopes: Iterable[str]) -> list[str]:
     """Return the claims that the scopes give (OIDC Core §5.4)."""
     claims = ["sub", "iss", "auth_time", "acr"]
     for scope in scopes:
@@ -270,12 +277,12 @@ def claims_supported(scopes):
     return claims
 
 
-def inactive_keys(document):
+def inactive_keys(document: Document) -> set[str]:
     """Return the metadata and settings keys that have no effect in the document."""
     metadata = document["metadata"]
     settings = document["settings"]
     grant_types = set(metadata["grant_types_supported"])
-    inactive = set()
+    inactive: set[str] = set()
     if not is_oidc_enabled(document):
         inactive.update(OIDC_METADATA, OIDC_SETTINGS)
 
@@ -305,14 +312,16 @@ def inactive_keys(document):
     return inactive
 
 
-def published_metadata(document, issuer, endpoint_urls):
+def published_metadata(
+    document: Document, issuer: str, endpoint_urls: dict[str, str]
+) -> dict[str, Any]:
     """Return the metadata that the server publishes."""
     stored = document["metadata"]
     settings = document["settings"]
     oidc = is_oidc_enabled(document)
     grant_types = set(stored["grant_types_supported"])
     # The issuer and the endpoints first, as in the examples of RFC 8414.
-    metadata = {"issuer": stored["issuer"] or issuer}
+    metadata: dict[str, Any] = {"issuer": stored["issuer"] or issuer}
     if grant_types & {"authorization_code", "implicit"}:
         metadata["authorization_endpoint"] = endpoint_urls["authorization_endpoint"]
 
@@ -368,7 +377,7 @@ def published_metadata(document, issuer, endpoint_urls):
     return metadata
 
 
-def validate_document(document):
+def validate_document(document: Any) -> None:
     """Raise InvalidDocument if the document is not valid."""
     try:
         metadata = document["metadata"]
@@ -506,7 +515,7 @@ def validate_document(document):
         raise InvalidDocument(errors)
 
 
-def _metadata_errors(metadata):
+def _metadata_errors(metadata: dict[str, Any]) -> dict[str, str]:
     errors = {
         key: "Unknown key."
         for key in metadata
@@ -553,7 +562,7 @@ def _metadata_errors(metadata):
     return errors
 
 
-def _settings_errors(settings):
+def _settings_errors(settings: dict[str, Any]) -> dict[str, str]:
     errors = {
         key: "Unknown key."
         for key in settings
@@ -605,7 +614,7 @@ def _settings_errors(settings):
     return errors
 
 
-def _metadata_model_errors(document):
+def _metadata_model_errors(document: Document) -> dict[str, str]:
     """Check the published metadata with Authlib, one key at a time.
 
     With OpenID Connect, OpenIDProviderMetadata also checks that RS256 is
@@ -627,7 +636,7 @@ def _metadata_model_errors(document):
             (BackchannelMetadata(published), BackchannelMetadata.REGISTRY_KEYS)
         )
 
-    errors = {}
+    errors: dict[str, str] = {}
     for metadata, keys in checks:
         for key in keys:
             try:
@@ -638,7 +647,9 @@ def _metadata_model_errors(document):
     return errors
 
 
-def unsupported_values(client_metadata, document):
+def unsupported_values(
+    client_metadata: dict[str, Any], document: Document
+) -> dict[str, list[str]]:
     """Return the values of a client that the server does not support.
 
     The result maps a client metadata key to its unsupported values. Keys

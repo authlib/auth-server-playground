@@ -1,6 +1,7 @@
 """The client metadata rules that Authlib does not apply."""
 
 import json
+from typing import Any
 from urllib.parse import urlsplit
 
 from authlib.common.urls import is_valid_url
@@ -21,6 +22,7 @@ from .settings import CLIENT_JWT_ALGORITHMS
 from .settings import GRANT_TYPES
 from .settings import MAX_LIFETIME
 from .settings import REQUEST_OBJECT_ALGORITHMS
+from .settings import Document
 from .settings import grant_types_of
 from .settings import invalid_scopes
 from .settings import is_oidc_enabled
@@ -30,7 +32,7 @@ from .settings import missing_grants_message
 GRANT_RESPONSE_TYPES = {"authorization_code": "code", "implicit": "token"}
 
 
-def subject_type_of(metadata, server_metadata):
+def subject_type_of(metadata: dict[str, Any], server_metadata: dict[str, Any]) -> str:
     """Return the subject type of the client.
 
     Per OIDC Registration §2, the server picks the subject type of a client
@@ -43,7 +45,9 @@ def subject_type_of(metadata, server_metadata):
     return "public" if "public" in listed else "pairwise"
 
 
-def client_metadata_errors(metadata, server_metadata):
+def client_metadata_errors(
+    metadata: dict[str, Any], server_metadata: dict[str, Any]
+) -> dict[str, str]:
     """Return the errors of the client metadata, by metadata key.
 
     These rules need no network request.
@@ -70,7 +74,12 @@ def client_metadata_errors(metadata, server_metadata):
     return errors
 
 
-def sector_errors(metadata, *, allow_private_addresses, previous=None):
+def sector_errors(
+    metadata: dict[str, Any],
+    *,
+    allow_private_addresses: bool,
+    previous: dict[str, Any] | None = None,
+) -> dict[str, str]:
     """Fetch sector_identifier_uri, and check that it lists every redirect URI.
 
     Per OIDC Registration §5. With the stored metadata of the client as
@@ -114,7 +123,7 @@ def sector_errors(metadata, *, allow_private_addresses, previous=None):
     return {}
 
 
-def grant_type_errors(metadata):
+def grant_type_errors(metadata: dict[str, Any]) -> dict[str, str]:
     """Return the errors between the grant types and the response types of a client.
 
     Per OIDC Registration §2, each response type needs its grant types. Per
@@ -122,8 +131,8 @@ def grant_type_errors(metadata):
     authorization_code and implicit each need a response type that uses them.
     """
     grant_types = metadata.get("grant_types") or []
-    used = set()
-    errors = {}
+    used: set[str] = set()
+    errors: dict[str, str] = {}
     for response_type in metadata.get("response_types") or []:
         # An unknown response type has no rule here: Authlib refuses the
         # response types that the server does not list.
@@ -141,7 +150,7 @@ def grant_type_errors(metadata):
     return errors
 
 
-def with_default_types(metadata):
+def with_default_types(metadata: dict[str, Any]) -> dict[str, Any]:
     """Return the metadata with its missing grant types or response types.
 
     Per RFC 7591 §2, both default to the code flow. A client that sends one of
@@ -150,14 +159,14 @@ def with_default_types(metadata):
     """
     grant_types = metadata.get("grant_types")
     response_types = metadata.get("response_types")
-    if grant_types is None and response_types is None:
-        return {
-            **metadata,
-            "grant_types": ["authorization_code"],
-            "response_types": ["code"],
-        }
-
     if response_types is None:
+        if grant_types is None:
+            return {
+                **metadata,
+                "grant_types": ["authorization_code"],
+                "response_types": ["code"],
+            }
+
         return {
             **metadata,
             "response_types": [
@@ -178,7 +187,7 @@ def with_default_types(metadata):
     return metadata
 
 
-def unsigned_id_token_error(metadata):
+def unsigned_id_token_error(metadata: dict[str, Any]) -> bool:
     """Tell whether Authlib refuses the ID token algorithm of the client.
 
     Per OIDC Registration §2, none only fits a client without ID token from
@@ -201,7 +210,7 @@ def unsigned_id_token_error(metadata):
     return False
 
 
-def post_logout_uri_error(metadata):
+def post_logout_uri_error(metadata: dict[str, Any]) -> bool:
     """Tell whether Authlib refuses the post-logout redirect URIs of the client.
 
     Per RP-Initiated §3.1, a public client uses https only.
@@ -221,7 +230,7 @@ def post_logout_uri_error(metadata):
     return False
 
 
-def backchannel_uri_error(metadata):
+def backchannel_uri_error(metadata: dict[str, Any]) -> bool:
     """Tell whether Authlib refuses the back-channel logout URI of the client.
 
     Per Back-Channel §2.2, the URI has no fragment, and a public client uses
@@ -242,7 +251,7 @@ def backchannel_uri_error(metadata):
     return False
 
 
-def normalized_types(response_types):
+def normalized_types(response_types: list[str]) -> list[str]:
     """Return the response types with their values sorted, without duplicates.
 
     Per RFC 6749 §3.1.1, the order of the values does not matter.
@@ -276,7 +285,7 @@ URL_METADATA = (
 REDIRECT_METADATA = ("redirect_uris", "post_logout_redirect_uris")
 
 
-def is_client_url(value):
+def is_client_url(value: str) -> bool:
     """Tell whether a client may have the URL.
 
     Authlib refuses the fragments and the user names at registration and at
@@ -289,7 +298,7 @@ def is_client_url(value):
     )
 
 
-def accepted_values(document):
+def accepted_values(document: Document) -> dict[str, list[str]]:
     """Return the values that a client may have, for each closed metadata."""
     metadata = document["metadata"]
     return {
@@ -308,20 +317,22 @@ def accepted_values(document):
     }
 
 
-def as_list(value):
+def as_list(value: object) -> list[Any]:
     if value is None:
         return []
 
     return value if isinstance(value, list) else [value]
 
 
-def closed_value_errors(metadata, document, previous):
+def closed_value_errors(
+    metadata: dict[str, Any], document: Document, previous: dict[str, Any]
+) -> dict[str, str]:
     """Refuse the unknown values, except those the client already has."""
     stored = {
         **previous,
         "response_types": normalized_types(previous.get("response_types") or []),
     }
-    errors = {}
+    errors: dict[str, str] = {}
     for key, accepted in accepted_values(document).items():
         values = as_list(metadata.get(key))
         if key == "response_types":
@@ -340,7 +351,7 @@ def closed_value_errors(metadata, document, previous):
     return errors
 
 
-def is_valid_max_age(value):
+def is_valid_max_age(value: object) -> bool:
     """Tell whether the value is a number of seconds, of at most MAX_LIFETIME.
 
     Authlib also accepts decimal numbers, and has no maximum.
@@ -352,7 +363,9 @@ def is_valid_max_age(value):
     )
 
 
-def format_errors(metadata, document, previous):
+def format_errors(
+    metadata: dict[str, Any], document: Document, previous: dict[str, Any]
+) -> dict[str, str]:
     """Return the errors of the URLs, the scopes, the keys and the maximum age.
 
     A value that the client already has is not checked again. Dynamic
@@ -406,9 +419,9 @@ def format_errors(metadata, document, previous):
     return errors
 
 
-def logout_and_id_token_errors(metadata):
+def logout_and_id_token_errors(metadata: dict[str, Any]) -> dict[str, str]:
     """Return the errors of the rules that Authlib applies at registration."""
-    errors = {}
+    errors: dict[str, str] = {}
     if unsigned_id_token_error(metadata):
         errors["id_token_signed_response_alg"] = (
             "none only fits the response types without id_token."
@@ -427,7 +440,9 @@ def logout_and_id_token_errors(metadata):
     return errors
 
 
-def client_errors(metadata, document, previous=None):
+def client_errors(
+    metadata: dict[str, Any], document: Document, previous: dict[str, Any] | None = None
+) -> dict[str, str]:
     """Return the errors of a client, by metadata key.
 
     These rules need no network request: call sector_errors after them. The
@@ -452,7 +467,7 @@ def client_errors(metadata, document, previous=None):
         rules.append(client_metadata_errors(metadata, document["metadata"]))
         rules.append(logout_and_id_token_errors(metadata))
 
-    errors = {}
+    errors: dict[str, str] = {}
     for found in rules:
         for key, message in found.items():
             errors.setdefault(key, message)

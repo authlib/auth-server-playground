@@ -1,3 +1,6 @@
+from typing import Any
+
+from flask import Flask
 from flask import current_app
 from flask import g
 from flask import has_request_context
@@ -16,7 +19,7 @@ babel = Babel()
 LOCALIZED_BLUEPRINT = "admin"
 
 
-def available_language_codes():
+def available_language_codes() -> list[str]:
     return [locale.language for locale in babel.list_translations()]
 
 
@@ -25,14 +28,14 @@ class LangConverter(BaseConverter):
 
     regex = r"[a-z]{2,3}"
 
-    def to_python(self, value):
+    def to_python(self, value: str) -> str:
         if value not in available_language_codes():
             raise NotFound(f"Language '{value}' is not available.")
 
         return value
 
 
-def requested_language():
+def requested_language() -> str | None:
     """Return the first interface language in ui_locales, or None.
 
     On the consent page, ui_locales comes from the authorization request, as
@@ -53,7 +56,7 @@ def requested_language():
     return None
 
 
-def preferred_language():
+def preferred_language() -> str:
     """Return the language of the URL, else the requested one, else the last one used, else the browser one."""
     return (
         g.get("lang_code")
@@ -64,16 +67,16 @@ def preferred_language():
     )
 
 
-def setup_i18n(app):
+def setup_i18n(app: Flask) -> None:
     @app.url_defaults
-    def add_language_code(endpoint, values):
+    def add_language_code(endpoint: str, values: dict[str, Any]) -> None:
         if not endpoint or not endpoint.startswith(f"{LOCALIZED_BLUEPRINT}."):
             return
 
         values.setdefault("lang_code", preferred_language())
 
     @app.url_value_preprocessor
-    def pull_lang_code(endpoint, values):
+    def pull_lang_code(endpoint: str | None, values: dict[str, Any] | None) -> None:
         if not values or "lang_code" not in values:
             return
 
@@ -82,13 +85,13 @@ def setup_i18n(app):
             session["lang_code"] = g.lang_code
 
     @app.context_processor
-    def language_context():
+    def language_context() -> dict[str, Any]:
         return {
             "locale": get_locale(),
             "available_languages": babel.list_translations(),
         }
 
-    def locale_selector():
+    def locale_selector() -> str:
         if not has_request_context():
             return app.config["BABEL_DEFAULT_LOCALE"]
 

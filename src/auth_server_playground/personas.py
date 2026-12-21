@@ -6,6 +6,8 @@ import time
 import unicodedata
 import uuid
 import zoneinfo
+from collections.abc import Sequence
+from typing import Any
 
 import python_avatars
 from authlib.oidc.core import UserInfo
@@ -83,7 +85,7 @@ STRING_CLAIMS = (
 BOOLEAN_CLAIMS = ("email_verified", "phone_number_verified")
 
 
-def invalid_claims(claims):
+def invalid_claims(claims: dict[str, Any]) -> list[str]:
     """Return the standard claims whose value has the wrong type."""
     invalid = [
         key
@@ -111,7 +113,7 @@ def invalid_claims(claims):
     return invalid
 
 
-def is_valid_sub(value):
+def is_valid_sub(value: object) -> bool:
     """Per OIDC Core §2, a sub is at most 255 ASCII characters."""
     return (
         isinstance(value, str)
@@ -121,7 +123,7 @@ def is_valid_sub(value):
     )
 
 
-def default_personas():
+def default_personas() -> list[Persona]:
     """Return the personas of a new database: one complete, one minimal."""
     now = int(time.time())
     complete = Persona(
@@ -168,7 +170,9 @@ def default_personas():
     return [complete, minimal]
 
 
-def user_info(persona, scope, claims=None):
+def user_info(
+    persona: Persona, scope: str, claims: dict[str, Any] | None = None
+) -> UserInfo:
     """Return the claims of the persona that the scope and the claims request give.
 
     The sub is the local one. The get_client_sub hooks give the sub of the client.
@@ -180,7 +184,7 @@ def user_info(persona, scope, claims=None):
     return info.filter(scope, claims)
 
 
-def find_by_username(username):
+def find_by_username(username: str) -> Persona | None:
     return db.session.scalar(
         select(Persona).where(
             Persona.claims["preferred_username"].as_string() == username
@@ -188,11 +192,11 @@ def find_by_username(username):
     )
 
 
-def render_avatar():
+def render_avatar() -> str:
     return python_avatars.Avatar.random().render()
 
 
-def random_locale_for(language):
+def random_locale_for(language: str) -> str:
     """Return the Faker locale of the random personas for an interface language."""
     for locale in RANDOM_LOCALES:
         if locale.startswith(f"{language}_"):
@@ -201,7 +205,7 @@ def random_locale_for(language):
     return "en_US"
 
 
-def create_random_persona(locale):
+def create_random_persona(locale: str) -> Persona:
     """Create a random persona in the database, and return it."""
     persona = random_persona(locale)
     db.session.add(persona)
@@ -209,13 +213,13 @@ def create_random_persona(locale):
     return persona
 
 
-def username_from(given_name, family_name):
+def username_from(given_name: str, family_name: str) -> str:
     """Return a lower case ASCII username built from the names, maybe empty."""
     text = unicodedata.normalize("NFKD", f"{given_name[:1]}{family_name}")
     return re.sub(r"[^a-z0-9]", "", text.encode("ascii", "ignore").decode().lower())
 
 
-def unique_username(username):
+def unique_username(username: str) -> str:
     candidate = username
     while find_by_username(candidate) is not None:
         candidate = f"{username}{secrets.randbelow(10000)}"
@@ -223,7 +227,7 @@ def unique_username(username):
     return candidate
 
 
-def random_persona(locale):
+def random_persona(locale: str) -> Persona:
     """Return a persona with all the standard claims, from a Faker locale."""
     fake = Faker(locale)
     female = fake.boolean()
@@ -276,19 +280,19 @@ BIRTHDATE_PATTERN = re.compile(r"\d{4}(-\d{2}-\d{2})?")
 
 
 @functools.cache
-def time_zones():
+def time_zones() -> Sequence[str]:
     return sorted(zoneinfo.available_timezones())
 
 
 @functools.cache
-def locales():
+def locales() -> Sequence[str]:
     return sorted(tag.replace("_", "-") for tag in localedata.locale_identifiers())
 
 
 URL_CLAIMS = ("profile", "website", "picture")
 
 
-def is_birthdate(value):
+def is_birthdate(value: str) -> bool:
     """Per OIDC Core §5.1: a full date, a year, or a day with the year 0000."""
     if not BIRTHDATE_PATTERN.fullmatch(value):
         return False
@@ -306,7 +310,9 @@ def is_birthdate(value):
     return True
 
 
-def persona_errors(sub, claims, persona=None):
+def persona_errors(
+    sub: str | None, claims: dict[str, Any], persona: Persona | None = None
+) -> dict[str, str]:
     """Return the errors of a persona, by claim.
 
     The stored time zone and locale of `persona` stay accepted. An empty sub
@@ -315,7 +321,7 @@ def persona_errors(sub, claims, persona=None):
     if invalid := invalid_claims(claims):
         return {key: "This value has the wrong type." for key in invalid}
 
-    errors = {}
+    errors: dict[str, str] = {}
     if sub and not is_valid_sub(sub):
         errors["sub"] = "Use at most 255 printable ASCII characters."
     elif sub and db.session.scalar(select(Persona).filter_by(sub=sub)) not in (
@@ -344,7 +350,9 @@ def persona_errors(sub, claims, persona=None):
     return errors
 
 
-def save_persona(sub, claims, persona=None):
+def save_persona(
+    sub: str | None, claims: dict[str, Any], persona: Persona | None = None
+) -> Persona:
     """Create or update the persona, and return it."""
     if persona is None:
         persona = Persona(picture_svg=render_avatar())
@@ -356,7 +364,7 @@ def save_persona(sub, claims, persona=None):
     return persona
 
 
-def redraw_avatar(persona):
+def redraw_avatar(persona: Persona) -> None:
     """Draw a new avatar. The picture claim changes with it."""
     persona.picture_svg = render_avatar()
     persona.claims = {**persona.claims, "updated_at": int(time.time())}

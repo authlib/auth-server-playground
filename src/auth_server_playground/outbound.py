@@ -7,12 +7,22 @@ import ipaddress
 import os
 import re
 import socket
+import ssl
 import time
+from collections.abc import Callable
+from collections.abc import Iterable
+from collections.abc import Set
+from typing import Any
+from typing import TypeVar
 from urllib.parse import urlsplit
 
 import httpcore2
 import httpx2
 from authlib.common.security import is_secure_transport
+
+T = TypeVar("T")
+#: An allowed host, with its port or None for every port.
+HostPort = tuple[str, int | None]
 
 #: Seconds for each network operation.
 TIMEOUT = 5.0
@@ -36,7 +46,11 @@ class OutboundError(Exception):
     """A request to a client URL failed. The message gives the reason."""
 
 
-def time_left(deadline, timeout, error):
+def time_left(
+    deadline: float,
+    timeout: float | None,
+    error: type[httpcore2.TimeoutException],
+) -> float:
     """Return the timeout of an operation, cut to the time left before the deadline."""
     left = deadline - time.monotonic()
     if left <= 0:
@@ -45,7 +59,13 @@ def time_left(deadline, timeout, error):
     return left if timeout is None else min(timeout, left)
 
 
-def before_deadline(deadline, error, timeout, operation, *args):
+def before_deadline(
+    deadline: float,
+    error: type[httpcore2.TimeoutException],
+    timeout: float | None,
+    operation: Callable[..., T],
+    *args: Any,
+) -> T:
     """Run a network operation that must end before the deadline."""
     try:
         return operation(*args, time_left(deadline, timeout, error))
@@ -60,24 +80,29 @@ def before_deadline(deadline, error, timeout, operation, *args):
 class DeadlineStream(httpcore2.NetworkStream):
     """A network stream whose operations stop at a deadline."""
 
-    def __init__(self, stream, deadline):
+    def __init__(self, stream: httpcore2.NetworkStream, deadline: float) -> None:
         self.stream = stream
         self.deadline = deadline
 
-    def read(self, max_bytes, timeout=None):
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
         return before_deadline(
             self.deadline, httpcore2.ReadTimeout, timeout, self.stream.read, max_bytes
         )
 
-    def write(self, buffer, timeout=None):
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
         before_deadline(
             self.deadline, httpcore2.WriteTimeout, timeout, self.stream.write, buffer
         )
 
-    def close(self):
+    def close(self) -> None:
         self.stream.close()
 
-    def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+    def start_tls(
+        self,
+        ssl_context: ssl.SSLContext,
+        server_hostname: str | None = None,
+        timeout: float | None = None,
+    ) -> httpcore2.NetworkStream:
         stream = before_deadline(
             self.deadline,
             httpcore2.ConnectTimeout,
@@ -88,7 +113,7 @@ class DeadlineStream(httpcore2.NetworkStream):
         )
         return DeadlineStream(stream, self.deadline)
 
-    def get_extra_info(self, info):
+    def get_extra_info(self, info: str) -> Any:
         return self.stream.get_extra_info(info)
 
 
@@ -99,12 +124,17 @@ class DeadlineBackend(httpcore2.SyncBackend):
     byte at a time would keep the request open without end.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.deadline = time.monotonic() + DEADLINE
 
     def connect_tcp(
-        self, host, port, timeout=None, local_address=None, socket_options=None
-    ):
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[httpcore2.SOCKET_OPTION] | None = None,
+    ) -> httpcore2.NetworkStream:
         connect = super().connect_tcp
         stream = before_deadline(
             self.deadline,
@@ -115,7 +145,7 @@ class DeadlineBackend(httpcore2.SyncBackend):
         return DeadlineStream(stream, self.deadline)
 
 
-def allowed_host(entry):
+def allowed_host(entry: str) -> HostPort:
     """Return the (host, port) pair of an OUTBOUND_ALLOWED_HOSTS entry.
 
     The port is None for an entry without port. Raise ValueError for an entry
@@ -132,7 +162,7 @@ def allowed_host(entry):
     return match["host"].rstrip("."), port
 
 
-def is_ip_address(value):
+def is_ip_address(value: str) -> bool:
     try:
         ipaddress.ip_address(value)
     except ValueError:
@@ -141,7 +171,7 @@ def is_ip_address(value):
     return True
 
 
-def allowed_hosts():
+def allowed_hosts() -> set[HostPort]:
     """Return the (host, port) pairs of OUTBOUND_ALLOWED_HOSTS, in lower case.
 
     A None port allows every port of the host.
@@ -159,13 +189,18 @@ class PublicAddressBackend(DeadlineBackend):
     no effect. TLS still uses the host name, which httpcore passes apart.
     """
 
-    def __init__(self, allowed_hosts=frozenset()):
+    def __init__(self, allowed_hosts: Set[HostPort] = frozenset()) -> None:
         super().__init__()
         self.allowed_hosts = allowed_hosts
 
     def connect_tcp(
-        self, host, port, timeout=None, local_address=None, socket_options=None
-    ):
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[httpcore2.SOCKET_OPTION] | None = None,
+    ) -> httpcore2.NetworkStream:
         name = host.lower().rstrip(".")
         if {(name, None), (name, port)} & self.allowed_hosts:
             return super().connect_tcp(
@@ -177,7 +212,7 @@ class PublicAddressBackend(DeadlineBackend):
         except socket.gaierror as error:
             raise httpcore2.ConnectError(str(error)) from error
 
-        found = [info[4][0] for info in infos]
+        found = [str(info[4][0]) for info in infos]
         for address in found:
             if not ipaddress.ip_address(address).is_global:
                 raise OutboundError(f"address {address} is not public")
@@ -185,22 +220,22 @@ class PublicAddressBackend(DeadlineBackend):
         if not found:
             raise httpcore2.ConnectError(f"no address found for {host}")
 
-        error = None
+        errors: list[httpcore2.ConnectError | httpcore2.ConnectTimeout] = []
         for address in found:
             try:
                 return super().connect_tcp(
                     address, port, timeout, local_address, socket_options
                 )
-            except (httpcore2.ConnectError, httpcore2.ConnectTimeout) as exc:
-                error = exc
+            except (httpcore2.ConnectError, httpcore2.ConnectTimeout) as error:
+                errors.append(error)
 
-        raise error
+        raise errors[-1]
 
 
 class BackendTransport(httpx2.HTTPTransport):
     """An HTTP transport whose connections go through the network backend."""
 
-    def __init__(self, backend):
+    def __init__(self, backend: httpcore2.NetworkBackend) -> None:
         ssl_context = httpx2.create_ssl_context()
         super().__init__(verify=ssl_context)
         # httpx2 has no option for the network backend of its pool.
@@ -209,7 +244,7 @@ class BackendTransport(httpx2.HTTPTransport):
         )
 
 
-def make_transport(allow_private_addresses):
+def make_transport(allow_private_addresses: bool) -> BackendTransport:
     """Return the transport of one request, with its own deadline."""
     if allow_private_addresses:
         return BackendTransport(DeadlineBackend())
@@ -217,7 +252,7 @@ def make_transport(allow_private_addresses):
     return BackendTransport(PublicAddressBackend(allowed_hosts()))
 
 
-def client(allow_private_addresses):
+def client(allow_private_addresses: bool) -> httpx2.Client:
     return httpx2.Client(
         transport=make_transport(allow_private_addresses),
         timeout=TIMEOUT,
@@ -225,7 +260,7 @@ def client(allow_private_addresses):
     )
 
 
-def is_web_url(url):
+def is_web_url(url: str) -> bool:
     try:
         parts = urlsplit(url)
     except ValueError:
@@ -234,7 +269,7 @@ def is_web_url(url):
     return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
-def is_fetchable_url(url):
+def is_fetchable_url(url: str) -> bool:
     """Tell if the server may fetch the URL.
 
     It must be https, with no loopback exception. AUTHLIB_INSECURE_TRANSPORT
@@ -243,7 +278,7 @@ def is_fetchable_url(url):
     return is_web_url(url) and is_secure_transport(url, allow_loopback=False)
 
 
-def fetch(url, *, allow_private_addresses=True):
+def fetch(url: str, *, allow_private_addresses: bool = True) -> bytes:
     """Return the body of a GET request to the URL."""
     # The URL was checked when it was stored. AUTHLIB_INSECURE_TRANSPORT
     # may have been removed since.
@@ -272,7 +307,7 @@ def fetch(url, *, allow_private_addresses=True):
     return bytes(body)
 
 
-def post_form(url, data, *, allow_private_addresses):
+def post_form(url: str, data: dict[str, str], *, allow_private_addresses: bool) -> int:
     """Post a form to the URL, and return the HTTP status of the answer.
 
     The answer body is not read.

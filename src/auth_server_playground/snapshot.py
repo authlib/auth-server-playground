@@ -1,5 +1,7 @@
 """Export and import the whole state of the playground."""
 
+from typing import Any
+
 from authlib.oauth2.rfc7591 import ClientMetadataClaims
 from authlib.oauth2.rfc9101 import ClientMetadataClaims as RequestObjectClaims
 from authlib.oidc.backchannel import ClientMetadataClaims as BackchannelClaims
@@ -19,6 +21,7 @@ from .keys import ensure_keys
 from .keys import is_valid_key
 from .models import SETTINGS_ID
 from .models import AuthorizationCode
+from .models import Base
 from .models import Client
 from .models import ClientAssertion
 from .models import Consent
@@ -52,7 +55,7 @@ class SnapshotError(ValueError):
     """The snapshot cannot be imported."""
 
 
-def client_item(client):
+def client_item(client: Client) -> dict[str, Any]:
     """Return the client in the snapshot format, with its secret."""
     return {
         "client_id": client.client_id,
@@ -64,14 +67,14 @@ def client_item(client):
     }
 
 
-def export_snapshot():
+def export_snapshot() -> dict[str, Any]:
     """Return the configuration, the personas, the clients and the keys.
 
     The client secrets and the private keys are included. The secret key is not.
     """
     return {
         "version": SNAPSHOT_VERSION,
-        "configuration": db.session.get(Settings, SETTINGS_ID).document,
+        "configuration": db.session.get_one(Settings, SETTINGS_ID).document,
         "personas": [
             {"sub": p.sub, "claims": p.claims, "picture_svg": p.picture_svg}
             for p in db.session.scalars(select(Persona).order_by(Persona.id))
@@ -93,11 +96,11 @@ def export_snapshot():
     }
 
 
-def all_unique(values):
+def all_unique(values: list[Any]) -> bool:
     return len(set(values)) == len(values)
 
 
-def check_snapshot(data):
+def check_snapshot(data: Any) -> None:
     """Raise SnapshotError if the snapshot cannot be imported."""
     if not isinstance(data, dict):
         raise SnapshotError("A snapshot is a JSON object.")
@@ -119,7 +122,7 @@ def check_snapshot(data):
     check_keys(data["keys"])
 
 
-def check_personas(personas):
+def check_personas(personas: Any) -> None:
     if not isinstance(personas, list) or not all(
         isinstance(persona, dict) for persona in personas
     ):
@@ -154,7 +157,7 @@ def check_personas(personas):
         raise SnapshotError("Each persona needs its own preferred_username.")
 
 
-def check_clients(clients):
+def check_clients(clients: Any) -> None:
     if not isinstance(clients, list) or not all(
         isinstance(client, dict) for client in clients
     ):
@@ -198,7 +201,7 @@ def check_clients(clients):
         check_client_metadata(client)
 
 
-def is_timestamp(value):
+def is_timestamp(value: object) -> bool:
     """Tell whether the value is a number of seconds that a datetime holds."""
     return (
         isinstance(value, int)
@@ -218,7 +221,7 @@ UNSUPPORTED_CLIENT_METADATA = (
 )
 
 
-def check_openid_values(client_id, metadata):
+def check_openid_values(client_id: str, metadata: dict[str, Any]) -> None:
     """Refuse the OpenID Connect values that the form or the signing cannot handle."""
     max_age = metadata.get("default_max_age")
     if max_age is not None and not is_valid_max_age(max_age):
@@ -248,7 +251,7 @@ def check_openid_values(client_id, metadata):
         )
 
 
-def check_key_values(client_id, metadata):
+def check_key_values(client_id: str, metadata: dict[str, Any]) -> None:
     """Refuse the key values that the server cannot use."""
     for key, algorithms in (
         ("token_endpoint_auth_signing_alg", CLIENT_JWT_ALGORITHMS),
@@ -264,7 +267,7 @@ def check_key_values(client_id, metadata):
         raise SnapshotError(f"Client {client_id!r}: {' '.join(errors.values())}")
 
 
-def check_client_metadata(client):
+def check_client_metadata(client: dict[str, Any]) -> None:
     metadata = client.get("client_metadata")
     if not isinstance(metadata, dict):
         raise SnapshotError("The metadata of a client is a JSON object.")
@@ -303,7 +306,7 @@ def check_client_metadata(client):
         )
 
 
-def check_keys(items):
+def check_keys(items: Any) -> None:
     if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
         raise SnapshotError("The keys are a list of JSON objects.")
 
@@ -332,9 +335,9 @@ def check_keys(items):
         raise SnapshotError("Each algorithm has at most one active key.")
 
 
-def snapshot_rows(data):
+def snapshot_rows(data: dict[str, Any]) -> list[Base]:
     """Return the personas, the clients and the keys of a checked snapshot."""
-    rows = [
+    rows: list[Base] = [
         Persona(
             sub=persona["sub"],
             claims=persona["claims"],
@@ -366,7 +369,7 @@ def snapshot_rows(data):
     return rows
 
 
-def import_snapshot(data):
+def import_snapshot(data: dict[str, Any]) -> None:
     """Replace the configuration, the personas, the clients and the keys.
 
     Codes, tokens and consents are deleted. The secret key is kept. Each enabled
@@ -387,7 +390,7 @@ def import_snapshot(data):
             db.session.execute(delete(model))
 
         db.session.add_all(snapshot_rows(data))
-        row = db.session.get(Settings, SETTINGS_ID)
+        row = db.session.get_one(Settings, SETTINGS_ID)
         row.document = data["configuration"]
         row.revision = Settings.revision + 1
         ensure_keys(signing_algorithms(data["configuration"]))

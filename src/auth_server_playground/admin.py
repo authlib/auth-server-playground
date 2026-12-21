@@ -1,4 +1,5 @@
 import json
+from typing import Any
 
 from flask import Blueprint
 from flask import abort
@@ -8,7 +9,7 @@ from flask import redirect
 from flask import render_template
 from flask import request
 from flask import url_for
-from flask_babel import get_locale
+from flask.typing import ResponseReturnValue
 from flask_babel import gettext as _
 from flask_babel import ngettext
 from sqlalchemy import func
@@ -23,6 +24,7 @@ from .forms import ImportForm
 from .forms import PersonaForm
 from .forms import RandomPersonaForm
 from .forms import ServerForm
+from .i18n import preferred_language
 from .interaction import current_persona
 from .keys import KeyInUse
 from .keys import all_keys
@@ -40,6 +42,7 @@ from .personas import create_random_persona
 from .personas import random_locale_for
 from .personas import redraw_avatar as redraw_persona_avatar
 from .settings import ENDPOINTS
+from .settings import Document
 from .settings import InvalidDocument
 from .settings import signing_algorithms
 from .settings import unsupported_values
@@ -62,7 +65,7 @@ bp = Blueprint("admin", __name__, url_prefix="/admin/<lang:lang_code>")
 
 
 @bp.context_processor
-def persona_context():
+def persona_context() -> dict[str, Any]:
     # Functions, so that only the templates that show the persona look it up,
     # and build the forget form with its CSRF token.
     return {
@@ -72,12 +75,12 @@ def persona_context():
 
 
 @bp.app_template_filter()
-def pretty_json(value):
+def pretty_json(value: Any) -> str:
     """Format JSON for reading, keeping the order of the keys."""
     return json.dumps(value, indent=2)
 
 
-def client_rows(document):
+def client_rows(document: Document) -> list[tuple[Client, dict[str, list[str]]]]:
     """Return each client with the values that the server does not support."""
     return [
         (client, unsupported_values(client.client_metadata, document))
@@ -86,7 +89,7 @@ def client_rows(document):
 
 
 @bp.route("/")
-def index():
+def index() -> ResponseReturnValue:
     document = current_document()
     metadata_url, discovery_url = discovery_urls(document)
     return render_template(
@@ -101,7 +104,7 @@ def index():
     )
 
 
-def preview_of(form):
+def preview_of(form: ServerForm) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """Return the metadata the form would publish, and the errors."""
     if not form.validate():
         return None, form.errors
@@ -119,7 +122,7 @@ def preview_of(form):
 
 
 @bp.route("/server", methods=["GET", "POST"])
-def server():
+def server() -> ResponseReturnValue:
     document = current_document()
     form = ServerForm.from_document(document)
     metadata, errors = current_metadata(), {}
@@ -157,7 +160,7 @@ def server():
 
 
 @bp.route("/server/initial-access-token", methods=["POST"])
-def renew_initial_access_token():
+def renew_initial_access_token() -> ResponseReturnValue:
     renew_stored_token()
     flash(_("A new initial access token replaces the old one."), "success")
     return redirect(url_for("admin.server"))
@@ -165,7 +168,7 @@ def renew_initial_access_token():
 
 @bp.route("/server/preview", methods=["POST"])
 @csrf.exempt
-def server_preview():
+def server_preview() -> ResponseReturnValue:
     """Show the metadata the form would publish. It changes nothing.
 
     The form checks its own token, and shows the error in the preview.
@@ -183,18 +186,18 @@ def server_preview():
 
 
 @bp.route("/server/defaults", methods=["POST"])
-def server_defaults():
+def server_defaults() -> ResponseReturnValue:
     reset_document()
     flash(_("The default configuration is restored."), "success")
     return redirect(url_for("admin.server"))
 
 
-def enabled_algorithms():
+def enabled_algorithms() -> list[str]:
     return signing_algorithms(current_document())
 
 
 @bp.route("/keys")
-def keys():
+def keys() -> ResponseReturnValue:
     enabled = enabled_algorithms()
     signing_keys = all_keys()
     return render_template(
@@ -213,7 +216,7 @@ def keys():
 
 
 @bp.route("/keys/<alg>/rotate", methods=["POST"])
-def rotate_key(alg):
+def rotate_key(alg: str) -> ResponseReturnValue:
     if alg not in enabled_algorithms():
         abort(404)
 
@@ -223,7 +226,7 @@ def rotate_key(alg):
 
 
 @bp.route("/keys/<kid>/delete", methods=["POST"])
-def remove_key(kid):
+def remove_key(kid: str) -> ResponseReturnValue:
     key = db.get_or_404(SigningKey, kid)
     try:
         delete_key(key, enabled_algorithms())
@@ -236,7 +239,7 @@ def remove_key(kid):
 
 
 @bp.route("/clients")
-def clients():
+def clients() -> ResponseReturnValue:
     rows = client_rows(current_document())
     return render_template(
         "admin/clients.html",
@@ -246,7 +249,7 @@ def clients():
 
 
 @bp.route("/dynamic-clients/delete", methods=["GET", "POST"])
-def remove_dynamic_clients():
+def remove_dynamic_clients() -> ResponseReturnValue:
     form = ActionForm()
     client_ids = request.form.getlist("client_id")
     if not form.validate_on_submit() or not client_ids:
@@ -272,7 +275,7 @@ def remove_dynamic_clients():
 
 
 @bp.route("/clients/new", methods=["GET", "POST"])
-def new_client():
+def new_client() -> ResponseReturnValue:
     form = ClientForm(current_document())
     if not form.validate_on_submit():
         return render_template("admin/client.html", form=form, client=None)
@@ -282,12 +285,12 @@ def new_client():
     return redirect(url_for("admin.edit_client", client_id=client.client_id))
 
 
-def get_client(client_id):
+def get_client(client_id: str) -> Client:
     return db.first_or_404(select(Client).filter_by(client_id=client_id))
 
 
 @bp.route("/clients/<client_id>", methods=["GET", "POST"])
-def edit_client(client_id):
+def edit_client(client_id: str) -> ResponseReturnValue:
     client = get_client(client_id)
     form = ClientForm(current_document(), client)
     if not form.validate_on_submit():
@@ -312,7 +315,7 @@ def edit_client(client_id):
 
 
 @bp.route("/clients/<client_id>/secret", methods=["POST"])
-def regenerate_secret(client_id):
+def regenerate_secret(client_id: str) -> ResponseReturnValue:
     client = get_client(client_id)
     if not client.client_secret:
         flash(_("This client has no secret."), "error")
@@ -324,7 +327,7 @@ def regenerate_secret(client_id):
 
 
 @bp.route("/clients/<client_id>/delete", methods=["POST"])
-def remove_client(client_id):
+def remove_client(client_id: str) -> ResponseReturnValue:
     client = get_client(client_id)
     delete_client(client)
     flash(_("The client is deleted."), "success")
@@ -332,18 +335,18 @@ def remove_client(client_id):
 
 
 @bp.route("/personas")
-def personas():
+def personas() -> ResponseReturnValue:
     return render_template(
         "admin/personas.html",
         personas=db.session.scalars(select(Persona).order_by(Persona.id)).all(),
         random_form=RandomPersonaForm(
-            prefix="random", locale=random_locale_for(get_locale().language)
+            prefix="random", locale=random_locale_for(preferred_language())
         ),
     )
 
 
 @bp.route("/personas/new", methods=["GET", "POST"])
-def new_persona():
+def new_persona() -> ResponseReturnValue:
     form = PersonaForm()
     if not form.validate_on_submit():
         return render_template("admin/persona.html", form=form, persona=None)
@@ -354,7 +357,7 @@ def new_persona():
 
 
 @bp.route("/personas/random", methods=["POST"])
-def random_persona():
+def random_persona() -> ResponseReturnValue:
     form = RandomPersonaForm(prefix="random")
     if not form.validate_on_submit():
         flash(_("Choose a locale from the list."), "error")
@@ -365,16 +368,16 @@ def random_persona():
     return redirect(url_for("admin.edit_persona", persona_id=persona.id))
 
 
-def get_persona(persona_id):
+def get_persona(persona_id: int) -> Persona:
     return db.get_or_404(Persona, persona_id)
 
 
-def revoke_form(consent):
+def revoke_form(consent: Consent) -> ActionForm:
     return ActionForm(prefix=f"revoke-{consent.id}")
 
 
 @bp.route("/personas/<int:persona_id>", methods=["GET", "POST"])
-def edit_persona(persona_id):
+def edit_persona(persona_id: int) -> ResponseReturnValue:
     persona = get_persona(persona_id)
     form = PersonaForm(persona)
     if not form.validate_on_submit():
@@ -393,7 +396,7 @@ def edit_persona(persona_id):
 
 
 @bp.route("/personas/<int:persona_id>/avatar", methods=["POST"])
-def redraw_avatar(persona_id):
+def redraw_avatar(persona_id: int) -> ResponseReturnValue:
     persona = get_persona(persona_id)
     redraw_persona_avatar(persona)
     return redirect(url_for("admin.edit_persona", persona_id=persona_id))
@@ -402,7 +405,7 @@ def redraw_avatar(persona_id):
 @bp.route(
     "/personas/<int:persona_id>/consents/<int:consent_id>/revoke", methods=["POST"]
 )
-def revoke_consent(persona_id, consent_id):
+def revoke_consent(persona_id: int, consent_id: int) -> ResponseReturnValue:
     consent = db.first_or_404(
         db.select(Consent).filter_by(id=consent_id, persona_id=persona_id)
     )
@@ -412,7 +415,7 @@ def revoke_consent(persona_id, consent_id):
 
 
 @bp.route("/personas/<int:persona_id>/delete", methods=["POST"])
-def remove_persona(persona_id):
+def remove_persona(persona_id: int) -> ResponseReturnValue:
     persona = get_persona(persona_id)
     delete_persona(persona)
     flash(_("The persona is deleted."), "success")
@@ -420,7 +423,7 @@ def remove_persona(persona_id):
 
 
 @bp.route("/snapshot", methods=["GET", "POST"])
-def snapshot():
+def snapshot() -> ResponseReturnValue:
     form = ImportForm()
     if not form.validate_on_submit():
         return render_template("admin/snapshot.html", form=form)
@@ -438,7 +441,7 @@ def snapshot():
 
 
 @bp.route("/snapshot/confirm", methods=["POST"])
-def confirm_import():
+def confirm_import() -> ResponseReturnValue:
     form = ConfirmImportForm()
     try:
         import_snapshot(json.loads(form.snapshot.data or ""))
@@ -451,7 +454,7 @@ def confirm_import():
 
 
 @bp.route("/snapshot/export")
-def export_snapshot_file():
+def export_snapshot_file() -> ResponseReturnValue:
     response = jsonify(export_snapshot())
     response.headers["Content-Disposition"] = (
         "attachment; filename=auth-server-playground-snapshot.json"

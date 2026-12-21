@@ -136,15 +136,15 @@ def test_missing_settings_with_existing_personas(tmp_path, make_app):
 
 
 def test_another_worker_creates_the_settings(app, monkeypatch):
-    real = store.settings_row
+    real = store.stored_settings
     calls = []
 
-    def settings_row():
+    def stored_settings():
         # The first check runs before the other worker commits.
         calls.append(1)
         return None if len(calls) == 1 else real()
 
-    monkeypatch.setattr(store, "settings_row", settings_row)
+    monkeypatch.setattr(store, "stored_settings", stored_settings)
     with app.app_context():
         key = db.session.scalars(select(Settings)).one().secret_key
 

@@ -1,10 +1,12 @@
 """The keys of the clients, and the key rules that Authlib does not apply."""
 
 import json
+from typing import Any
 
 from joserfc.errors import JoseError
 from joserfc.jwk import KeySet
 
+from .models import Client
 from .outbound import OutboundError
 from .outbound import fetch
 from .outbound import is_fetchable_url
@@ -21,7 +23,7 @@ class ClientKeysError(JoseError):
     error = "invalid_client_keys"
 
 
-def public_keys(client, *, allow_private_addresses):
+def public_keys(client: Client, *, allow_private_addresses: bool) -> KeySet:
     """Return the key set of the client, from jwks or from jwks_uri."""
     if client.jwks_uri:
         try:
@@ -45,13 +47,13 @@ def public_keys(client, *, allow_private_addresses):
         raise ClientKeysError(f"{source}: the keys are not a JWK Set") from error
 
 
-def client_key_errors(metadata):
+def client_key_errors(metadata: dict[str, Any]) -> dict[str, str]:
     """Return the key errors of client metadata, by metadata key.
 
     Authlib already checks that jwks and jwks_uri exclude each other, and
     that jwks holds public keys only.
     """
-    errors = {}
+    errors: dict[str, str] = {}
     method = metadata.get("token_endpoint_auth_method", "client_secret_basic")
     if method == "private_key_jwt" and not (
         metadata.get("jwks") or metadata.get("jwks_uri")

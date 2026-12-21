@@ -16,7 +16,7 @@ from .snapshot import snapshot_group
 
 @click.group()
 @click.version_option(package_name="auth-server-playground")
-def main():
+def main() -> None:
     """Run and manage the Auth Server Playground.
 
     The commands work on the database of the server.
@@ -26,7 +26,7 @@ def main():
 
 
 @main.command()
-def run():
+def run() -> None:
     """Run the development server."""
     app = create_app()
     host = os.environ.get("FLASK_RUN_HOST", "127.0.0.1")

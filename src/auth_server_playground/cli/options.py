@@ -3,7 +3,13 @@
 import functools
 import json
 import sys
+from collections.abc import Callable
+from collections.abc import Container
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
+from typing import ParamSpec
+from typing import TypeVar
 
 import click
 
@@ -11,13 +17,19 @@ from .. import create_app
 from ..models import db
 from ..settings import load_json
 
+P = ParamSpec("P")
+R = TypeVar("R")
+F = TypeVar("F", bound=Callable[..., Any])
+
 
 class Number(click.ParamType):
     """A whole number, or an empty value."""
 
     name = "number"
 
-    def convert(self, value, param, ctx):
+    def convert(
+        self, value: str, param: click.Parameter | None, ctx: click.Context | None
+    ) -> int | str:
         if value == "":
             return value
 
@@ -32,7 +44,9 @@ class JsonObject(click.ParamType):
 
     name = "json"
 
-    def convert(self, value, param, ctx):
+    def convert(
+        self, value: str, param: click.Parameter | None, ctx: click.Context | None
+    ) -> dict[str, Any] | str:
         if value == "":
             return value
 
@@ -46,7 +60,7 @@ class JsonObject(click.ParamType):
 
         return data
 
-    def read(self, value):
+    def read(self, value: str) -> str:
         return value
 
 
@@ -55,7 +69,7 @@ class JsonFile(JsonObject):
 
     name = "file"
 
-    def read(self, value):
+    def read(self, value: str) -> str:
         with click.open_file(value, encoding="utf-8") as file:
             return file.read()
 
@@ -63,7 +77,7 @@ class JsonFile(JsonObject):
 TYPES = {"number": Number(), "json": JsonObject(), "json_file": JsonFile()}
 
 
-def option_name(name):
+def option_name(name: str) -> str:
     return f"--{name.replace('_', '-')}"
 
 
@@ -73,11 +87,11 @@ class Attribute:
 
     name: str
     kind: str = "text"
-    choices: tuple = ()
+    choices: tuple[str, ...] = ()
 
     @property
-    def help(self):
-        parts = []
+    def help(self) -> str | None:
+        parts: list[str] = []
         if self.kind == "list":
             parts.append("Can be repeated.")
 
@@ -86,7 +100,7 @@ class Attribute:
 
         return " ".join(parts) or None
 
-    def option(self):
+    def option(self) -> Callable[[F], F]:
         name = option_name(self.name)
         if self.kind == "boolean":
             return click.option(
@@ -102,10 +116,10 @@ class Attribute:
         )
 
 
-def attribute_options(attributes):
+def attribute_options(attributes: Sequence[Attribute]) -> Callable[[F], F]:
     """Add one option per attribute to a command."""
 
-    def decorate(function):
+    def decorate(function: F) -> F:
         for attribute in reversed(attributes):
             function = attribute.option()(function)
 
@@ -114,7 +128,7 @@ def attribute_options(attributes):
     return decorate
 
 
-def given_value(name, value):
+def given_value(name: str, value: object) -> object:
     """Return the value to store. An empty option clears the attribute."""
     if isinstance(value, str):
         return value.strip() or None
@@ -134,7 +148,7 @@ def given_value(name, value):
     return list(value)
 
 
-def given_values(values):
+def given_values(values: dict[str, Any]) -> dict[str, Any]:
     """Return the values of the options that the user gave."""
     return {
         name: given_value(name, value)
@@ -143,7 +157,7 @@ def given_values(values):
     }
 
 
-def require_values(values):
+def require_values(values: dict[str, Any]) -> dict[str, Any]:
     """Return the given values, and refuse a command without any."""
     given = given_values(values)
     if not given:
@@ -157,7 +171,7 @@ class RefusedValues(click.ClickException):
 
     exit_code = 2
 
-    def __init__(self, errors, options):
+    def __init__(self, errors: dict[str, str], options: Container[str]) -> None:
         super().__init__(
             "\n".join(
                 f"{option_name(name) if name in options else name}: {message}"
@@ -166,11 +180,11 @@ class RefusedValues(click.ClickException):
         )
 
 
-def with_app(function):
+def with_app(function: Callable[P, R]) -> Callable[P, R]:
     """Run the command in the context of the application."""
 
     @functools.wraps(function)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         with create_app().app_context():
             try:
                 return function(*args, **kwargs)
@@ -184,11 +198,11 @@ def with_app(function):
 yes_option = click.option("--yes", is_flag=True, help="Do not ask for a confirmation.")
 
 
-def is_terminal():
+def is_terminal() -> bool:
     return sys.stdin.isatty()
 
 
-def confirm(question, yes):
+def confirm(question: str, yes: bool) -> None:
     """Stop the command if the user does not confirm."""
     if yes:
         return
@@ -199,7 +213,7 @@ def confirm(question, yes):
     click.confirm(question, abort=True, err=True)
 
 
-def json_text(data):
+def json_text(data: Any) -> str:
     """Return the data in JSON, with readable accents.
 
     UTF-8 has no lone surrogates. backslashreplace writes them as JSON does.
@@ -208,5 +222,5 @@ def json_text(data):
     return text.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
-def print_json(data):
+def print_json(data: Any) -> None:
     click.echo(json_text(data))

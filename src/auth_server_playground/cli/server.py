@@ -1,5 +1,7 @@
 """The commands of the server configuration."""
 
+from typing import Any
+
 import click
 
 from ..settings import DEFAULT_DOCUMENT
@@ -7,6 +9,7 @@ from ..settings import ENDPOINTS
 from ..settings import LIST_CHOICES
 from ..settings import PKCE_REQUIRED
 from ..settings import REGISTRATION_MODES
+from ..settings import Document
 from ..settings import InvalidDocument
 from ..settings import fill_initial_access_token
 from ..settings import invalid_scopes
@@ -41,7 +44,7 @@ SERVER_ATTRIBUTES = [
 ]
 
 
-def print_document(document):
+def print_document(document: Document) -> None:
     """Print the document, without the salt of the pairwise subjects."""
     settings = {
         key: value
@@ -51,7 +54,7 @@ def print_document(document):
     print_json({**document, "settings": settings})
 
 
-def document_errors(error):
+def document_errors(error: InvalidDocument) -> dict[str, str]:
     """Return the errors by option.
 
     The endpoint URLs are built from the issuer: its own error is enough.
@@ -67,13 +70,13 @@ def document_errors(error):
 
 
 @click.group("server")
-def server_group():
+def server_group() -> None:
     """Manage the server configuration."""
 
 
 @server_group.command()
 @with_app
-def show():
+def show() -> None:
     """Print the configuration."""
     print_document(current_document())
 
@@ -81,7 +84,7 @@ def show():
 @server_group.command("set")
 @attribute_options(SERVER_ATTRIBUTES)
 @with_app
-def set_values(**values):
+def set_values(**values: Any) -> None:
     """Change the given values. An empty value clears the attribute."""
     given = require_values(values)
     document = current_document()
@@ -107,7 +110,7 @@ def set_values(**values):
 @server_group.command()
 @yes_option
 @with_app
-def reset(yes):
+def reset(yes: bool) -> None:
     """Restore the default configuration."""
     confirm("Restore the default configuration?", yes)
     print_document(reset_document())
@@ -115,6 +118,6 @@ def reset(yes):
 
 @server_group.command("renew-initial-access-token")
 @with_app
-def renew_token():
+def renew_token() -> None:
     """Replace the initial access token."""
     print_json({"initial_access_token": renew_initial_access_token()})

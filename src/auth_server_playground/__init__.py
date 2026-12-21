@@ -1,6 +1,7 @@
 import importlib.metadata
 import logging
 import os
+from typing import Any
 
 from flask import Flask
 from flask import Response
@@ -8,7 +9,10 @@ from flask import redirect
 from flask import render_template
 from flask import request
 from flask import url_for
+from flask.json.provider import DefaultJSONProvider
+from flask.typing import ResponseReturnValue
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.wrappers import Response as WerkzeugResponse
 
 from . import admin
 from . import api
@@ -30,7 +34,13 @@ from .store import current_document
 from .store import init_database
 
 
-def env_flag(name):
+class OrderedJSONProvider(DefaultJSONProvider):
+    """Keep the order of the keys, as in the examples of RFC 8414: issuer and endpoints first."""
+
+    sort_keys = False
+
+
+def env_flag(name: str) -> bool:
     """Read a boolean from the environment. Unset means false."""
     value = os.environ.get(name, "").strip().lower()
     if value in ("", "0", "false"):
@@ -42,17 +52,16 @@ def env_flag(name):
     raise ValueError(f"{name} must be true or false, got {value!r}")
 
 
-def is_proxy_fix_enabled():
+def is_proxy_fix_enabled() -> bool:
     """Read from the environment whether the application runs behind a proxy."""
     return env_flag("PROXY_FIX")
 
 
-def create_app(config=None):
+def create_app(config: dict[str, Any] | None = None) -> Flask:
     """Create the Flask application, configured from the environment."""
     setup_sentry()
     app = Flask(__name__)
-    # Serve the metadata in the order of RFC 8414 examples: issuer and endpoints first.
-    app.json.sort_keys = False
+    app.json = OrderedJSONProvider(app)
 
     app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
         "DATABASE_URL", "sqlite:///db.sqlite"
@@ -91,7 +100,7 @@ def create_app(config=None):
     return app
 
 
-def setup_app(app):
+def setup_app(app: Flask) -> None:
     setup_i18n(app)
     setup_csrf(app)
 
@@ -101,14 +110,14 @@ def setup_app(app):
     }
 
     @app.context_processor
-    def version_context():
+    def version_context() -> dict[str, str]:
         return version
 
     app.add_template_filter(highlight)
     app.add_template_test(is_web_url, "web_url")
 
     @app.route("/highlight.css")
-    def highlight_css():
+    def highlight_css() -> WerkzeugResponse:
         """Serve the colors of the highlighted code."""
         response = Response(stylesheet(), mimetype="text/css")
         response.add_etag()
@@ -119,7 +128,7 @@ def setup_app(app):
     app.register_blueprint(api.bp)
 
     @app.route("/")
-    def root():
+    def root() -> str:
         """Show the public home page: the issuer and the discovery URLs."""
         document = current_document()
         metadata_url, discovery_url = discovery_urls(document)
@@ -131,7 +140,7 @@ def setup_app(app):
         )
 
     @app.route("/admin/")
-    def admin_root():
+    def admin_root() -> ResponseReturnValue:
         """Send the browser to the admin home page, in its language."""
         return redirect(url_for("admin.index", lang_code=preferred_language()))
 
