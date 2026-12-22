@@ -31,7 +31,7 @@ wheels = [
 
 [[package]]
 name = "auth-server-playground"
-version = "0.1.0b7"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "authlib" },
